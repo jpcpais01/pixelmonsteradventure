@@ -1,3 +1,4 @@
+import {localPoint} from './display'
 import type {Gear} from './gear'
 import './creation.css'
 import {canvas,line,oval,random,rect,round} from './pixels'
@@ -249,6 +250,21 @@ export function mountCreation(modal:HTMLElement,initial:Character,onDone:(c:Char
     p.globalAlpha=1
     sprite(p,-1,round(w/2),round(h*.72),2,direction*PI/8,t,'idle',false,false,0,character,gear)
   }
+  // Drag in display coordinates so this also works in rotated mobile mode.
+  let start=0,initialAngle=0
+  scene.style.touchAction='none'
+  scene.style.cursor='grab'
+  scene.onpointerdown=e=>{
+    if(!e.isPrimary||e.button!==0)return
+    scene.setPointerCapture(e.pointerId)
+    start=localPoint(e).x
+    initialAngle=direction
+  }
+  scene.onpointermove=e=>{
+    if(!scene.hasPointerCapture(e.pointerId))return
+    direction=(initialAngle-(localPoint(e).x-start)/16)%16
+    redraw()
+  }
   function fit(){
     const bounds=scene.getBoundingClientRect()
     if(!bounds.width||!bounds.height)return
@@ -279,7 +295,7 @@ export function mountCreation(modal:HTMLElement,initial:Character,onDone:(c:Char
     if(key==='job')character.job=+button.value as Character['job']
     else if(key)character[key]=+button.value
     else if(button.closest('.cc-land')){
-      direction=(direction+Number(button.dataset.turn)+16)%16
+      direction=(Math.round(direction)+Number(button.dataset.turn)+16)%16
       return redraw()
     }else character.style=(character.style+Number(button.dataset.turn)+HAIR_STYLES.length)%HAIR_STYLES.length
     refresh()
@@ -288,7 +304,7 @@ export function mountCreation(modal:HTMLElement,initial:Character,onDone:(c:Char
     e.stopPropagation()
     if(e.target!==input&&['ArrowRight','ArrowLeft'].includes(e.key)){
       e.preventDefault()
-      direction=(direction+(e.key==='ArrowRight'?1:-1)+16)%16
+      direction=(Math.round(direction)+(e.key==='ArrowRight'?1:-1)+16)%16
       redraw()
     }
   }
@@ -299,7 +315,7 @@ export function mountCreation(modal:HTMLElement,initial:Character,onDone:(c:Char
   const timer=window.setInterval(()=>{
     if(!form.isConnected)return dispose()
     if(!document.hidden)redraw()
-  },125)
+  },1000/24)
   function dispose(){
     window.clearInterval(timer)
     resize.disconnect()

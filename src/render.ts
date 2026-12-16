@@ -21,7 +21,8 @@ import {impact} from './impact'
 import {projectile} from './attacks'
 import {Game,starters,type Effect} from './game'
 import {H,W,E,river,width,road,dist,type Point} from './world'
-import {sprite,strideLength} from './sprites'
+import {flatSprite,strideLength} from './sprites'
+import {actorCast} from './actors/cast'
 import {moves,spellInfo} from './keeper'
 import {bossAura} from './bossArt'
 import {evolved,moveTimings,type Fighter} from './combat'
@@ -356,6 +357,9 @@ export class Renderer{
     }
     // Keep cast silhouettes below every actor, including overlapping fighters.
     const cast:{y:number,draw:()=>void}[]=[]
+    const actors=actorCast()
+    if(actors)actors.batch.length=0
+    const shadows:(()=>void)[]=[]
     const entity=(a:Point,id:number,angle:number,state:'idle'|'walk'|'attack'|'hit',time:number,evo=false,scale=1,starter=false,move:0|1|2|3=0,alpha=1,boss?:string)=>{
       const actor=a
       if(!starter){
@@ -381,20 +385,31 @@ export class Renderer{
           const dx=cos(angle),dy=sin(angle)
           angle=Math.atan2(tilt*(sn*dx+cs*dy),cs*dx-sn*dy)
         }
-        // Hysteresis prevents rapid left/right alternation at direction seams.
+        // Follow the shortest arc, including turns through north. A quick
+        // change of course can now pass through every intermediate heading.
         const delta=angle-run.angle
-        if(!Number.isFinite(delta)||Math.abs(Math.atan2(sin(delta),cos(delta)))>Math.PI/16+.037||state==='attack')
+        if(actors){
+          if(!Number.isFinite(delta)||dt<=0)run.angle=angle
+          else{
+            const rate=state==='attack'?38:id===-1?28:20
+            const gap=Math.atan2(sin(delta),cos(delta))
+            run.angle+=Math.abs(gap)<.005?gap:gap*(1-Math.exp(-dt*rate))
+          }
+        }else if(!Number.isFinite(delta)||Math.abs(Math.atan2(sin(delta),cos(delta)))>Math.PI/16+.037||state==='attack')
           run.angle=round(angle*8/Math.PI)*Math.PI/8
         angle=run.angle
         a=q
       }
+      // Anchor every silhouette on the output grid, independently of
+      // the moving camera. Keep the low-resolution sample grid model-local.
+      if(actors)scale=round(scale*px*64)/(px*64)
       const x=round((a.x-this.x)*px)/px+this.x,y=round((a.y-this.y)*py)/py+this.y
       const origin=starter?g.hero:actor
       const footZ=floor(origin.x,origin.y)
       const occlusion=this.scene?.lighting.shade(origin.x,origin.y,footZ+16)??0
       const shade=occlusion+((this.shade.get(actor)??occlusion)-occlusion)*Math.exp(-dt*13)
       this.shade.set(actor,shade)
-      const airborne=id===3||id===4||id===8
+      const airborne=(id===2&&!!actors)||id===3||id===4||id===8
       const radius=(id===-1||id===6?9:id===5||id===7?15:id===4?10:id===3?12:11)*scale
       let warm=0
       if(dark)for(const b of this.lights){
@@ -412,30 +427,41 @@ export class Renderer{
       const dx=this.scene?cs*sun.x-sn*sun.y:sun.x
       const dy=this.scene?tilt*(sn*sun.x+cs*sun.y-slope):sun.y
       const length=1.13/(1+slope)
-      p.save()
-      p.translate(x,y)
-      p.globalAlpha=alpha*(airborne?.24:.42)*(1-.68*shade)*(1-.31*dark)
-      p.save()
-      p.transform(.92,0,-dx*length,-dy*length,0,0)
-      sprite(p,id,0,0,scale,angle,time,state,evo,true,move,character,gear)
-      p.restore()
-      p.scale(radius,radius*(airborne?.43:.37))
-      p.globalAlpha=alpha*(airborne?.41:.78)
-      const contact=p.createRadialGradient(0,0,.12,0,0,1.35)
-      contact.addColorStop(0,'#0c1026');contact.addColorStop(.57,'#10153188');contact.addColorStop(1,'#0c173000')
-      p.fillStyle=contact;p.fillRect(-1.4,-1.4,2.8,2.8)
-      p.restore()
+      const slot=actors?.add({id,angle,time,state,evo,skill:move,tint,site:alpha>.98?{x,y,scale}:undefined},actor,dt,character,gear)??0
+      shadows.push(()=>{
+        p.save()
+        p.translate(x,y)
+        p.globalAlpha=alpha*(airborne?.24:.42)*(1-.68*shade)*(1-.31*dark)
+        p.save()
+        if(actors){
+          // The light map already projects the pose onto level ground.
+          // Only shear the receiver to follow the local terrain gradient.
+          p.transform(1,0,-dx*slope,1-slope,0,0)
+          actors.studio.draw(p,slot,0,0,scale,true)
+        }else{
+          p.transform(.92,0,-dx*length,-dy*length,0,0)
+          flatSprite(p,id,0,0,scale,angle,time,state,evo,true,move,character,gear)
+        }
+        p.restore()
+        p.scale(radius,radius*(airborne?.43:.37))
+        p.globalAlpha=alpha*(airborne?.34:.78)
+        const contact=p.createRadialGradient(0,0,.12,0,0,1.35)
+        contact.addColorStop(0,'#0c1026');contact.addColorStop(.57,'#10153188');contact.addColorStop(1,'#0c173000')
+        p.fillStyle=contact;p.fillRect(-1.4,-1.4,2.8,2.8)
+        p.restore()
+      })
       cast.push({y:a.y,draw:()=>{
         p.globalAlpha=alpha
         if(id===0){
-          // Keep the firelight under the moving brush in both mirrored views.
+          const flame=actors?.light(slot)
           const side=cos(angle),back=sin(angle)<0
           const offset=(back?side*22:Math.sign(side)*(14+8*Math.abs(side)))*scale
-          glow(x-offset,y-(back?12:18)*scale,19*scale,p,'#ff7024',.24)
+          glow(x+(flame?flame.x*scale:-offset),y+(flame?.y??(back?-12:-18))*scale,19*scale,p,'#ff7024',.24)
         }
         if(boss)bossAura(p,x,y,scale,id,t,false,boss)
         if(id===-1&&state==='attack')conjure(p,x,y,scale,angle,time,move,false)
-        sprite(p,id,x,y,scale,angle,time,state,evo,false,move,character,gear,tint)
+        if(actors)actors.studio.draw(p,slot,x,y,scale)
+        else flatSprite(p,id,x,y,scale,angle,time,state,evo,false,move,character,gear,tint)
         if(id===-1&&state==='attack')conjure(p,x,y,scale,angle,time,move,true)
         if(boss)bossAura(p,x,y,scale,id,t,true,boss)
         if(!starter)this.scene?.grass.foreground(p,actor,x,y)
@@ -512,6 +538,8 @@ export class Renderer{
       const f=e.victim
       entity(e.target,e.id,f.angle,'hit',e.age,!!f.boss||evolved(f.mon),f.boss?1.28:1,false,0,1-(e.age/.32)**2)
     }
+    if(actors)actors.studio.render(actors.batch)
+    for(const draw of shadows)draw()
     // Cut the front rail out of the actor layer, exposing the actual
     // textured geometry beneath. Keep nearby shadows off the post caps.
     if(this.scene)for(const span of spans){

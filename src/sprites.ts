@@ -1,3 +1,4 @@
+import {actorCast} from './actors/cast'
 import {companionHead} from './companionArt'
 import {airframe} from './flightArt'
 import {choreography} from './poses'
@@ -2078,6 +2079,16 @@ function illuminated(image:Frame,tint:Tint){
 }
 
 export function sprite(ctx:CanvasRenderingContext2D,id:number,x:number,y:number,scale:number,angle:number,time:number,state:Pose,evolved=false,shadow=false,skill:0|1|2|3=0,character?:Character,gear?:Gear,tint?:Tint) {
+  const cast=state==='crest'?null:actorCast()
+  if(!cast)return flatSprite(ctx,id,x,y,scale,angle,time,state,evolved,shadow,skill,character,gear,tint)
+  const actor=cast.instance({id,angle,time,state,evo:evolved,skill,tint},character,gear)
+  cast.studio.render([actor],shadow)
+  cast.studio.draw(ctx,0,x,y,scale,shadow)
+}
+
+// Keep the original direction sheets available on WebGL 1 and on loss
+// of the GPU context. No model or texture allocations on this path.
+export function flatSprite(ctx:CanvasRenderingContext2D,id:number,x:number,y:number,scale:number,angle:number,time:number,state:Pose,evolved=false,shadow=false,skill:0|1|2|3=0,character?:Character,gear?:Gear,tint?:Tint) {
   const turn=Math.round(angle*8/Math.PI)&15
   const side=((4-turn+24)&15)-8
   const d=Math.abs(side)

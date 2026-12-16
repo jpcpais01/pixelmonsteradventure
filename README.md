@@ -59,13 +59,13 @@ Install Wildlands from the browser for the most screen space. The app requests f
 - Mend restores health, Rally boosts power and speed, and Bolt targets a vulnerable opponent. Link recruits your selected foe at 30% health. Linking a species you own gives 25 coins. Unequip Link to fight without catching.
 - Each species has a basic attack and two abilities. In the field guide you can see their effects and recharge times. A teal ring indicates guard, green indicates roots and violet marks vulnerability.
 - Click the keeper portrait for class stats and abilities. Power affects damage, stamina improves healing, agility improves speed and defense reduces damage. Abilities unlock automatically at levels 20, 40 and 60. Leveling continues afterward.
-- Open Equipment with I or via the backpack. Compare, equip and upgrade weapons, headgear, chest gear, gloves, knee guards, boots, capes and amulets. Equip best selects the highest power in each slot. Each piece changes your keeper’s outfit in the field and during spellcasting. Select **Try on** in Equipment or on a daily market offer, then drag the keeper or use the arrows to turn through 16 angles. Trying on an item leaves your gear and coins unchanged.
+- Open Equipment with I or via the backpack. Compare, equip and upgrade weapons, headgear, chest gear, gloves, knee guards, boots, capes and amulets. Equip best selects the highest power in each slot. Each piece changes your keeper’s outfit in the field and during spellcasting. Select **Try on** in Equipment or on a daily market offer, then drag the keeper to rotate freely or use the arrows for 16 fixed angles. You can also drag during character creation. Trying on an item leaves your gear and coins unchanged.
 - Visit the striped stall in central Willowbrook or use **Backpack → Go to market**. Earn coins from battles, repeat links, quests and exploration. Daily stock and prices rotate at midnight UTC using the device clock. The real-money tab is a noninteractive preview. No payments, account or server are involved. Rest for free at an inn or buy berry potions.
 - B opens the backpack, C your companions, J the field guide, M the map, L the device instructions and Esc settings. Toggle the close exploration camera with Z or in settings. Reduced effects lowers terrain resolution, caps the animation rate and reduces combat particles. It also disables menu idle animations, kicked-up dust and camera shake, as does the system preference for reduced motion.
 
 ## Graphics and audio
 
-The game draws its pixel art in code. The layered renderer uses a WebGL height field, buildings, foliage and bridges, with Canvas 2D for actors and effects. The river shader uses depth-dependent absorption, underwater detail, displaced reflections, surface highlights and projected shadows. It approximates water volume. Canvas-only mode provides a flat map when WebGL is unavailable.
+The game draws its pixel art in code. The layered renderer uses a WebGL height field, buildings, foliage and bridges, with a separate WebGL 2 pass for the moving cast. Canvas 2D composites the models with combat effects, foreground grass and bridge rails. The river shader uses depth-dependent absorption, underwater detail, displaced reflections, surface highlights and projected shadows. It approximates water volume. Canvas-only mode provides a flat map when WebGL is unavailable.
 
 Trees, fences, buildings, bridges, pillars and other props cast shadows from their mesh silhouettes. A shared light map is built once on the GPU. It shades the ground, grass, water and scenery, and a compact copy lets moving characters pick up the shade beneath a canopy. The light direction stays fixed to match the highlights in the pixel art. Color and intensity follow the game clock. After sunset, lit windows and lanterns illuminate the village and a small pool of light follows the keeper. The flat map uses a simpler painted shadow layer.
 
@@ -73,7 +73,11 @@ Biome transitions blend ground, grass and foliage across irregular borders. Ques
 
 There are 126 wild creatures in 67 groups. Grounded grass clumps in each biome respond to nearby feet and spring back after contact. The scene batches visible blades and caches still terrain. Carved pillars use layered stone geometry with inset crystals.
 
-Sprite frames are generated on demand and cached. The character and creature rigs use nine facing views with mirrored side angles for 16 headings. Walk cycles have 16 frames. Grounded strides follow distance travelled, and flying companions continue their wingbeats while hovering. Combat uses a fixed 60 Hz simulation, interpolated positions, and 16-direction art for all 27 techniques. Portraits use their own artwork. Fonts are bundled locally through Fontsource.
+The three keeper classes and all 18 creature forms use articulated meshes in `src/actors`. Each model has its own joints, motion and materials. The GPU transforms indexed geometry with one joint per vertex. Grounded strides follow distance travelled, flying companions keep beating their wings while hovering, and a short local pose blend smooths transitions. Gale and the rider share a skeleton and depth buffer during flight.
+
+The renderer batches visible poses into a nearest-filtered atlas with a fixed 256 × 256 cell per actor. At two samples per world unit, the model keeps the same pixel grid through camera movement and zoom. A height map aligned to the sun supplies moving ground shadows and self-shadowing. The ink pass uses normals, depth samples, neighbouring actors and six-tone material ramps to draw contact shading, metal highlights and coloured contours. Buildings and foliage use the existing world depth and fade rules. If WebGL 2 is unavailable or its context is lost, the original 16-direction sprites take over.
+
+Combat uses a fixed 60 Hz simulation, interpolated positions, and 16-direction art for all 27 techniques. Portraits use their own artwork. Fonts are bundled locally through Fontsource.
 
 ## ElevenLabs soundtrack
 
@@ -102,7 +106,8 @@ Run `npm run audio:plan` to see which files are present and what remains. The br
 | `npm run test:expansion` | Development | Check routes to every pack, lodge and compass, survey rewards and long-distance movement. |
 | `npm run test:coast` | Development | Travel to every landmark, recruit three species in battle, restore the lighthouse, reload progress and check responsive layouts. |
 | `npm run test:effects` | Development | Exercise all 27 techniques, Bolt and Link across 16 directions, with ground contacts and reduced effects. |
-| `npm run test:art` | Development | Check all spawn routes and 35,152 rendered direction samples, including blinks, flight and connected creature silhouettes. Set `SHEET` to a PNG path for the sprite sheet. |
+| `npm run test:actors` | Development | Render 5,256 GPU samples covering all classes, creature forms and mounted flight. Check for detached pixels, clipping, repeated poses, animation blending and occlusion. |
+| `npm run test:art` | Development | Check all spawn routes and 35,152 fallback sprite and attack samples, including blinks, flight and connected creature silhouettes. Set `SHEET` to a PNG path for the sprite sheet. |
 | `npm run icons` | Development | Rebuild the install icons from the Link artwork before building. |
 | `node scripts/field-guide.mjs` | Development | Draw the 4K portrait and sprite reference sheet. |
 | `npm run test:meadow` | Development | Check grass recovery for all four actor groups, placement, WebGL errors and population. |

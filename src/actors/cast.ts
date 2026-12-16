@@ -1,0 +1,90 @@
+import type {Character} from '../progression'
+import type {Gear} from '../gear'
+import {outfitKey} from '../wornGear'
+import {appearanceKey} from '../characterArt'
+import {Rig,Transition,type Motion} from './rig'
+import {Studio,upload,type Look,type Model,type Instance} from './studio'
+import {keeper} from './keeper'
+import {gale,aster,mount} from './birds'
+import {bramble,cinder,emberTip} from './forest'
+import {ripple,reefling} from './tide'
+import {crag,gloam,sparkfoot} from './highlands'
+
+const creatures=[cinder,bramble,ripple,gale,gloam,crag,sparkfoot,reefling,aster]
+
+export function buildModel(id:number,evo:boolean,wings=false,c?:Character,gear?:Gear){
+  const rig=new Rig()
+  if(id<0)rig.pose=keeper(rig,c,gear)
+  else if(wings&&c){
+    // Rider and mount share one depth buffer, shadow map and seat transform.
+    let ride!:(motion:Motion)=>void
+    const flap=mount(rig,evo,seat=>{
+      const scale=1.15/(evo?1.64:1.55)
+      seat.sx=seat.sy=seat.sz=scale
+      seat.dy=-15.3*scale
+      seat.dz=-1.7
+      ride=keeper(rig,c,gear,seat)
+    })
+    rig.pose=m=>{flap(m);ride({...m,state:'ride'})}
+  }else rig.pose=wings?mount(rig,evo):creatures[id](rig,evo)
+  return rig
+}
+export class Cast {
+  studio=new Studio()
+  private models=new Map<string,Model>()
+  batch:Instance[]=[]
+  private transitions=new WeakMap<object,{rig:Rig,blend:Transition}>()
+  instance(look:Look,c?:Character,gear?:Gear){
+    const {id,evo,state}=look
+    const wings=state==='wings'
+    const key=[id,+evo,+wings,c?appearanceKey(c):0,gear?outfitKey(gear):0].join('/')
+    let model=this.models.get(key)
+    if(!model){
+      model=upload(this.studio.gl,buildModel(id,evo,wings,c?{...c}:undefined,gear))
+      if(this.models.size>=26){
+        const [old,asset]=this.models.entries().next().value!
+        asset.dispose()
+        this.models.delete(old)
+      }
+    }else this.models.delete(key)
+    this.models.set(key,model)
+    return {...look,model}
+  }
+  add(look:Look,actor:object,dt:number,c?:Character,gear?:Gear){
+    const instance=this.instance(look,c,gear)
+    const {rig}=instance.model
+    let history=this.transitions.get(actor)
+    if(!history||rig!==history.rig){
+      history={rig,blend:new Transition()}
+      this.transitions.set(actor,history)
+    }
+    instance.transition=history.blend
+    instance.transition.dt=dt
+    return this.batch.push(instance)-1
+  }
+  light(i:number){
+    const {model,angle}=this.batch[i],tip=emberTip(model.rig)
+    if(!tip)return
+    const a=tip.id*16+12,v=this.studio.joints[i]
+    const x=v[a],y=v[a+1],z=v[a+2],s=Math.sin(angle),c=Math.cos(angle)
+    return {x:x*s+z*c,y:.4539905*(s*z-c*x)-.8910065*y}
+  }
+}
+let active:Cast|null|undefined
+export function actorCast(){
+  if(active===undefined){
+    try{
+      active=new Cast()
+      const host=active.studio.canvas
+      host.addEventListener('webglcontextlost',event=>{
+        event.preventDefault()
+        active=null
+      })
+      host.addEventListener('webglcontextrestored',()=>{active=undefined})
+    }catch(error){
+      console.warn('Using hand-painted sprites',error)
+      active=null
+    }
+  }
+  return active
+}

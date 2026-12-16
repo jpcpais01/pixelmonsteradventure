@@ -2,6 +2,7 @@ import type {Game} from './game'
 import type {Flight,FlightPose} from './flight'
 import {wingJoints} from './flightArt'
 import {sprite} from './sprites'
+import {actorCast} from './actors/cast'
 import {evolved} from './combat'
 import {floor,cs,sn,tilt,type Lens} from './depth'
 import {sun} from './lighting'
@@ -41,7 +42,10 @@ export function paintFlight(p:Ctx,g:Game,f:Flight,a:FlightPose,lens:Lens|undefin
   const evo=evolved(f.mount),alt=flightAltitude(f,a)
   const dx=cos(a.angle),dy=sin(a.angle)
   const bearing=lens?Math.atan2(tilt*(sn*dx+cs*dy),cs*dx-sn*dy):a.angle
-  const forward=Math.round(bearing*8/PI)*PI/8
+  const model=actorCast()
+  const forward=model?bearing:Math.round(bearing*8/PI)*PI/8
+  const rider=model&&a.mount>.97?g.save.character:undefined
+  const kit=rider?g.save.gear:undefined
   const scale=evo?1.64:1.55
   const tone={night:dark*.61,shade:0,warmth:amber*.55}
   const ground=floor(a.x,a.y)
@@ -68,14 +72,18 @@ export function paintFlight(p:Ctx,g:Game,f:Flight,a:FlightPose,lens:Lens|undefin
   if(a.spread>0){
     // Project the whole wing fan on the land below the rider. The river
     // surface is higher than its submerged bed.
-    const cast=(alt-ground+19)*.76
+    const cast=(alt-ground+(model?0:19))*.76
     const sx=a.x+sun.x*cast,sy=a.y+sun.y*cast
     const shade=project(sx,sy,Math.max(-12,floor(sx,sy)))
     p.save()
     p.translate(shade.x+offset*shade.scale,shade.y)
-    p.scale(shade.scale,shade.scale*.67)
+    p.scale(shade.scale,shade.scale*(model?1:.67))
     p.globalAlpha=a.spread*(.4-.17*a.height)*(1-.45*dark)
-    sprite(p,3,0,19*size,size,bearing,cycle,'wings',evo,true)
+    if(model){
+      const bird=model.instance({id:3,evo,skill:0,angle:bearing,time:cycle,state:'wings',tint:tone},rider,kit)
+      model.studio.render([bird])
+      model.studio.draw(p,0,0,0,size,true)
+    }else sprite(p,3,0,19*size,size,bearing,cycle,'wings',evo,true)
     p.restore()
   }
   if(!low){
@@ -144,17 +152,18 @@ export function paintFlight(p:Ctx,g:Game,f:Flight,a:FlightPose,lens:Lens|undefin
   if(a.spread){
     p.globalAlpha=a.spread
     if(!low)glow(0,-20*size,52,p,hue,.16*(1+dark))
-    sprite(p,3,0,0,size,bearing,cycle,'wings',evo,false,0,undefined,undefined,tone)
-    if(fy<-.25)crown()
+    if(model)model.studio.draw(p,0,0,0,size)
+    else sprite(p,3,0,0,size,bearing,cycle,'wings',evo,false,0,undefined,undefined,tone)
+    if(!model&&fy<-.25)crown()
     p.globalAlpha=1
   }
-  if(a.mount>0){
+  if(a.mount>0&&!rider){
     const hop=sin(PI*a.mount)
-    const u=-offset*(1-a.mount)-fx*4*a.mount
-    const v=a.mount*(-25*size+17-fy*4)-hop*13
+    const u=-offset*(1-a.mount)-fx*(model?1.7*size:4)*a.mount
+    const v=a.mount*(model?-26.73*size+15.68-fy*.77*size:-25*size+17-fy*4)-hop*13
     sprite(p,-1,u,v,1.15,bearing,f.age,a.mount>.42?'ride':'idle',false,false,0,g.save.character,g.save.gear,tone)
   }
-  if(a.spread&&fy>=-.25){
+  if(!model&&a.spread&&fy>=-.25){
     p.globalAlpha=a.spread
     crown()
     p.globalAlpha=1

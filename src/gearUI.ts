@@ -121,7 +121,7 @@ function tryOn(root:HTMLElement,display:HTMLElement,g:Game,piece:GearItem){
     // The lit brass inlay follows the keeper's facing around the platform.
     for(let i=0;i<16;i++){
       const angle=i*Math.PI/8,x=104+65*Math.cos(angle),y=129+7*Math.sin(angle)
-      if(i===step){
+      if(i===(Math.round(step)&15)){
         glow(x,y,9,p,'#ffd775aa')
         for(let j=-3;j<=3;j++)rect(p,'#ffb944',x-3+Math.abs(j),y+j,7-2*Math.abs(j))
         rect(p,'#ffffcd',x-1,y-1,3,3)
@@ -130,17 +130,17 @@ function tryOn(root:HTMLElement,display:HTMLElement,g:Game,piece:GearItem){
     sprite(p,-1,104,129,2,step*Math.PI/8,animate?performance.now()/1000:0,'idle',false,false,0,character,outfit)
   }
   // The world simulation is paused behind the popup. Paint this one small
-  // canvas at the sprite's native idle cadence, stopping on detachment.
+  // canvas while trying on equipment, stopping on detachment.
   const animate=!g.save.low&&!matchMedia('(prefers-reduced-motion: reduce)').matches
   draw()
   if(animate){
     const timer=window.setInterval(()=>{
       if(!model.isConnected)clearInterval(timer)
       else if(!document.hidden)draw()
-    },125)
+    },1000/24)
   }
   function turn(target:number){
-    step=target&15
+    step=(target%16+16)%16
     root.dataset.turn=String(step)
     draw()
   }
@@ -152,7 +152,7 @@ function tryOn(root:HTMLElement,display:HTMLElement,g:Game,piece:GearItem){
     button.setAttribute('aria-label',button.title)
     button.onclick=e=>{
       e.stopPropagation()
-      turn(step+delta)
+      turn(Math.round(step)+delta)
       g.sound.play('tap')
     }
     display.append(button)
@@ -160,7 +160,7 @@ function tryOn(root:HTMLElement,display:HTMLElement,g:Game,piece:GearItem){
   root.onkeydown=e=>{
     if(e.altKey||e.ctrlKey||e.metaKey||!['ArrowLeft','ArrowRight'].includes(e.key))return
     e.preventDefault()
-    turn(step+(e.key==='ArrowLeft'?1:-1))
+    turn(Math.round(step)+(e.key==='ArrowLeft'?1:-1))
   }
   let origin=0,start=0
   model.onpointerdown=e=>{
@@ -171,8 +171,7 @@ function tryOn(root:HTMLElement,display:HTMLElement,g:Game,piece:GearItem){
   }
   model.onpointermove=e=>{
     if(!model.hasPointerCapture(e.pointerId))return
-    const target=start-Math.round((localPoint(e).x-origin)/14)
-    if((target&15)!==step)turn(target)
+    turn(start-(localPoint(e).x-origin)/14)
   }
 }
 function refreshAtMidnight(modal:HTMLElement,g:Game,root:HTMLElement){

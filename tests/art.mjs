@@ -8,7 +8,8 @@ try{
  await page.route('**/src/main.ts*',r=>r.fulfill({contentType:'text/javascript',body:''}))
  await page.goto(process.env.DEV_URL || 'http://localhost:3000')
  const result=await page.evaluate(async()=>{
-  const {sprite}=await import('/src/sprites.ts')
+  // Validate the full hand-drawn fallback. The GPU pass is exercised by actors.mjs.
+  const {flatSprite:sprite}=await import('/src/sprites.ts')
   const {attackFrame}=await import('/src/attacks.ts')
   const {Game}=await import('/src/game.ts')
   const {route}=await import('/src/navigation.ts')
