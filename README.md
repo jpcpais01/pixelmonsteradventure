@@ -4,7 +4,7 @@ A single-player, offline-capable creature RPG in TypeScript. The first map inclu
 
 ## Android
 
-**[Download Wildkin.apk](https://github.com/jpcpais01/pixelmonsteradventure/releases/latest/download/Wildkin.apk)** · [Release notes](https://github.com/jpcpais01/pixelmonsteradventure/releases/latest)
+**[Download Wildkin.apk](https://raw.githubusercontent.com/jpcpais01/pixelmonsteradventure/android-downloads/Wildkin.apk)** · [Release notes](https://github.com/jpcpais01/pixelmonsteradventure/releases/latest)
 
 Open the APK on an Android phone with a current Android System WebView. Android may ask for permission to install from the browser or file manager. The app includes the game, artwork and audio for offline play. Rotate either way in landscape. Swipe from the edge to reveal system controls. Back closes a menu or backgrounds the game.
 
