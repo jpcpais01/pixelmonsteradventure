@@ -14,6 +14,7 @@ import './keeper.css'
 import './dialogs.css'
 import './mobileMenus.css'
 import './mobileHud.css'
+import './team.css'
 import {paintMenu} from './gallery'
 import {Minimap} from './minimap'
 import {Game,starters,places} from './game'
@@ -35,9 +36,41 @@ const scenic=(i:number,content:string)=>`<div class="scenic" data-land="${i}">${
 const regionScene=[0,7,11,4,2,16]
 const actions=(buttons:string)=>`<footer class="actions">${buttons}</footer>`
 const rowTitle=(title:string,value:string)=>`<div class="loadoutTitle">${title}<span>${value}</span></div>`
-function foeLabel(g:Game,i:number){
-  const w=g.group[i],boss=g.boss(w),m=makeMon(w.mon.id,g.foeLevel(w))
-  return actor(m,!!boss)+`<span>${boss??nameOf(m)} <small>Lv. ${m.level}</small></span>`
+function teamPanel(g:Game,scene:number,swap:boolean){
+  const lineup=g.lineup,party=g.party,who=g.detail,m=party[who]
+  const active=lineup.includes(who),full=lineup.length===3
+  const stage=[1,0,2].map(slot=>{
+    const i=lineup[slot],unit=party[i]
+    if(!unit)return `<button class="vacancy" data-do="fill${slot}" aria-label="Choose a support"><span>+</span><small>Support</small></button>`
+    const name=nameOf(unit),role=slot?'Support':'Leader'
+    return `<button data-do="slot${slot}" class="teamSlot ${slot?'':'captain'}" aria-label="${role} · ${name}" aria-pressed="${i===who}">
+      ${actor(unit)}<span><small>${role}</small><strong>${name}</strong>${meter(unit.hp,stats(unit).hp,'hp')}</span>
+    </button>`
+  }).join('')
+  const choices=party.map((unit,i)=>{
+    const slot=lineup.indexOf(i),role=slot<0?'Reserve':slot===0?'Leader':'Support'
+    return `<button data-do="detail${i}" aria-label="${nameOf(unit)} · ${role}" title="${nameOf(unit)} · ${role}"
+      aria-pressed="${i===who}" class="${slot>=0?'onTeam':''}">
+      ${face(unit)}${slot>=0?`<b>${slot?'✓':'★'}</b>`:''}</button>`
+  }).join('')
+  const buttons=swap?
+    btn('cancelSwap','Cancel')+lineup.slice(1).map((idx,n)=>btn('swap'+n,nameOf(party[idx]))).join(''):
+    btn('companion','Details')+(who===0?btn('spells','Auto spells')+btn('close','Done','primary'):
+      btn('lead','Set leader','',!m.hp)+btn(active?'remove':full?'swap':'add',
+        active?'Remove':full?'Swap in':'Add to team',active?'':'primary',!active&&!m.hp))
+  return `<div class="teamLayout">
+    ${scenic(scene,stage)}
+    <div class="teamPicker">
+      ${rowTitle('Companions',lineup.length+' / 3 active')}
+      <div class="teamChoices">${choices}</div>
+      <p>${party.length===1?'Use Link to recruit your first support.':!active&&!full?'Add this companion to your battle team.':'Your team joins battles automatically.'}</p>
+    </div>
+    </div><div class="teamControls">
+      <div class="teamSelection" aria-live="polite">${pic('type'+m.id)}<div>
+        <strong>${swap?'Swap out':nameOf(m)}</strong>
+        <small>${swap?'For '+nameOf(m):'Lv. '+m.level+' · '+m.hp+' / '+stats(m).hp+' HP'}</small>
+      </div></div>${actions(buttons)}
+    </div>`
 }
 function loadout(g:Game){
   const list=g.save.spells
@@ -146,6 +179,7 @@ export class UI{
   lastZone=''
   private appUpdates=new AppUpdates()
   private chapter?:number
+  private swapping=false
   private mini:Minimap
   private showing:Game['fight']=null
   private updates:((game:Game)=>void)[]=[]
@@ -195,6 +229,7 @@ export class UI{
   draw(){
     const g=this.g
     const previous=this.modal.dataset.pane
+    if(g.pane!=='party')this.swapping=false
     this.modal.dataset.pane=g.pane
     this.hud.inert=!!g.pane
     this.hud.hidden=g.pane==='creation'
@@ -266,7 +301,7 @@ export class UI{
       }else{
         html+=tracker(g)
         html+=btn('party',status(g.party[0]),'companion unit frame')
-        html+=`<div class="explore">${tool('party','paw','Companions (C)')}${tool('spells','link','Auto spells')}</div>`
+        html+=`<div class="explore">${tool('party','paw','Battle team (C)')}${tool('spells','link','Auto spells')}</div>`
         if(g.contact)html+=btn('interact',key('E')+g.contact.name,'interact frame')
         else if(s.wins===0)html+='<div class="hint">Tap to move or use WASD</div>'
       }
@@ -350,13 +385,13 @@ export class UI{
           ['map','Explore','Tap the ground, drag to steer or use WASD. Hold Shift to angle a step by 22.5°. Open the map with M.'],
           ['scroll','Follow the story','Tap the tracker to travel. Open the scroll with Q to read a chapter or claim gear.'],
           ['paw','Flight','Recruit Gale to fly to distant map pins and quests. A healthy Gale or Zephyr can carry you from any party slot.'],
-          ['paw','Build a party','Tap a creature or press E nearby. Choose up to three companions and three spells. Your keeper handles the battle.'],
-          ['link','Recruit a creature','Choose an opponent and equip Link. Your keeper catches it at 30% HP. A repeat link earns 25 coins.'],
+          ['paw','Battle team','Open the paw button or press C. Pick a leader and up to two supports. Walk near a wild pack to battle automatically.'],
+          ['link','Recruit a creature','Equip Link before a battle. Tap a wild creature to target it or approach the nearest one. Link catches it at 30% HP. A repeat link earns 25 coins.'],
           ['market','Visit Willow Market','Open the backpack with B to travel to town. Manage equipment with I and companions with C.']
         ].map(([icon,title,copy])=>`<div>${pic(icon)}<div><strong>${title}</strong><p>${copy}</p></div></div>`).join('')}
         </div>${actions(btn('close','Got it','primary'))}`;break
       case 'spells':heading='Keeper spells';body=`${loadout(g)}
-        <p>Tap an equipped spell to free a slot. Your keeper casts automatically. Link catches your chosen creature at 30% HP.</p>
+        <p>Tap an equipped spell to free a slot. Your keeper casts automatically. Link catches the creature you tap or approach at 30% HP.</p>
         ${actions(btn('guide','Field notes')+btn('close','Done','primary'))}`;break
       case 'bag':{
         heading='Backpack'
@@ -367,7 +402,11 @@ export class UI{
         break
       }
       case 'inn':heading='Rest by the fire';body=scenic(g.area===5?16:0,'')+'<p>Restore the health of every companion for free.</p>'+actions(btn('rest','Rest','primary'));break
-      case 'journal':case 'party':{
+      case 'party':
+        heading='Battle team'
+        body=teamPanel(g,here,this.swapping)
+        break
+      case 'journal':case 'companion':{
         const journal=g.pane==='journal'
         heading=journal?'Field guide':'Companions'
         const list=journal?species.map((_,i)=>s.party.find(a=>a.id===i)??makeMon(i)):s.party
@@ -387,7 +426,7 @@ export class UI{
             <p class="evolution">${!evolved(m)?'Evolves into '+a.evolution+' at Lv. 4':'Evolved from '+a.name}</p>
           </div>
           </div>`
-        if(!journal)body+=actions(btn('potion',pic('potion')+'Potion × '+s.potions,'',!s.potions||m.hp===vals.hp||!!g.fight)+btn('lead',g.detail===0?'Leading':'Set leader','primary',g.detail===0||!!g.fight))
+        if(!journal)body+=actions(btn('potion',pic('potion')+'Potion × '+s.potions,'',!s.potions||m.hp===vals.hp||!!g.fight)+btn('backTeam','Battle team','primary'))
         break
       }
       case 'map':heading='Willow Vale & Sunspire';body=`<div class="atlas"></div><div class="legend">
@@ -400,18 +439,6 @@ export class UI{
           <div class="mixer">${channels.map(key=>volumeRow(g,key)).join('')}</div>
           <div class="prefs">${[['footsteps','Footsteps',g.sound.footsteps],['closeView','Close camera (Z)',s.close],['low','Reduced effects',s.low]].map(([k,l,v])=>`<button data-do="${k}" role="switch" aria-checked="${v}">${l}<span>${v?'On':'Off'}</span></button>`).join('')}</div></div>
           <p>Progress saves on this device.</p>${actions(btn('guide','Field notes')+(nativeAndroid&&!g.fight?btn('updates','Check for updates'):'')+(canExpand?btn('fullscreen',expanded()?'Exit fullscreen':'Fullscreen'):'')+btn('close','Resume','primary'))}`;break
-      case 'encounter':{
-        const boss=g.group.find(w=>g.boss(w)),chosen=g.group[g.detail]
-        heading=boss?'Boss encounter':'Wild encounter'
-        const line=g.group.map((w,i)=>btn('target'+i,foeLabel(g,i),i===g.detail?'chosen':'')).join('')
-        body=`${scenic(here,'<div class="foes">'+line+'</div>')}
-        ${rowTitle('Companions',g.team.length+' / 3')}
-        <div class="roster">${s.party.map((m,i)=>btn('team'+i,face(m),g.team.includes(i)?'chosen':'',!m.hp)).join('')}</div>
-        ${loadout(g)}
-        <p>${s.spells.includes('link')?'Link catches '+(g.boss(chosen)??nameOf(makeMon(chosen.mon.id,g.foeLevel(chosen))))+' at 30% HP.':'Link is off. No capture.'}</p>
-        ${actions(btn('close','Leave')+btn('fight','Auto battle '+key('E'),'primary'))}`
-        break
-      }
       case 'coastReward':{
         heading='The light returns'
         const [cape,...gains]=g.result.split('\n')
@@ -431,16 +458,17 @@ export class UI{
         heading=g.pane==='win'?'Victory':'Back at the inn'
         body=scenic(here,g.team.map(i=>actor(s.party[i])).join(''))+
           `<div class="result">${g.result.split('\n').map(line=>'<p>'+line+'</p>').join('')}</div>`+
-          actions(btn('close','Continue '+key('E'),g.questReady?'':'primary')+(g.questReady?btn('quests','Quest rewards','primary'):''))
+          actions(btn('close','Continue '+key('E'),g.questReady?'':'primary')+(g.recruit!==undefined?btn('recruit','Battle team'):'')+(g.questReady?btn('quests','Quest rewards','primary'):''))
         break
       }
     }
-    return `<section class="panel frame ${g.pane==='party'||g.pane==='journal'?'bestiary':''}" role="dialog" aria-modal="true" aria-label="${heading}">${close}<h2>${heading}</h2>${body}</section>`
+    return `<section class="panel frame ${g.pane==='companion'||g.pane==='journal'?'bestiary':''}" role="dialog" aria-modal="true" aria-label="${heading}">${close}<h2>${heading}</h2>${body}</section>`
   }
   close(){
     if(this.g.pane==='creation')return
     if(this.g.pane==='updates')return this.g.paneTo('settings')
-    if(this.g.pane==='encounter')this.g.grace=this.g.time+4
+    if(this.g.pane==='companion')return this.g.paneTo('party')
+    if(this.swapping){this.swapping=false;return this.draw()}
     this.g.sound.play('tap')
     this.g.paneTo()
   }
@@ -476,19 +504,36 @@ export class UI{
     if(action==='next'||action==='prev')return g.select(g.selected+(action==='next'?1:-1))
     if(action.startsWith('select'))return g.select(i)
     if(action==='interact')return g.interact()
-    if(action==='fight')return g.start()
+    if(action==='recruit'&&g.recruit!==undefined){
+      g.detail=g.recruit
+      return g.paneTo('party')
+    }
+    if(action==='backTeam')return g.paneTo('party')
+    if(g.pane==='party'){
+      if(action==='companion')return g.paneTo('companion')
+      if(action==='swap'||action==='cancelSwap'){
+        this.swapping=action==='swap'
+        return this.draw()
+      }
+      this.swapping=false
+      if(action.startsWith('fill')){
+        const reserve=g.party.findIndex((m,index)=>m.hp>0&&!g.lineup.includes(index))
+        if(reserve<0)return g.notify(g.party.length===g.lineup.length?'Recruit a companion with Link first':'Restore a companion with a potion first')
+        if(!g.lineup.includes(g.detail))return g.setSupport(g.detail)
+        g.detail=reserve
+        return this.draw()
+      }
+      if(action==='add'||action==='remove')return g.setSupport(g.detail)
+      if(action==='swap0'||action==='swap1')return g.setSupport(g.detail,i)
+      if(action.startsWith('slot')){g.detail=g.lineup[i];return this.draw()}
+    }
     if(action==='lead')return g.lead(g.detail)
     if(action==='potion')return g.usePotion(g.detail)
     if(action==='rest')return g.healAll()
     if(action==='closeView'){s.close=!s.close}
     else if(action==='footsteps'){g.sound.footsteps=!g.sound.footsteps;g.sound.remember()}
-    else if(action.startsWith('detail')||action.startsWith('target'))g.detail=i
-    else if(action.startsWith('team')){
-      if(!i)return
-      if(g.team.includes(i))g.team=g.team.filter(n=>n!==i)
-      else if(g.team.length<3)g.team.push(i)
-      else g.notify('Three companions already selected')
-    }else if(action==='music'||action==='ambience'||action==='sfx'){
+    else if(action.startsWith('detail'))g.detail=Number(action.slice(6))
+    else if(action==='music'||action==='ambience'||action==='sfx'){
       g.sound.toggle(action)
       g.sound.remember()
       this.showVolume(action)

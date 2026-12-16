@@ -69,7 +69,7 @@
 .qSigil{flex:none;transform:rotate(45deg);width:32px;height:32px;display:grid;place-items:center;box-shadow:inset 0 0 0 2px #0c212a,0 0 0 3px #d8ba6e19;border:1px solid currentColor;color:var(--gold);background:#443b2d}
 .qSigil svg{width:20px;height:20px;transform:rotate(-45deg)}
 .qObjective strong{font-size:23px}
-.qObjective small{display:block;color:var(--mist);font-size:13px;margin-top:3px}
+.qObjective small{display:block;white-space:normal;color:var(--mist);font-size:13px;margin-top:3px}
 .qObjective b{margin-left:auto;font:600 23px var(--font);color:var(--gold);white-space:nowrap}
 .qObjective b span{color:#9ba597}
 .qObjective .qProgress{position:absolute;height:2px;left:0;bottom:-1px;background:#d8b174}
@@ -151,4 +151,9 @@
  .qObjective strong{font-size:17px}
  .qObjective{padding-block:6px}
  .questLog .qPage footer{gap:11px;margin-top:10px}
+}
+@container game (max-height:350px) and (min-width:555px){
+ .qPage{padding-block:7px}
+ .qPage p.qStory{margin-bottom:7px}
+ .questLog .qPage footer{margin-top:7px}
 }

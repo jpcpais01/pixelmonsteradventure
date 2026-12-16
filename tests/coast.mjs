@@ -32,19 +32,19 @@ try{
       }
     }
     const travel=pane=>{
-      for(let i=0;i<60*40&&!g.pane;i++)g.update(1/60)
-      check(g.pane===pane,'expected '+pane)
+      for(let i=0;i<60*40&&!g.pane&&!(pane==='battle'&&g.fight);i++)g.update(1/60)
+      check(pane==='battle'?g.fight&&!g.pane:g.pane===pane,'expected '+pane)
     }
     const history=JSON.stringify(g.save.quests)
     for(let i=0;i<3;i++){
-      g.followSignal();travel('encounter')
+      g.followSignal();travel('battle')
       check(g.group[0].group===signals[i].group,'guardian')
       if(i===0){
-        g.start();g.finish('flee')
+        g.finish('flee')
         check(!g.save.lights,'flee')
-        g.followSignal();travel('encounter')
+        g.followSignal();travel('battle')
       }
-      g.start();travel('win')
+      travel('win')
       check(g.save.lights===(2<<i)-1,'light')
       check(g.party.some(m=>m.id===6+i),'link '+i)
     }

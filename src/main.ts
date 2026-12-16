@@ -69,7 +69,7 @@ window.onkeydown=e=>{
   g.sound.unlock()
   if(k==='escape')return g.pane?ui.close():g.paneTo('settings')
   if(['e','enter',' '].includes(k)){
-    if(g.pane&&g.pane!=='encounter')return ui.close()
+    if(g.pane)return ui.close()
     return g.interact()
   }
   if(g.pane||g.fight)return
@@ -110,7 +110,7 @@ function requestFrame(){
 // Keep the scene completely idle behind menus. Each animated menu owns
 // its small preview canvas and stops when the panel is detached.
 g.render=()=>{
-  if(g.flight)cancel()
+  if(g.flight||g.fight)cancel()
   ui.draw()
   if(g.pane)clock.reset()
   else requestFrame()

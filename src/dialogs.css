@@ -80,22 +80,6 @@
 .panel .roster button{max-width:76px;flex:1;min-width:0;min-height:0;padding:4px;background:radial-gradient(ellipse at 50% 90%,#4073676e,transparent 82%),#071b24}
 .panel .roster i{width:100%;aspect-ratio:1}
 .panel .roster button.chosen{background:radial-gradient(ellipse at 50% 80%,#62927d,#1f4045);border-color:var(--gold)}
-.scenic .foes{width:100%;display:flex;align-items:end;justify-content:center;gap:2%;padding:4px 8px 10px}
-.panel .foes button{flex:1;max-width:37%;background:none;box-shadow:none;border:0;flex-direction:column;gap:0;min-width:0;padding:0;border-radius:5px}
-.panel .foes span{min-width:0;width:100%;background:#09202ae3;border:1px solid #779090;border-radius:4px;font-size:14px;padding:4px;line-height:1.15}
-.panel .foes small{font-size:12px}
-.panel .foes button.chosen:not(.close){background:transparent;box-shadow:none}
-.panel .foes button.chosen canvas{filter:drop-shadow(0 1px 3px #ffd9859c)}
-.panel .foes button.chosen span{background:#ffdf97;color:#182428;border-color:#fff0c8}
-.foes button.chosen small{color:#6b431b}
-.foes button:only-child{max-width:190px}
-.scenic:has(.foes)>canvas:first-child{filter:brightness(.72) saturate(.8)}
-.foes button:not(.chosen) canvas{opacity:.96}
-.foes canvas{max-height:134px;object-fit:contain}
-.panel:has(.foes){width:min(624px,100%)}
-.panel:has(.foes) .roster{justify-content:start}
-.panel:has(.foes) .roster button{max-width:68px}
-.panel:has(.foes) p{font-size:14px;color:var(--mist);margin:10px auto}
 .loadout,.bagMenu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .panel .loadout button,.panel .bagMenu button{padding:10px;text-align:left;justify-content:start;gap:10px}
 .loadout i,.bagMenu i{width:40px;height:40px}
@@ -178,8 +162,6 @@
  .techniques>div,.perks>div{padding:6px 0}
  .techniques span{font-size:13px}
  .loadoutTitle{font-size:18px;margin:11px 0 6px}
- .panel .foes span,.panel .foes small{font-size:12px}
- .foes canvas{max-height:112px}
  .panel .scenic{min-height:96px}
  .panel .result p{font-size:14px}
  .panel .item{gap:8px}
@@ -190,28 +172,13 @@
  .panel{padding-block:15px;max-height:100%}
  .panel>h2{margin-bottom:12px;font-size:26px}
  .panel footer{margin-top:12px}
- .panel:has(.foes) .roster button{max-width:54px}
- .panel:has(.foes) .scenic{min-height:0}
- .foes canvas{max-height:95px}
  .panel .loadout button{padding:6px}
  .panel .loadoutTitle{margin:9px 0 6px}
 }
 @container game (max-height:540px) and (min-width:555px){
  .panel{--gap:16px;padding:12px 16px;font-size:13px}
  .panel>h2{font-size:22px;margin:0 38px 9px}
- .panel:has(.foes),.panel:has(.settingsBody),.panel:has(.keeperBio),.panel.bestiary{width:min(790px,100%)}
- .panel:has(.foes){display:grid;grid-template-columns:42% 1fr;gap:4px 16px;align-items:center}
- .panel:has(.foes) h2{grid-column:1;margin:0}
- .panel:has(.foes) .scenic{grid-column:1;grid-row:2/4;align-self:stretch;align-items:center}
- .panel:has(.foes) .loadoutTitle:nth-of-type(2){grid-column:1;grid-row:4}
- .panel:has(.foes) .roster{grid-column:1;grid-row:5}
- .panel:has(.foes) .loadoutTitle:nth-of-type(4){grid-column:2;grid-row:1;margin-right:44px}
- .panel:has(.foes) .loadout{grid-column:2;grid-row:2/4}
- .panel:has(.foes) p{grid-column:2;grid-row:4;margin:0;font-size:12px}
- .panel:has(.foes) footer{grid-column:2;grid-row:5;margin:0}
- .panel .foes span,.panel .foes small{font-size:11px}
- .panel .foes{padding:3px}
- .foes canvas{max-height:79px}
+ .panel:has(.settingsBody),.panel:has(.keeperBio),.panel.bestiary{width:min(790px,100%)}
  .panel .loadout button{gap:5px;padding:6px}
  .panel .loadout i{width:26px}
  .loadout strong{font-size:17px}
@@ -236,16 +203,11 @@
  .panel .settingsBody+p{display:none}
  .panel:has(.settingsBody) footer{margin-top:5px}
  .panel:has(.settingsBody) .volume-row{padding-top:2px}
- .panel:has(.foes) .scenic{min-height:110px}
- .panel .foes canvas{transform:scale(1.13);transform-origin:50% 95%}
 }
 @container game (max-width:360px) and (orientation:portrait){
  .panel .loadout i{width:24px;height:24px}
  .panel .loadout small{font-size:10px}
- .panel .foes canvas{max-height:78px}
- .panel .foes span,.panel .foes small{font-size:11px}
  .panel .roster button{max-width:45px}
- .panel:has(.foes) p{margin:6px auto;font-size:12px}
 }
 @media(prefers-reduced-motion:reduce){
  #overlay *,#hud *,#toast{animation:none!important;transition:none!important}

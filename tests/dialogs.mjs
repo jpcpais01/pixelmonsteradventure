@@ -28,7 +28,7 @@ try{
     g.save.time=100
     const r=new Renderer(g),ui=new UI(g,r)
     g.group=g.wild.filter(w=>w.group===27)
-    g.team=[0,1,2]
+    g.team=[0,1,2];g.save.support=[1,2]
     window.refresh=()=>{r.resize();r.paint(1);ui.draw()}
     window.show=name=>{
       const id=name.startsWith('scene')?Number(name.slice(5)):15
@@ -51,11 +51,12 @@ try{
   for(const [width,height] of [[1440,900],[390,844],[844,390],[568,320],[320,568],[768,1024],[1280,720]]){
     await page.setViewportSize({width,height})
     await page.evaluate(()=>window.refresh())
-    for(const name of ['scene0','scene3','scene6','scene10','scene15','done','archive','encounter','party','journal','profile','settings','bag','guide','spells','reward','win','inn','map','coast','coastReward','equipment','shop']){
+    for(const name of ['scene0','scene3','scene6','scene10','scene15','done','archive','companion','party','journal','profile','settings','bag','guide','spells','reward','win','inn','map','coast','coastReward','equipment','shop']){
       const dims=await page.evaluate(name=>window.show(name),name)
       checked++
       if(dims.y>1||dims.x>1||!dims.inside)console.log(width,name,dims)
       if(name.startsWith('scene'))assert.equal(dims.art,480)
+      if(name==='party')assert.ok(dims.y<=1,'Team controls should fit at '+width)
       if(!dims.inside||dims.x>1)errors.push([width,name,dims])
       if(shots&&[1440,390,568].includes(width))await page.screenshot({path:shots+'/'+name+width+'.png'})
     }

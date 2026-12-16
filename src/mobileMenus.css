@@ -16,7 +16,7 @@
   .mobile #overlay .creation.frame{width:min(714px,100%)}
   .mobile #overlay .gear-window.frame{width:min(852px,100%)}
   .mobile #overlay .questLog{width:min(790px,100%)}
-  .mobile #overlay .bestiary,.mobile #overlay .panel:has(.keeperBio,.foes){width:min(736px,100%)}
+  .mobile #overlay .bestiary,.mobile #overlay .panel:has(.keeperBio){width:min(736px,100%)}
   .mobile #overlay .panel .roster{gap:4px}
   .mobile #overlay .roster button{padding:1px}
   .mobile #overlay .panel:has(.atlas){max-width:min(100%,calc(156cqh + 152px))}
@@ -38,10 +38,6 @@
   .mobile #overlay .bestiary .roster button{max-width:45px}
   .mobile #overlay .twoCol{gap:18px}
   .mobile #overlay .bestiary .actions{margin-top:8px}
-  .mobile #overlay .panel:has(.foes) .roster{gap:2px}
-  .mobile #overlay .panel:has(.foes) .roster:has(button:nth-child(8)){display:grid;grid-template-columns:repeat(5,1fr);justify-items:center}
-  .mobile #overlay .panel:has(.foes) .roster:has(button:nth-child(8)) button{max-width:40px}
-  .mobile #overlay .panel:has(.foes) .scenic{min-height:98px}
   .mobile #overlay .questLog .qPage p{padding-right:7px}
   .mobile #overlay .questLog .qPage{padding-block:13px}
 }
@@ -56,7 +52,6 @@
   .mobile #overlay .qPage .qStory{margin-bottom:6px}
   .mobile #overlay .qPage footer{margin-top:6px}
   .mobile #overlay .panel:has(.atlas) h2{font-size:20px;margin-top:26px}
-  .mobile #overlay .panel:has(.foes) .roster:has(button:nth-child(8)) button{max-width:36px}
   .mobile #overlay .panel .loadout button{padding-block:4px}
 }
 

@@ -27,8 +27,8 @@ try{
       let losses=0,links=0,seconds=0,onSide=0
       const fail=reason=>{throw Error(JSON.stringify({reason,job,quest:g.save.quests,pane:g.pane,pos:g.hero,path:g.path,pending:g.pending?.home}))}
       const travel=pane=>{
-        for(let i=0;i<60*40&&!g.pane;i++)g.update(1/60)
-        if(g.pane!==pane)fail('Travel to '+pane)
+        for(let i=0;i<60*40&&!g.pane&&!(pane==='battle'&&g.fight);i++)g.update(1/60)
+        if(pane==='battle'?(!g.fight||g.pane):g.pane!==pane)fail('Travel to '+pane)
       }
       while(active(g.save.quests)){
         const q=active(g.save.quests)
@@ -50,11 +50,11 @@ try{
           g.equipSpell('bolt')
         }
         for(const [i,m] of g.party.entries())if(m.hp<stats(m).hp*.4&&g.save.potions)g.usePotion(i)
+        for(const i of [1,2])if(g.party[i]&&!g.lineup.includes(i))g.setSupport(i)
         g.trackQuest()
-        travel('encounter')
+        travel('battle')
         if(!needed(g.save.quests,g.group[0].group))fail('Wrong group')
-        g.team=g.party.slice(0,3).map((_,i)=>i)
-        g.start()
+        if(g.team.length!==Math.min(3,g.party.length))fail('Saved lineup')
         if(bossReady(g.save.quests)){
           const boss=g.fight.fighters.find(f=>f.boss)
           if(!boss||boss.boss!==q.boss||boss.maxHP<=stats(boss.mon).hp)fail('Missing boss')

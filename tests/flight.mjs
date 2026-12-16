@@ -113,13 +113,14 @@ try{
           check(dist(origin,saved())===0,'saved airborne position')
         }
       }
-      check(!g.flight&&g.pane===(quest===-1?'coast':'encounter'),'automatic arrival')
+      check(!g.flight&&(quest===-1?g.pane==='coast':!!g.fight&&!g.pane),'automatic arrival')
       check(!document.querySelector('.passage'),'stale flight HUD')
       check(g.world.walkable(g.hero.x,g.hero.y)&&dist(g.hero,saved())<.01,'unsafe landing')
       check(g.world.walkable(g.pet.x,g.pet.y)&&dist(g.hero,g.pet)<98,'leader missing')
       check(g.party[0]===lead&&wallet===g.save.coins&&bag===g.save.loot.length,'roster or inventory changed')
       if(quest===-1)check(dist(g.hero,lighthouseDoor)<49,'missed door')
       else check(g.group.includes(f.target)&&dist(g.hero,f.target)<90,'wrong encounter')
+      if(g.fight)g.finish('flee')
       flights++
     }
     travel(-400,130,6,60,true)

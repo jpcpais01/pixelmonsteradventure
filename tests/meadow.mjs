@@ -58,7 +58,7 @@ try{
     const player=press(g.hero),companion=press(g.pet)
     walker.away=0
     const wild=press(walker)
-    g.interact(walker);g.start()
+    g.interact(walker)
     const fighter=press(g.fight.fighters[0])
     return {crossing,player,companion,wild,fighter,gl:gl.getError(),plants:plants.length,
       stray:plants.filter(p=>road(p.x,p.y)<0||!g.world.walkable(p.x,p.y)).length,

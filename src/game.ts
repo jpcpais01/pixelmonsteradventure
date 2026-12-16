@@ -82,6 +82,7 @@ export class Game{
   private follow=new Follow()
   private runSpeed=0
   captureLog:string[]=[]
+  recruit?:number
   constructor(){
     try{
       const data=JSON.parse(localStorage.getItem(saveKey)||'null')
@@ -95,6 +96,8 @@ export class Game{
           gear:loadGear(data.gear),quests:loadQuests(data.quests)}
       }
     }catch{}
+    // A previous save can include the current leader in a support slot.
+    this.save.support=[...new Set(this.save.support)].filter(id=>this.party.findIndex(m=>m.id===id)>0)
     Object.assign(this.hero,nearby(this.world,this.save.pos))
     this.sound.restore(this.save)
     this.updateSoundscape()
@@ -261,11 +264,31 @@ export class Game{
     const onBridge=spans.some(s=>Math.abs(s.x-this.hero.x)<85&&Math.abs(s.y-this.hero.y)<32)
     Object.assign(this.pet,nearby(this.world,{x:this.hero.x+42,y:this.hero.y+(onBridge?-4:7)}))
   }
+  // Save species IDs so reordering the collection never silently changes
+  // a support. Battle and reward code use a snapshot of party indices.
+  get lineup(){
+    if(this.starter)return []
+    return [0,...this.save.support.map(id=>this.party.findIndex(m=>m.id===id)).filter(i=>i>0)]
+  }
+  setSupport(i:number,replace?:number){
+    if(this.fight||this.flight||i<=0||!this.party[i])return
+    const supports=this.save.support,m=this.party[i],slot=supports.indexOf(m.id)
+    if(slot>=0)supports.splice(slot,1)
+    else if(!m.hp)return this.notify('Use a potion first')
+    else if(supports.length<2)supports.push(m.id)
+    else if(replace===0||replace===1)supports[replace]=m.id
+    else return
+    this.sound.play('tap')
+    this.persist();this.render()
+  }
   lead(i:number){
+    if(this.fight||this.flight||i<=0||!this.party[i])return
     if(this.party[i].hp<=0)return this.notify('Use a potion first')
+    const slot=this.save.support.indexOf(this.party[i].id)
+    if(slot>=0)this.save.support[slot]=this.party[0].id
     const m=this.party.splice(i,1)[0];this.party.unshift(m);this.detail=0
     this.sound.play('summon');this.sound.play('call',m.id,0,.44);this.fx('summon',this.pet,this.pet,.8,m.id)
-    this.persist();this.paneTo()
+    this.persist();this.render()
   }
   healAll(){for(const m of this.party)m.hp=stats(m).hp;this.persist();this.sound.play('heal');this.paneTo();this.notify('All companions restored')}
   usePotion(i:number){
@@ -274,37 +297,29 @@ export class Game{
     this.save.potions--;m.hp=stats(m).hp;this.sound.play('heal');this.persist();this.render()
   }
   get contact(){
-    const at=this.hero
-    let near:Wild|undefined,best=99*99
-    for(const w of this.wild){
-      if(w.away)continue
-      const dx=at.x-w.x,dy=at.y-w.y,d=dx*dx+dy*dy
-      if(d<best){best=d;near=w}
-    }
-    if(near)return {name:'Meet '+(this.boss(near)??nameOf(near.mon)),obj:near}
-    const place=places.find(a=>dist(a,at)<49)
+    const place=places.find(a=>dist(a,this.hero)<49)
     if(place)return {name:place.name,obj:place}
-    return undefined
+  }
+  private nearestWild(range:number){
+    let nearest:Wild|undefined
+    for(const w of this.wild){
+      if(w.away>0)continue
+      const dx=this.hero.x-w.x,dy=this.hero.y-w.y,d=dx*dx+dy*dy
+      if(d<range*range&&clear(this.world,this.hero,w)){
+        range=Math.sqrt(d)
+        nearest=w
+      }
+    }
+    return nearest
   }
   interact(obj?:Point){
-    if(this.flight)return
-    if(this.pane==='encounter')return this.start()
-    if(this.pane||this.fight)return
+    if(this.flight||this.pane||this.fight)return
     if(this.starter)return this.choose()
-    const target=obj??this.contact?.obj
+    const target=obj??this.contact?.obj??this.nearestWild(99)
     if(!target)return
-    if('group' in target){
-      const w=target as Wild
-      if(w.away)return
-      this.group=this.wild.filter(other=>other.group===w.group)
-      this.team=[0,...this.party.flatMap((m,i)=>i&&m.hp&&this.save.support.includes(m.id)?[i]:[]).slice(0,2)]
-      this.detail=this.group.indexOf(w)
-      this.paneTo('encounter')
-      this.sound.play('call',w.mon.id,0,.16)
-    }else{
-      const place=places.find(p=>p===target)
-      if(place)this.paneTo(place.panel)
-    }
+    if('group' in target)return this.startBattle(target as Wild)
+    const place=places.find(p=>p===target)
+    if(place)this.paneTo(place.panel)
   }
   destination?:Point & {since:number}
   go(to:Point,action=false){
@@ -340,30 +355,54 @@ export class Game{
     const factor=this.boss(w)?1.05:bossReady(this.save.quests)?.94:.82
     return Math.max(base,Math.min(3+this.save.quests.index,Math.round(partyLevel*factor)))
   }
-  start(){
-    if(this.pane!=='encounter'||this.fight)return
-    this.save.support=this.team.slice(1).map(i=>this.party[i].id)
-    this.paneTo()
-    this.captureLog=[]
-    const size=this.team.length+this.group.length
-    const radius=size>3?78:45
-    const allies=this.team.map((index,i)=>{
-      const pos=nearby(this.world,{x:this.hero.x+cos(i*2.09)*radius,y:this.hero.y+sin(i*2.09)*radius})
-      this.fx('summon',this.hero,pos,.68,this.party[index].id)
-      return {...pos,mon:this.party[index]}
-    })
+  private startBattle(wild:Wild){
+    if(wild.away||!this.wild.includes(wild))return
+    const team=this.lineup.filter(i=>this.party[i].hp>0)
+    if(!team.length)return
+    this.group=this.wild.filter(w=>w.group===wild.group&&!w.away)
+    this.team=team
+    this.stop()
+    this.captureLog=[];this.recruit=undefined
+    const size=team.length+this.group.length
+    const allies:{x:number,y:number,mon:Mon}[]=[]
+    const heading=Math.atan2(wild.y-this.hero.y,wild.x-this.hero.x)
+    for(const index of team){
+      const mon=this.party[index]
+      // Keep the walking leader in place and summon the rest on open
+      // flanks. Search closer to the keeper on narrow paths and bridges.
+      let pos:Point=this.hero
+      if(index===0&&dist(this.pet,this.hero)<100&&this.world.walkable(this.pet.x,this.pet.y)&&clear(this.world,this.hero,this.pet)){
+        pos=this.pet
+      }else{
+        let best=-Infinity
+        const flank=heading+(allies.length===1?-1:1)*Math.PI/2
+        for(const radius of [54,36,22])for(let n=0;n<16;n++){
+          const a=flank+n*Math.PI/8
+          const p={x:this.hero.x+cos(a)*radius,y:this.hero.y+sin(a)*radius}
+          if(!clear(this.world,this.hero,p))continue
+          let gap=radius
+          for(const other of allies)gap=Math.min(gap,dist(p,other))
+          for(const other of this.group)gap=Math.min(gap,dist(p,other))
+          const score=gap+cos(a-flank)*14
+          if(score>best){best=score;pos=p}
+        }
+        this.fx('summon',this.hero,pos,.68,mon.id)
+      }
+      allies.push({x:pos.x,y:pos.y,mon})
+    }
     const foes=this.group.map(w=>{
       const boss=this.boss(w)
       const level=this.foeLevel(w)
       return {x:w.x,y:w.y,mon:makeMon(w.mon.id,level),boss}
     })
     this.fight=new Battle(allies,foes,this.world.walkable,e=>this.combatFX(e),size>3?1.08:size===3?.94:.85)
-    const target=this.fight.fighters.find(f=>f.mon===foes[this.detail].mon)!
+    const target=this.fight.fighters.find(f=>f.mon===foes[this.group.indexOf(wild)].mon)!
     this.target=target
     this.keeper=new Keeper([...this.save.spells],target)
     const bonus=bonuses(this.save.character.job,this.save.xp,gearPower(this.save.gear))
     this.fight.prepareKeeper(bonus,target,this.save.spells.includes('link'))
-    this.sound.battle(true);this.sound.play('summon')
+    this.sound.battle(true);this.sound.play('call',wild.mon.id,0,.16)
+    if(allies.length>1)this.sound.play('summon')
     this.render()
   }
   private release=(spell:Spell,target:Fighter)=>{
@@ -377,8 +416,9 @@ export class Game{
         this.save.coins+=25
         this.captureLog.push(nameOf(m)+' · +25 coins for a repeat link')
       }else{
+        this.recruit=this.party.length
         this.party.push({...m,hp:stats(m).hp})
-        this.captureLog.push(nameOf(m)+' joined your team'+(travelSkill(m)?' · Travel unlocked':''))
+        this.captureLog.push(nameOf(m)+' recruited'+(travelSkill(m)?' · Travel unlocked':''))
       }
       m.hp=0;this.notify(this.captureLog.at(-1)!);this.sound.play('capture',0,0,.29)
     }else if(this.fight.cast(spell,target)){
@@ -586,7 +626,12 @@ export class Game{
       if(d>620*620)continue
       if(w===this.pending){w.moving=false;w.speed=0;continue}
       wander(w,hero,w.mon.id,this.world,dt,this.time)
-      if(!this.tracking&&w.mon.level>=3&&d<38*38&&this.time>this.grace)return this.interact(w)
+    }
+    // A tracked quest or a visit to town has its own destination. Honour
+    // post-battle and landing grace for incidental encounters only.
+    if(!this.tracking&&!this.pending&&this.time>this.grace){
+      const nearest=this.nearestWild(62)
+      if(nearest)return this.startBattle(nearest)
     }
     for(let i=0;i<circles.length;i++){
       if(this.save.survey&(1<<i))continue

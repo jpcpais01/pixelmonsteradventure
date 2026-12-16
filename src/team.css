@@ -1,0 +1,73 @@
+/* The battle lineup stays visible while browsing the collection. */
+#overlay[data-pane=party] .panel{width:min(738px,100%);--team-gap:16px}
+.teamLayout .scenic{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));height:clamp(170px,28cqh,228px);padding:0 10px 12px;gap:8px}
+.teamLayout .scenic:before{background:linear-gradient(180deg,#07132417 0%,#05182512 45%,#03141de8 100%)}
+.teamLayout .scenic>canvas:first-child{object-position:center 67%}
+#overlay .teamLayout .teamSlot,#overlay .teamLayout .vacancy{height:100%;min-height:0;min-width:0;display:flex;flex-direction:column;justify-content:end;align-items:center;padding:0;gap:0;border:0;background:none;box-shadow:none}
+.teamSlot [data-actor]{height:calc(100% - 65px);width:100%;object-fit:contain;object-position:bottom;filter:drop-shadow(0 3px 4px #00111aa6)}
+.teamSlot.captain [data-actor]{transform-origin:50% 92%;transform:scale(1.09)}
+.teamSlot>span{display:grid;width:min(100%,160px);gap:3px;padding:5px 12px 8px;background:#09202de8;border:1px solid #8cc9c581;border-radius:6px;box-shadow:inset 0 0 0 2px #0f2026a6}
+.teamSlot small,.vacancy small{font-size:11px;letter-spacing:1.9px;text-transform:uppercase;color:#b1e0db}
+.teamSlot.captain small{color:var(--gold)}
+.teamSlot.captain small:before{content:'✦ ';color:#ffe7a7}
+.teamSlot[aria-pressed=true]>span{background:linear-gradient(175deg,#245659,#16343b);border-color:#f6cb7e;box-shadow:inset 0 0 0 2px #142c32,0 0 8px #f4d29350}
+.teamSlot strong{font-size:21px}
+.teamSlot .meter{height:6px}
+#overlay .teamLayout .vacancy{gap:9px;padding-bottom:24px}
+.vacancy span{display:grid;place-items:center;width:53px;aspect-ratio:1;border:1px dashed #ffe2a6ad;border-radius:50%;background:#0b2936be;font:600 36px/1 var(--font);color:var(--gold)}
+.vacancy small{color:var(--paper);text-shadow:0 2px 3px #000}
+.teamPicker .loadoutTitle{margin:var(--team-gap) 0 10px}
+.teamChoices{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
+#overlay .teamChoices button{position:relative;min-width:0;min-height:0;flex:0 1 min(calc((100% - 65px)/9),65px);aspect-ratio:1;display:grid;place-items:center;padding:2px;border-radius:7px;background:radial-gradient(ellipse at 50% 100%,#315257,#091b25)}
+.teamChoices i{display:block;width:100%;height:100%}
+.teamChoices canvas{display:block;image-rendering:pixelated}
+#overlay .teamChoices .onTeam{background:linear-gradient(180deg,#316360,#124040);border-color:#79d3b9}
+.teamChoices b{position:absolute;bottom:-4px;right:-4px;border-radius:50%;display:grid;place-items:center;width:19px;height:19px;background:#83e3c2;color:#123238;font:900 13px/1 'Nunito Sans',sans-serif;box-shadow:0 0 0 2px #0e282c}
+.teamChoices button:first-child b{background:var(--gold)}
+#overlay .teamChoices button[aria-pressed=true]{border-color:#ffe8b1;box-shadow:0 0 0 2px #926b35,inset 0 0 8px #ffdc7f47}
+.teamPicker p{color:var(--mist);font-size:14px;margin:12px auto 0}
+.teamControls{display:flex;gap:10px;justify-content:space-between;align-items:center;border-top:1px solid var(--line);margin-top:var(--team-gap);padding-top:var(--team-gap)}
+.teamControls .actions{margin:0;gap:8px;flex:auto;max-width:65%}
+.teamControls .actions button:not(.close){padding-inline:7px}
+.teamSelection{display:flex;align-items:center;text-align:left;gap:10px}
+.teamSelection strong,.teamSelection small{display:block}
+.teamSelection small{margin-top:3px}
+.teamSelection i{width:38px;aspect-ratio:1}
+@container game (orientation:landscape) and (max-height:590px){
+  #overlay[data-pane=party] .panel{--team-gap:10px;width:min(804px,100%);padding:14px 20px}
+  #overlay[data-pane=party] h2{margin-bottom:10px;font-size:26px}
+  .teamLayout{display:grid;grid-template-columns:1.62fr 1fr;gap:16px}
+  .teamLayout .scenic{height:clamp(164px,50cqh,232px);padding:0 6px 8px;gap:5px}
+  .teamSlot>span{padding:4px 7px 6px}
+  .teamSlot strong{font-size:18px}
+  .teamSlot small,.vacancy small{letter-spacing:1px;font-size:10px}
+  .teamSlot [data-actor]{height:calc(100% - 55px)}
+  .teamPicker{display:flex;flex-direction:column;justify-content:center}
+  .teamPicker .loadoutTitle{margin:0 0 10px;font-size:18px;gap:6px}
+  .teamPicker p{font-size:13px;margin:10px auto 0;line-height:1.35}
+  #overlay .teamChoices button{flex-basis:min(calc((100% - 33px)/5),59px)}
+  .teamChoices b{font-size:11px;width:15px;height:15px}
+  .teamSelection strong{font-size:21px}
+  .teamSelection small{font-size:12px}
+  .teamControls .actions button:not(.close){font-size:15px}
+}
+@container game (max-width:660px) and (orientation:landscape){
+  .teamLayout{gap:10px;grid-template-columns:1.5fr 1fr}
+  .teamPicker .loadoutTitle{font-size:16px}
+  .teamPicker .loadoutTitle span{font-size:12px}
+  .teamSlot strong{font-size:16px}
+  .teamSelection i{width:27px}
+  .teamSelection{gap:6px}
+  .teamSelection strong{font-size:18px}
+  .teamControls .actions button:not(.close){font-size:14px;padding-inline:3px}
+}
+@container game (max-width:580px) and (orientation:portrait){
+  #overlay[data-pane=party] .panel{--team-gap:8px}
+  .teamLayout .scenic{height:150px;padding:0 4px 8px;gap:3px}
+  .teamSlot>span{padding:4px}
+  .teamSlot strong{font-size:16px}
+  .teamSlot small,.vacancy small{letter-spacing:0;font-size:10px}
+  #overlay .teamChoices button{flex-basis:calc((100% - 33px)/5)}
+  .teamControls{flex-direction:column}
+  .teamControls .actions{width:100%;max-width:100%}
+}

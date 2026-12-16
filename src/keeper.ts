@@ -10,7 +10,7 @@ export const spellInfo={
   heal:{name:'Mend',description:'Restore 35% team HP',cooldown:12,windup:.4,recovery:.42},
   buff:{name:'Rally',description:'Boost power and speed',cooldown:15,windup:.38,recovery:.44},
   bolt:{name:'Bolt',description:'Strike a vulnerable foe',cooldown:7,windup:.31,recovery:.34},
-  link:{name:'Link',description:'Catch the chosen foe',cooldown:3,windup:.36,recovery:.48},
+  link:{name:'Link',description:'Catch the targeted foe',cooldown:3,windup:.36,recovery:.48},
 }
 export const slots=3
 export function loadSpells(value:unknown):Spell[]{
