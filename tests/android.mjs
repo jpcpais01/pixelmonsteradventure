@@ -18,6 +18,12 @@ for(const f of files){
 }
 const config=JSON.parse(readFileSync(join(dir,'assets/capacitor.config.json')))
 assert.equal(config.server?.url,undefined)
+assert.equal(config.appName,'Wildlands')
+assert.equal(config.appId,'com.jpcpais.wildkin')
+const manifest=JSON.parse(readFileSync(join(root,'manifest.webmanifest')))
+assert.equal(manifest.name,'Wildlands')
+assert.equal(manifest.short_name,'Wildlands')
+assert.equal(manifest.id,'/')
 assert.equal(config.plugins.SystemBars.hidden,true)
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium'})
 try{
@@ -39,6 +45,10 @@ try{
   const tap=action=>page.locator('[data-do="'+action+'"]').last().tap()
   const back=()=>page.evaluate(()=>window.dispatchEvent(new Event('wildkin-back',{cancelable:true})))
   await page.goto('https://localhost/')
+  await page.locator('.cc-banner').waitFor()
+  assert.equal(await page.title(),'Wildlands')
+  assert.equal(await page.locator('.cc-banner').textContent(),'Wildlands')
+  assert.equal(await page.locator('#launch').count(),0)
   await tap('create')
   await tap('select1')
   await tap('choose')

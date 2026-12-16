@@ -1,7 +1,7 @@
 // Production briefs stay in the authoring tools, outside the browser bundle.
 const music = (id, seconds, direction) => ({
   id, kind: 'music', seconds,
-  prompt: `Original instrumental fantasy field recording score for Wildkin, a sunlit mountain valley. Intimate chamber ensemble, natural wood and string tones. A recurring motif climbs D, E, A then resolves to F sharp. No vocals, no choir, no environmental sounds. ${direction} Continuous loopable underscore, start immediately on a downbeat, match the closing bar to the opening harmony and pulse, no intro, climax, fade or final cadence.`
+  prompt: `Original instrumental fantasy field recording score for Wildlands, a sunlit mountain valley. Intimate chamber ensemble, natural wood and string tones. A recurring motif climbs D, E, A then resolves to F sharp. No vocals, no choir, no environmental sounds. ${direction} Continuous loopable underscore, start immediately on a downbeat, match the closing bar to the opening harmony and pulse, no intro, climax, fade or final cadence.`
 })
 const bed = (id, direction) => ({
   id, kind: 'ambience', seconds: 16,

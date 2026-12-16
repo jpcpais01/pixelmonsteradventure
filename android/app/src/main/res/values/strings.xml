@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Wildkin</string>
-    <string name="title_activity_main">Wildkin</string>
+    <string name="app_name">Wildlands</string>
+    <string name="title_activity_main">Wildlands</string>
     <string name="package_name">com.jpcpais.wildkin</string>
     <string name="custom_url_scheme">com.jpcpais.wildkin</string>
 </resources>

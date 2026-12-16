@@ -1,12 +1,12 @@
-# Wildkin · Willow Vale
+# Wildlands · Willow Vale
 
 A single-player, offline-capable creature RPG in TypeScript. The roads from Willowbrook run west to Copperwood, through Cinder Pass and Rimepine Heights, south to Reedwater and Iris Fields, and east to Sunspire Coast. Nine species each have a second form at level 4.
 
 ## Android
 
-**[Download Wildkin.apk](https://raw.githubusercontent.com/jpcpais01/pixelmonsteradventure/android-downloads/Wildkin.apk)** · [Release notes](https://github.com/jpcpais01/pixelmonsteradventure/releases/latest)
+**[Download Wildlands.apk](https://raw.githubusercontent.com/jpcpais01/pixelmonsteradventure/android-downloads/Wildlands.apk)** · [Release notes](https://github.com/jpcpais01/pixelmonsteradventure/releases/latest)
 
-Open the APK on an Android phone with a current Android System WebView. Android may ask for permission to install from the browser or file manager. The app includes the game, artwork and audio for offline play. Rotate either way in landscape. Swipe from the edge to reveal system controls. Back closes a menu or backgrounds the game.
+Install over the earlier Wildkin APK to keep your save. Open the APK on an Android phone with a current Android System WebView. Android may ask for permission to install from the browser or file manager. The app includes the game, artwork and audio for offline play. Rotate either way in landscape. Swipe from the edge to reveal system controls. Back closes a menu or backgrounds the game.
 
 Android saves are separate from browser saves. Install a new APK over the existing app to keep progress. Uninstalling or clearing app storage can remove saves.
 
@@ -44,7 +44,7 @@ Progress lives in the current browser's local storage under `wildkin/1`. Changin
 
 ## Mobile display
 
-Install Wildkin from the browser for the most screen space. The app requests fullscreen landscape at launch. If Android opens a standalone window with system bars, the game requests fullscreen on the first tap and retries the landscape lock. Use Settings to exit or re-enter fullscreen where the browser supports it. Some browsers keep their own controls visible. If the device stays in portrait, Wildkin rotates the playfield, menus and touch controls together. Turn the phone sideways to play.
+Install Wildlands from the browser for the most screen space. The app requests fullscreen landscape at launch. If Android opens a standalone window with system bars, the game requests fullscreen on the first tap and retries the landscape lock. Use Settings to exit or re-enter fullscreen where the browser supports it. Some browsers keep their own controls visible. If the device stays in portrait, Wildlands rotates the playfield, menus and touch controls together. Turn the phone sideways to play.
 
 ## Play
 
@@ -71,7 +71,7 @@ Trees, fences, buildings, bridges, pillars and other props cast shadows from the
 
 Biome transitions blend ground, grass and foliage across irregular borders. Quest boundaries, routes and collisions stay fixed. Gusts lift leaves and petals from nearby trees. Watch for butterflies near the flower beds, fireflies after dusk and low mist over Mistwater Bend. Reduced effects and the system preference for reduced motion disable those ambient particles.
 
-There are 53 wild creatures in 31 groups. Grounded grass clumps in each biome respond to nearby feet and spring back after contact. The scene batches visible blades and caches still terrain. Carved pillars use layered stone geometry with inset crystals.
+There are 126 wild creatures in 67 groups. Grounded grass clumps in each biome respond to nearby feet and spring back after contact. The scene batches visible blades and caches still terrain. Carved pillars use layered stone geometry with inset crystals.
 
 Sprite frames are generated on demand and cached. The character and creature rigs use nine facing views with mirrored side angles for 16 headings. Walk cycles have 16 frames. Grounded strides follow distance travelled, and flying companions continue their wingbeats while hovering. Combat uses a fixed 60 Hz simulation, interpolated positions, and 16-direction art for all 27 techniques. Portraits use their own artwork. Fonts are bundled locally through Fontsource.
 

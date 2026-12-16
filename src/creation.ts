@@ -202,6 +202,7 @@ export function mountCreation(modal:HTMLElement,initial:Character,onDone:(c:Char
   form.innerHTML=`
     <div class="cc-land">
       <canvas aria-label="Hero preview"></canvas>
+      <div class="cc-banner"><span class="wordmark">Wildlands</span></div>
       ${turns(-1)}${turns(1)}
       <div class="cc-class" aria-live="polite"><strong></strong><p></p></div>
     </div>

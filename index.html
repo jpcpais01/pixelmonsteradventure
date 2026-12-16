@@ -9,11 +9,20 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icon-192.png">
   <link rel="apple-touch-icon" href="/icon-192.png">
-  <title>Wildkin • Willowbrook</title>
+  <meta name="apple-mobile-web-app-title" content="Wildlands">
+  <meta name="application-name" content="Wildlands">
+  <meta name="description" content="Explore Willow Vale, bond with wild creatures and battle together in Wildlands.">
+  <link rel="stylesheet" href="/src/brand.css">
+  <title>Wildlands</title>
   <style>body{margin:0;background:#141b30;color:white;overflow:hidden}canvas{image-rendering:pixelated}</style>
 </head>
 <body>
-  <canvas id="world" aria-label="Wildkin adventure"></canvas>
+  <canvas id="world" aria-label="Wildlands adventure"></canvas>
+  <div id="launch" role="status">
+    <img src="/icon-192.png" alt="" width="192" height="192">
+    <strong class="wordmark">Wildlands</strong>
+    <div class="horizon" aria-hidden="true"></div>
+  </div>
   <main id="hud"></main>
   <div id="overlay"></div>
   <span id="version"></span>

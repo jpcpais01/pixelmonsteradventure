@@ -1,0 +1,47 @@
+/* This layer can paint before the world and the WebGL scene are ready. */
+#launch{
+  position:fixed;inset:0;z-index:100;pointer-events:none;
+  display:flex;flex-direction:column;justify-content:center;align-items:center;
+  background:radial-gradient(ellipse at 50% 40%,#205361 0%,#102d3a 37%,#091424 80%);
+  font-size:min(10vw,16vh,112px);padding-bottom:.5em
+}
+#world[height]~#launch{display:none}
+#launch img{
+  width:1.55em;height:1.55em;image-rendering:pixelated;margin-bottom:.14em;
+  clip-path:polygon(50% 7%,62% 18%,66% 15%,91% 33%,95% 50%,90% 65%,67% 84%,62% 82%,50% 94%,38% 82%,33% 84%,10% 65%,5% 50%,9% 33%,34% 15%,38% 18%);
+  filter:brightness(1.05)
+}
+.wordmark{
+  display:block;font:600 1em/1.1 'Crimson Pro',Georgia,serif;letter-spacing:.085em;
+  padding-left:.085em;text-transform:uppercase;text-align:center;text-shadow:none;
+  color:#ffe4a7;background:linear-gradient(#fffbe1 26%,#ffe4a7 54%,#edb75d 80%);
+  background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 .035em 0 #552d1c) drop-shadow(0 .025em .05em #05111d)
+}
+.wordmark::first-letter{font-size:1.18em}
+.horizon{
+  width:4.7em;height:1px;margin-top:.32em;position:relative;
+  background:linear-gradient(90deg,transparent,#e9ba73 42%,transparent 42% 58%,#e9ba73 58%,transparent)
+}
+.horizon::before{
+  content:'';position:absolute;top:50%;left:50%;width:.13em;height:.13em;
+  background:#bafff2;box-shadow:0 0 .2em #3fe9ff, .16em -.16em 0 -.044em #ffcd80,-.16em .16em 0 -.044em #ffcd80;
+  transform:translate(-50%,-50%) rotate(45deg)
+}
+@media (prefers-reduced-motion:no-preference){
+  .horizon::before{animation:kindle 1.4s ease-in-out infinite alternate}
+  @keyframes kindle{from{opacity:.42}to{opacity:1}}
+}
+@media (orientation:portrait) and (pointer:coarse){
+  body:not(.turned) #launch{
+    inset:0 auto auto 100%;width:100vh;height:100vw;box-sizing:border-box;
+    transform-origin:0 0;transform:rotate(90deg)
+  }
+  #launch{font-size:min(10vh,16vw,112px)}
+}
+.cc-land{container-type:size}
+.cc-banner{
+  position:absolute;inset:0 0 auto;pointer-events:none;
+  font-size:min(12cqw,12cqh);padding:.35em 0 .75em;
+  background:linear-gradient(#081525e0,#08223875 45%,transparent)
+}

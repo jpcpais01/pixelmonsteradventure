@@ -9,6 +9,9 @@ import {dist} from './world'
 
 document.getElementById('version')!.textContent='v'+version
 measureDisplay();installDisplay()
+// Let the title paint before the synchronous terrain and sprite generation.
+await new Promise<void>(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)))
+measureDisplay()
 const g=new Game()
 if(!g.save.created)g.pane='creation'
 const r=new Renderer(g),ui=new UI(g,r)
@@ -123,6 +126,7 @@ function tick(now:number){
   if(now>hud){ui.update();hud=now+(g.flight?32:g.fight?100:g.hero.moving?40:280)}
 }
 r.paint(0)
+document.getElementById('launch')?.remove()
 requestFrame()
 // Native assets are updated atomically by the package installer.
 if(nativeAndroid){

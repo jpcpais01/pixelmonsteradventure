@@ -392,7 +392,7 @@ export class UI{
         <p><span>You</span><span>Wild creatures</span><span class="questKey">Quest</span><span class="survey">Compasses · ${g.surveyCount}/10</span></p>
         ${g.starter?'Choose a companion to start exploring.':g.fight?'':'Tap the map to travel.'}${g.fight||g.starter?'':btn('coast','Sunspire Coast · '+(s.lights===15?'Restored':signalCount(s.lights)+'/3')+'  ›','coastLink')}</div>`;break
       case 'settings':
-        heading='Settings'
+        heading='Wildlands · Settings'
         body=`<div class="settingsBody">
           <div class="mixer">${channels.map(key=>volumeRow(g,key)).join('')}</div>
           <div class="prefs">${[['footsteps','Footsteps',g.sound.footsteps],['closeView','Close camera (Z)',s.close],['low','Reduced effects',s.low]].map(([k,l,v])=>`<button data-do="${k}" role="switch" aria-checked="${v}">${l}<span>${v?'On':'Off'}</span></button>`).join('')}</div></div>

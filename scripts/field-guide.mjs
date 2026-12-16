@@ -29,7 +29,7 @@ try{
   block(0,0,c.width,c.height,'#121c27')
   block(84,205,3672,2,'#907c55')
   p.drawImage(icon('book'),104,59,112,112)
-  write('Wildkin',249,147,108,gold,'Crimson Pro','left')
+  write('Wildlands',249,147,108,gold,'Crimson Pro','left')
   write('Companions of Willow Vale',1920,141,83)
   write('FIELD GUIDE',3716,131,39,gold,'Nunito Sans','right')
   for(let id=0;id<species.length;id++){
@@ -62,5 +62,5 @@ try{
  })
  const out=process.env.SHOTS||'test-results'
  mkdirSync(out,{recursive:true})
- writeFileSync(join(out,'Wildkin-Field-Guide-4K.png'),Buffer.from(data.split(',')[1],'base64'))
+ writeFileSync(join(out,'Wildlands-Field-Guide-4K.png'),Buffer.from(data.split(',')[1],'base64'))
 }finally{await browser.close()}

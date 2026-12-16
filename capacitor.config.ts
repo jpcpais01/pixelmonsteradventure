@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.jpcpais.wildkin',
-  appName: 'Wildkin',
+  appName: 'Wildlands',
   webDir: 'dist',
   backgroundColor: '#141b30',
   plugins: {
