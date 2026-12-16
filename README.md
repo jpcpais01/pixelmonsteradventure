@@ -30,14 +30,14 @@ Progress lives in the current browser's local storage under `wildkin/1`. Changin
 
 - Create a Warrior, Mage or Archer. Choose your name, hairstyle, hair color and skin tone, then pick your first companion. An older save gets a one-time class selection and keeps its party, wallet, wins and world progress. Each existing win contributes 100 keeper XP.
 - Tap a destination, drag to steer or use WASD or the arrow keys. Shift turns a keyboard heading clockwise by 22.5 degrees. The minimap shows your heading, planned route and nearby creatures. Open it for map travel.
-- Follow **Five Notes Home** through 16 quests and five bosses. The right-hand tracker travels to the next encounter. Tap the scroll or press Q for the story, claimable rewards and completed chapters. Defeating or linking creatures in a winning encounter counts toward the current objective.
-- Tap a creature or press E nearby. Choose up to two extra companions, select an opponent and equip up to three keeper spells. Tap an equipped spell to free a slot. The keeper remembers your choices, moves to a flank and casts automatically. Esc pauses. There are no combat inputs after you press Battle.
+- Follow **Five Notes Home** through 16 quests and five bosses. The right-hand tracker travels to the next encounter. Tap the scroll or press Q for an illustrated quest page with the story, objective and rewards. Open Chapters to revisit each completed quest and its outcome. Defeating or linking creatures in a winning encounter counts toward the current objective.
+- Tap a creature or press E nearby. Choose up to two extra companions, select an opponent and equip up to three keeper spells. Tap an equipped spell to free a slot. The keeper remembers your choices, moves to a flank and casts automatically. Esc pauses. There are no combat inputs after you press Auto battle.
 - Mend restores health, Rally boosts power and speed, and Bolt targets a vulnerable opponent. Link recruits your selected foe at 30% health. Linking a species you own gives 25 coins. Unequip Link to fight without catching.
 - Each species has a basic attack and two abilities. In the field guide you can see their effects and recharge times. A teal ring indicates guard, green indicates roots and violet marks vulnerability.
 - Click the keeper portrait for class stats and abilities. Power affects damage, stamina improves healing, agility improves speed and defense reduces damage. Abilities unlock automatically at levels 20, 40 and 60. Leveling continues afterward.
 - Open Equipment with I or via the backpack. Compare, equip and upgrade weapons, headgear, chest gear, gloves, knee guards, boots, capes and amulets. Equip best selects the highest power in each slot. Gear changes stats and inventory art. Field outfits identify your class.
 - Visit the striped stall in central Willowbrook or use **Backpack → Go to market**. Earn coins from battles, repeat links, quests and exploration. Daily stock and prices rotate at midnight UTC using the device clock. The real-money tab is a noninteractive preview. No payments, account or server are involved. Rest for free at an inn or buy berry potions.
-- B opens the backpack, C your companions, J the field guide, M the map, L the device instructions and Esc settings. Toggle the close exploration camera with Z or in settings. Reduced effects lowers terrain resolution and caps the animation rate.
+- B opens the backpack, C your companions, J the field guide, M the map, L the device instructions and Esc settings. Toggle the close exploration camera with Z or in settings. Reduced effects lowers terrain resolution, caps the animation rate and reduces combat particles. It also disables menu idle animations, kicked-up dust and camera shake, as does the system preference for reduced motion.
 
 ## Graphics and audio
 
@@ -64,6 +64,8 @@ Run `npm run audio:plan` to see which files are present and what remains. The br
 
 | Command | Server | Purpose |
 | --- | --- | --- |
+| `npm run test:dialogs` | Development | Check 147 menu layouts, all 16 quest illustrations and archive navigation. Set `ART` to a PNG path to save the chapter art sheet. |
+| `npm run test:effects` | Development | Exercise all 18 techniques, Bolt and Link across 16 directions, with ground contacts and reduced effects. |
 | `npm run test:art` | Development | Check all spawn routes and 24,192 rendered direction samples. Set `SHEET` to a PNG path for the sprite sheet. |
 | `npm run icons` | Development | Rebuild the install icons from the Link artwork before building. |
 | `node scripts/field-guide.mjs` | Development | Draw the 4K portrait and sprite reference sheet. |

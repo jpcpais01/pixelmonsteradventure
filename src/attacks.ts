@@ -1,4 +1,4 @@
-import {canvas,rect,line,glow,round,sin,cos,type Ctx} from './pixels'
+import {canvas,rect,line,round,sin,cos,type Ctx} from './pixels'
 import {stepAngle,heading} from './direction'
 import type {Effect} from './game'
 
@@ -51,192 +51,523 @@ function spellFrame(id:number,turn:number,frame:number,special:boolean){
   return p.canvas
 }
 
-function spell(p:Ctx,e:Effect){
-  const a=e.age/e.life,u=e.target.x-e.source.x,v=e.target.y-e.source.y
-  const id=e.kind==='link'?7:e.kind==='bolt'?6:e.id
-  const turn=heading(Math.atan2(v,u)),pal=spellColors[id-6]
-  const x=round(e.source.x+u*a),y=round(e.source.y+v*a-18-sin(a*Math.PI)*(id===2?18:id===5?-14:6))
-  if(id===6){
-    let bx=e.target.x,by=e.target.y-14
-    for(let i=1;i<9;i++){
-      const nx=e.target.x+sin(e.age*87+i*7)*7
-      line(p,pal[1],bx,by,nx,by-12,5);line(p,pal[4],bx+1,by,nx+1,by-12,2)
-      bx=nx;by-=12
-    }
-  }
-  if(id===7){
-    line(p,pal[2],e.source.x,e.source.y-24,x,y,2)
-    line(p,pal[4],e.source.x+1,e.source.y-24,x+1,y)
-  }
-  glow(x,y,e.special?42:25,p,pal[2],.54)
-  p.drawImage(attackFrame(id,turn,Math.min(7,Math.floor(a*8)),!!e.special),x-36,y-36)
-}
-
-const {min,max,PI,hypot,atan2}=Math
+const {min,max,PI,hypot,atan2,abs,sqrt}=Math
 const TAU=2*PI
 const clip=(n:number)=>min(1,max(0,n))
-const lift=[5,18,4,0,15,0,21,10,0,5,0,53,8,7,17,5,0,9]
-const ground=[false,false,false,false,false,true,false,false,true,false,false,false,false,false,false,false,true,false]
-function glint(p:Ctx,x:number,y:number,n:number,pal:string[]){
-  rect(p,pal[4],x-n,y,2*n+1)
-  rect(p,pal[4],x,y-n,1,2*n+1)
-  rect(p,pal[6],x,y)
+const blend=(a:number,b:number,t:number)=>a+(b-a)*t
+const lit=new Map<string,HTMLCanvasElement>()
+const shadow='#1a112b'
+
+// Shared falloff maps save a gradient allocation per mote. Stretch the light
+// along the terrain plane, with a much tighter pool beneath solid objects.
+function light(p:Ctx,x:number,y:number,w:number,h:number,color:string,strength:number){
+  if(strength<.015||w<=0||h<=0)return
+  let src=lit.get(color)
+  if(!src){
+    const c=canvas(64,64),g=c.createRadialGradient(32,32,0,32,32,32)
+    g.addColorStop(0,color)
+    g.addColorStop(.52,color+'65')
+    g.addColorStop(1,color+'00')
+    c.fillStyle=g
+    c.fillRect(0,0,64,64)
+    src=c.canvas
+    lit.set(color,src)
+  }
+  p.save()
+  p.globalAlpha*=min(1,strength)
+  if(color!==shadow)p.globalCompositeOperation='lighter'
+  p.drawImage(src,round(x-w),round(y-h),2*round(w),2*round(h))
+  p.restore()
 }
 
-/** Three short rotating strokes describe a circle on the ground, leaving
- * most of the terrain, target and damage labels free to read. */
-function circle(p:Ctx,x:number,y:number,r:number,a:number,pal:string[]){
-  for(let k=0;k<3;k++){
-    const u=a+k*TAU/3
-    for(let i=0;i<18;i++){
-      const angle=u+i*.076
-      const px=x+r*cos(angle),py=y+r*sin(angle)*.42
-      rect(p,pal[1],px,py,2,2)
-      rect(p,pal[i>13?6:4],px,py-1,2)
-      if(i===17)glint(p,px,py-1,2,pal)
-    }
+// Pixel brush with a tapered tip. A connected stroke can span the whole
+// arena without rescaling a sprite or changing the thickness of its outline.
+function streak(p:Ctx,c:string,x:number,y:number,u:number,v:number,w=1,end=w){
+  const n=max(1,Math.ceil(max(abs(u-x),abs(v-y))))
+  p.fillStyle=c
+  for(let i=0;i<=n;i++){
+    const f=i/n,size=max(1,round(blend(w,end,f))),off=size>>1
+    p.fillRect(round(blend(x,u,f))-off,round(blend(y,v,f))-off,size,size)
+  }
+}
+function glint(p:Ctx,x:number,y:number,n:number,c:string){
+  rect(p,c,x-n,y,n*2+1)
+  rect(p,c,x,y-n-1,1,n*2+3)
+  rect(p,'#fffff0',x-1,y-1,2,2)
+}
+function arc(p:Ctx,x:number,y:number,r:number,a:number,length:number,c:string,w=1){
+  const n=Math.ceil(r*length)
+  p.fillStyle=c
+  for(let i=0;i<=n;i++){
+    const t=a+length*i/n
+    p.fillRect(round(x+r*cos(t)),round(y+.42*r*sin(t)),w,1)
   }
 }
 
-function tether(p:Ctx,x:number,y:number,u:number,v:number,t:number,pal:string[],drain:boolean){
-  const n=24
-  // The flow on Dream Drain is reversed, back from the target.
-  for(let side=0;side<=(drain?1:0);side++){
-    let bx=x,by=y
-    const angle=atan2(v-y,u-x)
-    for(let i=1;i<=n;i++){
-      const k=i/n,d=sin(k*PI)*(drain?8:13)*sin(k*7+(drain?10:-7)*t+side*PI)
-      const px=x+(u-x)*k-sin(angle)*d,py=y+(v-y)*k+cos(angle)*d
-      line(p,pal[drain?2:0],bx-1,by-1,px-1,py-1,drain?3:4)
-      line(p,pal[drain?4:3],bx,by,px,py,drain?1:2)
-      if(drain){
-        if((i+round(t*46))%8===0)glint(p,px,py,2,pal)
-      }else if(i%4===0){
-        const s=i%8===0?1:-1
-        line(p,pal[1],px,py,px-4,py+s*6,2)
-        line(p,pal[4],px,py,px-4,py+s*6)
+// Distinct fractured edges, cast shadows and crystalline facets. These are
+// vertical in world space even when a fissure points north or south.
+function crystal(p:Ctx,x:number,y:number,h:number,lean:number,pal:string[]){
+  if(h<2)return
+  const w=h*.25
+  light(p,x+2,y,2*w,4,shadow,.65)
+  for(let j=0;j<h;j++){
+    const t=j/h,half=Math.min(1,(1-t)*2.6,.65+t)*w
+    const spine=x+lean*t
+    rect(p,pal[0],spine-half-1,y-j,2*half+2)
+    rect(p,pal[t>.63?4:3],spine-half,y-j,half+1)
+    rect(p,pal[t>.63?3:2],spine,y-j,half)
+    rect(p,pal[t>.56?6:5],spine-.6,y-j)
+  }
+}
+
+// Bolt is released from the keeper's raised hand. Link travels the opposite
+// way, winding the creature's light back into the device.
+function spell(p:Ctx,e:Effect){
+  const link=e.kind==='link',t=clip(e.age/e.life)
+  const c=e.caster??e.source
+  const x0=link?e.source.x:c.x,y0=link?e.source.y:c.y
+  const x1=e.target.x,y1=e.target.y
+  const a=atan2(y1-y0,x1-x0)
+  const x=x0+(link?0:cos(a)*17),y=y0-(link?18:27)*(e.scale??1)+(link?0:sin(a)*8)
+  const u=x1-(link?cos(a)*17:0),v=y1-(link?27:17)*(e.targetScale??1)
+  const span=hypot(u-x,v-y)
+  const nx=-sin(a),ny=cos(a)
+  const alpha=p.globalAlpha
+  p.save()
+  if(link){
+    const k=t*t*(3-2*t)
+    const X=(s:number)=>blend(x,u,s)+nx*11*sin(PI*s)
+    const Y=(s:number)=>blend(y,v,s)-27*sin(PI*s)+ny*11*sin(PI*s)
+    light(p,X(k),blend(y0,y1,k),25,10,'#16dfff',.34)
+    for(let i=0;i<3;i++){
+      let bx=u,by=v
+      for(let j=1;j<=28;j++){
+        const f=j/28,s=1-f*(1-k)
+        const d=sin(PI*f)*(i===0?0:6*sin(s*12-t*11+i*PI))
+        const px=X(s)+nx*d,py=Y(s)+ny*d
+        p.globalAlpha=alpha*((i===0?.85:.55)*clip(t*12))
+        streak(p,i===0?'#64fdff':'#219acf',bx,by,px,py,i===0?2:1)
+        if((j+round(t*40)+i)%8===0)glint(p,px,py,1,'#a8feff')
+        bx=px;by=py
       }
-      bx=px;by=py
+    }
+    p.globalAlpha=alpha
+    for(let i=0;i<15;i++){
+      const s=clip(k-(i%6)*.024)
+      const r=(1-t)*13*sin(i*31.7),d=i*2.39+t*10
+      rect(p,i%2?'#11d7fb':'#bafff9',X(s)+r*cos(d),Y(s)+r*sin(d),2,2)
+    }
+    light(p,X(k),Y(k),24,24,'#1dbff6',.72)
+    glint(p,X(k),Y(k),4,'#cafffc')
+  }else{
+    // A leader channel branches out first, then a short white return stroke.
+    const head=clip(t*1.14),n=max(8,round(span/9)),phase=Math.floor(e.age*23)
+    for(let layer=0;layer<3;layer++){
+      let bx=x,by=y
+      for(let i=1;i<=n*head+1;i++){
+        const f=min(head,i/n)
+        const jitter=sin(PI*f)*(8*sin(phase*6.8+i*14.1)+5*cos(i*3.4-phase))
+        const px=blend(x,u,f)+nx*jitter,py=blend(y,v,f)+ny*jitter-15*sin(f*PI)
+        p.globalAlpha=alpha*(layer===0?.52:1)
+        streak(p,layer===0?'#5123ad':layer===1?'#bc7cff':'#fffeee',bx,by,px,py,layer===0?7:layer===1?4:2)
+        if(layer===1&&i%3===0&&f<.9){
+          const d=sin(i*4.5-phase)*17
+          streak(p,'#dcc1ff',px,py,px+nx*d-5,py+ny*d,2,1)
+          streak(p,'#b481ff',px+nx*d-5,py+ny*d,px+nx*d*1.4+3,py+ny*d*1.4-5)
+        }
+        if(layer===2&&i%2===0){
+          light(p,px,py,22,22,'#8953fa',.38)
+          light(p,px,blend(y0,y1,f),27,11,'#8854ef',.27)
+        }
+        bx=px;by=py
+        if(f===head)break
+      }
+      if(layer===2){
+        light(p,bx,by,26,26,'#d7adff',.74)
+        glint(p,bx,by,5,'#fff78b')
+      }
     }
   }
+  p.restore()
 }
 
+const lift=[3,9,5,7,5,0,24,0,0,10,7,12,10,6,16,6,0,15]
+const release=[15,15,16,21,21,2,15,13,9,26,27,25,24,24,24,15,0,19]
+
+/** Projected feet, not the sprite center, define the path on the terrain.
+ * A separate height function drives the airborne material above its shadow. */
 export function projectile(p:Ctx,e:Effect){
   if(e.kind==='bolt'||e.kind==='link')return spell(p,e)
   const id=e.id,pal=inks[id],move=e.move??(e.special?1:0)
-  const key=id*3+move,area=ground[key],t=clip(e.age/e.life)
-  const sx=e.source.x,sy=e.source.y,tx=e.target.x,ty=e.target.y
-  const dx=tx-sx,dy=ty-sy,angle=atan2(dy,dx)
-  // A ricochet released by Skip Tide has no second caster wind-up.
-  // Pounce and Dive follow the corresponding fighter's launch cue.
-  const rebound=key===7&&e.life<.35
-  const charge=rebound?.01:key===1?.32:key===11?.43:move===0?.19:move===1?.26:.3
-  const c=clip(t/charge),fly=clip((t-charge)/(1-charge)),end=clip((t-.8)/.2)
-  const ox=sx+cos(angle)*10,oy=sy-19+sin(angle)*10
-  p.save()
+  const key=id*3+move,t=clip(e.age/e.life)
+  const hop=key===7&&e.life<.35
+  const charge=hop?.01:key===1?.32:key===11?.43:move===0?.16:move===1?.24:.28
+  const wind=clip(t/charge),fly=clip((t-charge)/(1-charge)),end=clip((t-.8)/.2)
+  const source=e.caster??e.source,scale=e.scale??1,receiver=e.targetScale??1
+  const tx=e.target.x,ty=e.target.y,air=key!==5&&key!==16
+  const facing=atan2(ty-source.y,tx-source.x)
+  const base=key===1||key===11?e.source:source
+  const angle=atan2(ty-base.y,tx-base.x)
+  const ux=cos(angle),uy=sin(angle),nx=-uy,ny=ux
+  const muzzle=hop?0:scale*min(13,hypot(tx-base.x,ty-base.y)*.25)
+  const sx=base.x+ux*muzzle,sy=base.y+uy*muzzle
+  const z0=release[key]*scale,z1=air?16*receiver:1
+  const distance=hypot(tx-sx,ty-sy)
+  const X=(u:number)=>blend(sx,tx,u)
+  const G=(u:number)=>blend(sy,ty,u)
+  const height=(u:number)=>key===7?blend(z0,z1,u)*abs(cos(u*PI))+sin(2*PI*u)**2*10:
+    blend(z0,z1,u)+lift[key]*sin(u*PI)
+  const Y=(u:number)=>G(u)-height(u)
+  const flame=id===0,ink=pal[3]
   const opacity=p.globalAlpha
+  const alpha=(k:number)=>{p.globalAlpha=opacity*clip(k)}
+  p.save()
+  p.imageSmoothingEnabled=false
 
-  // Collapse a circle of motes onto the caster's point of release.
-  if(t<charge+.15&&!rebound){
-    p.globalAlpha=opacity*clip((charge+.15-t)/.15)
-    const n=4+3*move
+  // The tell accumulates at the mouth, wingtip or casting hand. Sparks
+  // follow the limb while the reflected light stays on the terrain.
+  if(t<charge+.13&&!hop){
+    const x=source.x+cos(facing)*muzzle,y=source.y+sin(facing)*muzzle-z0
+    const n=move?9:5
+    alpha(clip((charge+.13-t)/.13))
+    light(p,x,source.y,25+8*wind,11,ink,.45*wind)
+    light(p,x,y,9+14*wind,9+14*wind,ink,.65*wind)
     for(let i=0;i<n;i++){
-      const turn=TAU*i/n+c*1.35,r=3+(1-c)*(16+3*sin(i*7)+move*4)
-      const x=ox+cos(turn)*r,y=oy+sin(turn)*r
-      line(p,pal[3],x,y,x+cos(turn)*3,y+sin(turn)*3,2)
-      rect(p,pal[6],x,y,1,2)
+      const a=i*TAU/n+wind*1.2,r=3+(1-wind)*(13+5*move+4*sin(i*19))
+      const q=cos(a)*r,b=sin(a)*r*(air?1:.4)
+      streak(p,pal[2+i%3],x+q*1.6,y+b*1.6,x+q,y+b,1,2)
+      rect(p,pal[6],x+q,y+b)
     }
-    glow(ox,oy,10+c*12,p,pal[3],.3+.3*c)
-    glint(p,ox,oy,round(1+c*4),pal)
-  }
-  if(move>0&&!rebound){
-    p.globalAlpha=opacity*clip(t*10)*.75
-    if(area||key===14)circle(p,tx,ty,36-11*c+end*11,t*4,pal)
-    else if(fly<.6){
-      p.globalAlpha*=clip((.6-fly)*4)
-      circle(p,sx,sy,19+7*c,t*3,pal)
-      if(key===17){
-        // Guard crest. A hexagon facets into slivers as the gems fire.
-        const rad=10+12*c
-        for(let i=0;i<6;i++){
-          const a=i*PI/3+PI*.5,b=a+PI/3
-          const x=sx+rad*cos(a),y=sy-17+rad*sin(a)
-          line(p,pal[3],x,y,sx+rad*cos(b),sy-17+rad*sin(b),2)
-          glint(p,x,y,2,pal)
-        }
-      }
-      if(key===2){
-        for(const s of [-1,1]){
-          const a=angle+s*.46
-          for(let i=0;i<4;i++){
-            const r=(i+1)*9+c*7
-            rect(p,pal[4],ox+r*cos(a),oy+r*sin(a),2,2)
-          }
-        }
-      }
+    glint(p,x,y,round(4*wind),pal[5])
+    if(key===17)for(let i=0;i<5;i++){
+      const a=TAU*i/5+wind*1.5
+      crystal(p,source.x+cos(a)*22,source.y+sin(a)*9,5+wind*15,cos(a)*7,pal)
     }
   }
-  p.globalAlpha=opacity
   if(!fly){p.restore();return}
 
-  const progress=area||key===13?clip(fly*1.45):key===11?fly**1.13:fly
-  const z=area?5:18
-  const x0=area?sx:ox,y0=area?sy-3:oy
-  const wave=(a:number)=>key===7?sin(a*TAU)*11:0
-  const X=(a:number)=>x0+(tx-x0)*a
-  const Y=(a:number)=>y0+(ty-z-y0)*a-sin(a*PI)*lift[key]+wave(a)
-  const x=round(X(progress)),y=round(Y(progress))
-  const tangent=atan2(y-Y(progress-.08),x-X(progress-.08))
-  const turn=heading(!area&&key!==13&&key!==3?tangent:angle)
-  const power=clip(fly*5)
-  if(key===3||key===13){
-    tether(p,ox,oy,x,y,fly,pal,key===13)
-  }else if(key===16||key===5){
-    // Cracking ground, or twisting roots creeping to the snare site.
-    const n=round(hypot(dx,dy)/9)
-    let bx=x0,by=y0
-    for(let i=1;i<=n*progress;i++){
-      const px=X(i/n)+cos(i*13.4)*4,py=Y(i/n)+sin(i*17.9)*4
-      line(p,pal[0],bx-2,by-2,px-2,py-2,4)
-      line(p,pal[key===16?4:11],bx,by,px,py,2)
-      line(p,pal[key===16?6:4],px,py,px+5,py-5)
-      bx=px;by=py
-    }
-  }else{
-    // Each particle samples an earlier point of the same trajectory, so
-    // the trail bends with bouncing waves and Gale's airborne dive.
-    const n=move===0?7:13,flame=key===2
-    for(let i=n;i>=1;i--){
-      const k=i/n,u=progress-k*.35
-      if(u<=0)continue
-      const spread=flame?progress*40:10
-      const h=spread*sin(i*9.1)*(flame?1:k)
-      const a=X(u)-sin(angle)*h,b=Y(u)+cos(angle)*h
-      p.globalAlpha=opacity*(1-k*.79)
-      line(p,pal[i%3===0?5:3],a,b,a+X(u-.06)-X(u),b+Y(u-.06)-Y(u),i%3===0?1:2)
-      if(i%4===2)glint(p,a,b,1,pal)
+  // Ground strikes race along the path and flower upwards only on arrival.
+  const burst=clip((fly-.48)/.52)
+  const progress=key===5||key===16||key===8||key===4?clip(fly*1.58):
+    key===13?clip(fly*2.45):key===1||key===11?fly:fly*(.66+.34*fly)
+  const x=X(progress),y=Y(progress),g=G(progress)
+  const tangent=atan2(y-Y(progress-.07),x-X(progress-.07))
+  const width=blend(scale,receiver,progress)
+  const radius=(17+8*move)*width
+  alpha(1)
+  // Match the projected shadow direction used for the combatants.
+  const altitude=height(progress)
+  light(p,x+altitude*.52,g+altitude*.32,radius*.81,radius*.28,shadow,.31+id*.025)
+  light(p,x,g,radius*1.2,radius*.55,ink,air?.39:.49)
+  light(p,x,y,radius,radius,ink,.4)
+  if(move)for(let i=1;i<=4;i++){
+    const u=progress-i*.13
+    if(u<0)break
+    light(p,X(u),G(u),24,9,ink,.27-.044*i)
+  }
+
+  // The stored directional art supplies material details inside the wake.
+  const stamp=(size:number,opacity:number,px=x,py=y,dir=tangent,aspect=1)=>{
+    if(size<2)return
+    alpha(opacity)
+    const art=attackFrame(id,heading(dir),min(7,Math.floor(fly*8)),move!==0,move)
+    const r=round(size*width),h=round(r*aspect)
+    p.drawImage(art,round(px)-r,round(py)-h,2*r,2*h)
+    alpha(1)
+  }
+  // Sweep a tapered stream through earlier positions of the same arc.
+  const wake=(from:number,to:number,spread:number,sway:number,w:number,tint:number,phase=0)=>{
+    let bx=0,by=0
+    const n=max(7,round(distance*abs(to-from)/5))
+    for(let j=0;j<=n;j++){
+      const f=j/n,u=blend(from,to,f)
+      const offset=spread*(1-f)+sin(PI*f)*sway*sin(phase+u*7-fly*7)
+      const a=X(u)+nx*offset,b=Y(u)+ny*offset
+      if(j){
+        const d=1+w*f
+        streak(p,pal[tint],bx,by,a,b,d)
+        if(w>=3)streak(p,pal[tint+2],bx,by,a,b,d*.45)
+      }
+      bx=a;by=b
     }
   }
-  p.globalAlpha=opacity
-  const growth=(key===2||area||key===14)?.56+.65*fly:.75+.25*power
-  const radius=round(36*growth)
-  const frame=attackFrame(id,turn,min(7,Math.floor(fly*8)),move!==0,move)
-  glow(x,y,21+move*7+power*6,p,pal[3],.41+end*.13)
-  p.imageSmoothingEnabled=false
-  p.globalAlpha=opacity*(.55+power*.45-end*.24)
-  p.drawImage(frame,x-radius,y-radius,radius*2,radius*2)
-  if(end>0){
-    // Flare at contact, leaving the center open for the damage reaction.
-    p.globalAlpha=opacity*end
-    if(key===8||key===14||key===16)circle(p,x,y,19+21*end,angle+end,pal)
-    for(let k=0;k<6+move*3;k++){
-      const d=k*2.4+angle,r=8+(9+3*move)*end
-      const u=cos(d),v=sin(d)*(area?.54:1)
-      const len=(3+end*(4+4*sin(k*7)))
-      line(p,pal[3],x+u*r,y+v*r,x+u*(r+len),y+v*(r+len),2)
-      line(p,pal[6],x+u*r,y+v*r,x+u*(r+len*.6),y+v*(r+len))
-      if(k%3===0)glint(p,x+u*(r+len),y+v*(r+len),2,pal)
+
+  if(flame){
+    // Fang closes from two sides, Pounce leaves three long claw traces and
+    // Wildfire sends five widening, uneven tongues out from the same point.
+    const count=move===2?5:move+2
+    const open=sin(PI*progress)
+    const reach=key===1&&e.caster?min(1,max(progress,
+      ((source.x-sx)*ux+(source.y-sy)*uy+12)/max(1,distance))):progress
+    for(let i=0;i<count;i++){
+      const side=i-(count-1)/2
+      const u=reach*(key===2?1-.081*abs(side):1)
+      const start=max(0,u-(move===2?.64:move===0?.36:.48))
+      const half=side*(move===2?14*progress:move===0?13*open:8)
+      for(let layer=0;layer<3;layer++){
+        let ax=0,ay=0
+        for(let j=0;j<=12;j++){
+          const f=j/12,d=blend(start,u,f)
+          const swing=sin(f*PI)
+          const v=half*f+(move===2?5:2.4)*sin(i*2.4+f*9-fly*15)*swing
+            +side*(key===0?11:move===1?10:4)*swing
+          const px=X(d)+nx*v,py=Y(d)+ny*v-(1-f)*open*5
+          if(j){
+            const plume=.84+.26*sin(i*3+j*.98-fly*21)
+            const r=(move===2?10:move===0?4:6)*(1-layer*.42)*sqrt(swing)*plume
+            alpha((.67+layer*.14)*(key===1?f*f:.6+.4*f))
+            streak(p,pal[1+layer*2],ax,ay,px,py,1+r,j===12?1:1+r)
+            if(j%2===0&&layer===1&&move!==1){
+              const h=(8+6*cos(i+j*7.1-fly*12))*sqrt(swing)
+              const ex=px-ux*h*.67+sin(j*3-fly*12)*3,ey=py-h-uy*.55*h
+              streak(p,pal[2],px,py,ex,ey,5,1)
+              streak(p,pal[4],px,py,blend(px,ex,.77)-1,blend(py,ey,.61),3,1)
+            }
+          }
+          ax=px;ay=py
+        }
+      }
+      light(p,X(u)+nx*half,Y(u)+ny*half,18,18,'#ff6320',.46)
     }
+    alpha(1)
+    if(key===0)stamp(12+9*fly,.89)
+    if(key===1)stamp(17+6*end,.9,X(reach),Y(reach))
+    if(key===2)stamp(16+14*fly,.64)
+    for(let i=0;i<16+move*3;i++){
+      const age=(i*.618+fly*1.1)%1,u=progress-age*.63
+      if(u<0)continue
+      const v=cos(i*17)*(7+age*7+move*4)
+      const px=X(u)+nx*v,py=Y(u)+ny*v-age*age*28
+      alpha(1-age)
+      streak(p,pal[i%3+3],px,py,px-ux*3,py-uy*3-age*5,2,1)
+    }
+  }else if(id===1||key===16){
+    const lash=key===3,bloom=key===4,quake=key===16
+    const n=max(10,round(distance/5))
+    const stems=lash?1:2
+    for(let root=0;root<stems;root++){
+      const side=root?1:-1
+      let bx=sx,by=lash?sy-z0:sy
+      const segments:number[]=[]
+      for(let j=1;j<=Math.ceil(n*progress);j++){
+        const d=min(progress,j/n)
+        const wave=sin(d*PI)*(lash?15*sin(d*7-fly*9):side*8*sin(d*9+1.4*root))
+        const v=quake?sin(j*41.51+root)*4+wave:wave
+        const a=X(d)+nx*v,b=(lash?Y(d):G(d))+ny*v
+        if(!lash)streak(p,'#1c17394a',bx+3,by+2,a+3,b+2,5)
+        segments.push(a,b)
+        streak(p,pal[0],bx,by,a,b,root?3:5)
+        if((j+root)%3===0){
+          const age=clip((fly-d*.60)*3),angleJ=j*1.41
+          const m=cos(angleJ)*9,h=sin(angleJ)*7
+          if(quake){
+            streak(p,pal[0],a,b,a+m*1.4,b+h,2,1)
+            streak(p,pal[4],a,b,a+m*.9,b+h*.65)
+            if(!root)crystal(p,a,b,age*(10+6*cos(j*3)),m*.5,pal)
+          }else{
+            const lift=lash?1:age
+            const px=a+m*lift,py=b+(h-9)*lift
+            streak(p,pal[0],a,b,px,py,3,1)
+            streak(p,pal[2],a,b-1,px,py-1,2,1)
+            streak(p,pal[3],px,py,px+m*.6,py-5*lift,4,1)
+            streak(p,pal[5],px-1,py,px+m*.6,py-5*lift,1)
+          }
+        }
+        bx=a;by=b
+      }
+      bx=sx;by=lash?sy-z0:sy
+      for(let j=0;j<segments.length;j+=2){
+        const a=segments[j],b=segments[j+1]
+        streak(p,pal[quake||lash||bloom?2:11],bx,by-1,a,b-1,root?1:3)
+        if(!root)streak(p,pal[quake?5:lash||bloom?4:12],bx,by-2,a,b-2)
+        if(!root&&j%10===4)light(p,a,b,11,8,pal[3],.28)
+        bx=a;by=b
+      }
+      if(lash)stamp(22,.94,bx,by,angle)
+    }
+    if(!lash&&burst){
+      light(p,tx,ty,33,12,shadow,.5)
+      light(p,tx,ty,30,17,ink,.5)
+      if(!quake)stamp(12+burst*23,.78,tx,ty-1,angle,.48)
+      for(let i=0;i<7;i++){
+        const a=i*TAU/7+angle
+        const amount=clip(burst*1.8-(i%3)*.33)
+        const r=(23-amount*5)*receiver
+        const px=tx+cos(a)*r,py=ty+sin(a)*r*.44
+        const h=amount*(12+10*sin(a*7.4)+9)
+        if(quake){
+          crystal(p,px,py,h,cos(a)*10,pal)
+          continue
+        }
+        const bx=px+cos(a+1.3)*9,by=py-h*.55
+        const cx=px-cos(a)*9,cy=py-h
+        if(!amount)continue
+        for(let j=0;j<3;j++){
+          const tint=bloom?[0,2,4][j]:[0,11,12][j]
+          streak(p,pal[tint],px,py-j,bx,by-j,6-j*2,4-j)
+          streak(p,pal[tint],bx,by-j,cx,cy,4-j,1)
+        }
+        if(bloom){
+          for(let petal=0;petal<5;petal++){
+            const angle=petal*TAU/5+fly*.67+i
+            const len=amount*(4+2*sin(i))
+            const ex=cx+cos(angle)*len,ey=cy+sin(angle)*len
+            streak(p,pal[7],cx,cy,ex,ey,2,4)
+            streak(p,pal[8],cx,cy-1,ex,ey-1,2,3)
+            rect(p,pal[9],ex,ey-2,2)
+          }
+          rect(p,pal[5],cx-1,cy-1,3,3)
+        }else{
+          streak(p,pal[1],bx,by,bx+6*cos(i)*amount,by-8*amount,5,1)
+          streak(p,pal[4],bx-1,by,bx+6*cos(i)*amount,by-8*amount,2,1)
+        }
+      }
+    }
+  }else if(id===2){
+    if(key===6){
+      // A bead of water, transparent center, catching moving highlights.
+      alpha(.78)
+      wake(max(0,progress-.46),progress,0,3,4,1)
+      stamp(27,.92)
+      arc(p,x+2,y,13,t*8,2,pal[6])
+    }else if(key===7){
+      for(const side of [-1,1]){
+        for(let j=0;j<3;j++){
+          alpha(.48+j*.18)
+          wake(max(0,progress-.51),progress,side*(15+6*j),7,3-j,2+j,side*1.8+j*.8)
+        }
+      }
+      stamp(20+14*clip(fly*3),.92,x,y,tangent)
+      if(progress>.40){
+        const age=clip((progress-.4)*1.8)
+        alpha(1-age)
+        for(let i=0;i<4;i++)arc(p,X(.5),G(.5),7+26*age,i*PI*.5+age,.97,pal[i%2?4:6],2)
+      }
+    }else{
+      // The leading wave flattens into an undertow, with bits of foam
+      // tightening around the target's feet rather than covering its face.
+      alpha(1-burst)
+      wake(0,progress,0,7,5,1)
+      const r=12+27*burst
+      light(p,x,g,r*1.32,r*.59,pal[1],.6)
+      stamp(r,1,x,g,angle,.48)
+      for(let i=0;i<9;i++){
+        const a=fly*8+i*2.39
+        const rad=r*(.45+(i%4)*.21)
+        const px=x+rad*cos(a),py=g+rad*.42*sin(a)
+        const lift=sin(PI*((i*.39+fly)%1))*13
+        arc(p,x,g,rad,a-.82,.92,pal[4+i%3],2)
+        streak(p,pal[3],px,py,px-6*sin(a),py-lift,4,1)
+        rect(p,pal[6],px-6*sin(a),py-lift,2)
+      }
+    }
+    for(let i=0;i<16;i++){
+      const age=(i*.382+fly*1.6)%1,d=progress-.44*age
+      if(d<0)continue
+      const shift=sin(i*13.9)*age*25
+      const px=X(d)+nx*shift,py=blend(Y(d),G(d),age*age)+ny*shift-sin(age*PI)*(9+i%9)
+      alpha(1-age*.77)
+      rect(p,pal[2],px-1,py-1,3,4)
+      rect(p,pal[5],px,py-1,2)
+    }
+  }else if(id===3){
+    const dive=key===11,dart=key===9
+    for(let k=0;k<(dart?2:5);k++){
+      const side=k%2?-1:1
+      const v=side*(dart?4:dive?17+k*2:23+k*2)
+      alpha(.4+.12*(k%3))
+      wake(max(0,progress-.71),progress,v,dart?3:11,2,7+k%3,k*1.8)
+      if(!dart){
+        const r=progress*(13+k*4)
+        const a=tangent+side*(.4+fly*.84)
+        arc(p,x,y+5,r,a,1.35,pal[4+k%3],1)
+      }
+    }
+    if(dart)stamp(25,.96)
+    else if(!dive)stamp(26+9*fly,.83)
+    else{
+      // Slipstreams originate at the real owl and meet ahead of its beak.
+      const ax=blend(source.x,tx,fly**3),ay=blend(source.y-z0,ty-z1,fly**3)
+      alpha(.84)
+      for(let i=-1;i<=1;i+=2){
+        const bx=source.x+nx*19*i*scale,by=source.y-z0+ny*19*i*scale
+        streak(p,pal[7],bx,by,ax,ay,1,4)
+        streak(p,pal[6],bx,by,ax,ay,1,2)
+        light(p,bx,by,15,12,pal[7],.46)
+      }
+      stamp(25,.4+.3*fly,ax,ay,angle)
+    }
+    // Loose leaves swept from the path.
+    for(let i=0;i<10;i++){
+      const f=fly-i*.083
+      if(f<=0||f>.53)continue
+      const d=(i%2?1:-1)*(8+34*f)
+      const px=X(i*.083)+d*nx,py=G(i*.083)+d*ny*.45
+      const z=sin(f*5.9)*(7+i%4*3)
+      light(p,px,py,6,2,shadow,.47)
+      streak(p,i%2?'#9ac947':'#edb746',px,py-z,px+cos(i+f*10)*6,py-z+sin(i+f*10)*6,3,1)
+      rect(p,'#fff6b8',px,py-z-1,2)
+    }
+  }else if(id===4){
+    const drain=key===13,mist=key===14
+    for(let k=-1;k<=1;k++){
+      alpha(k===0?.85:.58)
+      wake(drain?0:max(0,progress-.62),progress,k*5,k*(mist?15:9),k===0?3:1,k===0?2:4,k*.9)
+    }
+    if(drain){
+      // Bright knots flow back toward the caster along the siphon.
+      for(let i=0;i<5;i++){
+        const d=(i*.20+2-fly*1.9)%1
+        if(d>progress)continue
+        const v=9*sin(PI*d)*sin(.9+d*7-fly*7)
+        const a=X(d)+nx*v,b=Y(d)+ny*v
+        light(p,a,b,13,13,pal[3],.65)
+        glint(p,a,b,2,pal[5])
+      }
+      light(p,sx,sy-z0,22,22,pal[3],.58*progress)
+    }else{
+      stamp(mist?18+fly*12:22,.85)
+    }
+    for(let i=0;i<(mist?32:14);i++){
+      const age=(i*.618+fly*.9)%1,u=progress-age*.35
+      if(u<0)continue
+      const a=i*2.39+fly*2.9,r=(mist?33:15)*age
+      const px=X(u)+cos(a)*r,py=Y(u)+sin(a)*r*.59-age*age*14
+      alpha((1-age)*.86)
+      if(mist&&i%3===1)light(p,px,py,16,12,pal[3],.53)
+      if(i%4===0)glint(p,px,py,1,pal[5])
+      else rect(p,pal[i%2?8:4],px,py,2,2)
+    }
+  }else{
+    const guard=key===17
+    if(guard){
+      for(let i=-2;i<=2;i++){
+        alpha(.64)
+        wake(max(0,progress-.47),progress,10*i,i*6,2,3)
+      }
+      stamp(27+7*fly,.98)
+    }else{
+      alpha(.65)
+      wake(0,progress,0,3,5,7)
+      stamp(31,.96)
+    }
+    for(let i=0;i<11;i++){
+      const age=(i*.47+fly*1.31)%1,d=progress-.61*age
+      if(d<0)continue
+      const v=sin(i*5)*13*age
+      const px=X(d)+nx*v,py=G(d)+ny*v*.5
+      const h=height(d)*(1-age*age)+sin(age*PI)*7
+      light(p,px,py,5,2,shadow,.53)
+      alpha(1-age*.6)
+      rect(p,pal[0],px-2,py-h,4,4)
+      rect(p,pal[guard?2:8],px-2,py-h,3,3)
+      rect(p,pal[guard?4:9],px-1,py-h,2)
+    }
+  }
+  alpha(1)
+  if(air&&key!==8){
+    light(p,x,y,12+end*11,12+end*11,pal[4],.49+end*.36)
+    if(end>.15)glint(p,x,y,round(4*end),pal[6])
   }
   p.restore()
 }

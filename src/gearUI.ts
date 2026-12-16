@@ -4,6 +4,85 @@ import {gearIcon,marketIcon} from './gearArt'
 import {jobs,keeperStats,type KeeperStats} from './progression'
 import {type GearItem,buyPotion,dailyStock,equipBest,gearPower,itemName,itemPower,marketDay,maxRank,owned,potionCost,purchase,qualities,slots,upgrade,upgradeCost} from './gear'
 import './gear.css'
+import {canvas,random,rect,line,oval,glow} from './pixels'
+
+/** Painted once at pixel-art scale. Each new selection only blits the scene. */
+let diorama:HTMLCanvasElement|undefined
+function stage(){
+  if(diorama)return diorama
+  const p=canvas(208,104),r=random(1277)
+  const sky=p.createLinearGradient(0,0,0,104)
+  sky.addColorStop(0,'#091c2c');sky.addColorStop(.38,'#15505c')
+  sky.addColorStop(.68,'#77c3a6');sky.addColorStop(1,'#ffb569')
+  p.fillStyle=sky;p.fillRect(0,0,208,104)
+  for(let i=0;i<120;i++){
+    const x=r()*208,y=r()*65
+    rect(p,i%4?'#baf9ff70':'#fff9b8',x,y)
+    if(i%11===0){glow(x,y,6,p,'#ffeeb177');rect(p,'#ffdf9a',x-1,y,3);rect(p,'#fffada',x,y-2,1,5)}
+  }
+  // Old brass astrolabe with eight diamond inlays.
+  glow(104,42,63,p,'#26c8b3a5')
+  for(let i=0;i<460;i++){
+    const a=2*Math.PI*i/460
+    for(const rad of [35,38,44])rect(p,rad===38?'#ffde9473':'#eaeabb38',104+rad*Math.sin(a),42+rad*Math.cos(a))
+  }
+  for(let i=0;i<24;i++){
+    const x=104+38*Math.sin(i*Math.PI/12),y=42+38*Math.cos(i*Math.PI/12)
+    if(i%3===0){
+      rect(p,'#f2cd84',x-2,y,5);rect(p,'#ffd688',x,y-3,1,7)
+      rect(p,'#fbebae',x-1,y-1,3,3);rect(p,'#1b7d72',x,y)
+    }else rect(p,'#ffde90',x,y)
+  }
+  function pine(x:number,y:number,h:number,c:string){
+    rect(p,c,x,y-h,1,h)
+    for(let i=3;i<h-2;i++){
+      const n=(1+i*.12)*(i%6<2?.65:1)
+      rect(p,c,x-n-r(),y-h+i,n*2+r()*2)
+    }
+  }
+  // Overlapping ridges, distant torch lights and pine silhouettes.
+  for(let j=0;j<3;j++){
+    const c=['#22636a','#174352','#0c2937'][j]
+    for(let x=0;x<208;x++){
+      const u=Math.abs(x-104)
+      const y=70+j*11-u*.26+Math.sin(x*.09+j*2)*4+Math.cos(x*.27)*2+r()*2
+      rect(p,c,x,y,1,104-y)
+      if(j&&r()<.21)pine(x,y+3,r()*12+5,c)
+    }
+  }
+  for(const [x,y,h] of [[4,97,76],[18,102,61],[26,100,47],[42,103,34],[166,107,39],[179,102,46],[194,102,66],[206,105,87]])pine(x,y,h,'#092131')
+  for(let j=0;j<52;j++)rect(p,'#ffc980a5',r()*208,71+r()*27)
+  // Tiered basalt dais with carved flutes and an inset ring of light.
+  for(const [y,rx,ry] of [[103,67,10],[97,61,9],[87,58,8]]){
+    oval(p,'#061523',104,y+3,rx+2,ry)
+    oval(p,'#29414b',104,y+1,rx,ry)
+    oval(p,'#aa8b56',104,y,rx,ry)
+    oval(p,'#192e39',104,y-1,rx-1,ry)
+    oval(p,'#435f63',104,y-2,rx-4,ry-1)
+    for(let i=0;i<15;i++){
+      const a=i/14*Math.PI
+      line(p,'#162a34',104+(rx-10)*Math.cos(a),y-2+(ry-2)*Math.sin(a),104+rx*Math.cos(a),y+1+ry*Math.sin(a))
+    }
+  }
+  oval(p,'#0e3940',104,85,47,5)
+  oval(p,'#78fff0',104,85,45,4)
+  oval(p,'#207377',104,85,43,3)
+  oval(p,'#0d3a43',104,85,26,2)
+  for(const x of [70,86,104,122,138]){
+    const y=x===104?98:96
+    rect(p,'#f5c27a',x-3,y,7);rect(p,'#f5c27a',x,y-4,1,9)
+    rect(p,'#09202d',x-1,y-1,3,3);rect(p,'#c7ffef',x,y)
+    glow(x,83,13,p,'#2bf9df77')
+  }
+  diorama=p.canvas
+  return diorama
+}
+
+const filigree=`<svg aria-hidden="true" class="g-corner" viewBox="0 0 42 42" fill="none" stroke="currentColor">
+  <path d="M1 41V7L7 1H41M6 32V16L16 6H32M1 27L6 22 11 27 6 32ZM27 1L22 6 27 11 32 6Z"/>
+  <path d="M4 10L10 4 16 10 10 16Z" fill="#153d3f"/><path d="M7 10L10 7 13 10 10 13Z" fill="#f3d994"/>
+</svg>`
+
 
 const image=(name:string|number,tier=0)=>`<i aria-hidden="true" data-art="${name}" data-tier="${tier}"></i>`
 const money=(n:number)=>`<span class="g-cost">${image('coin')}${n}</span>`
@@ -107,14 +186,14 @@ export function mountGear(modal:HTMLElement,g:Game,mode:'equipment'|'shop'){
     const text=shop?(isOwned(stock[id])?'Owned':money(stock[id].price)):empty?(candidate?'In bag':'Empty'):quality(item)
     return `<button class="g-card ${grades(item?.tier)} ${empty?'g-empty':''}" data-gear="slot${id}" aria-pressed="${slot===id}">
       <span>${name}</span>${image(id,item?.tier)}<small>${text}</small>
-      ${gain?'<b aria-label="Upgrade available">↑</b>':''}</button>`
+      ${gain?'<b aria-label="Upgrade available"></b>':''}</button>`
   }
   function selection(){
     return `<div class="g-pick">
       <div class="g-headline">${shop?'Daily selection':jobs[job]+' · Lv. '+g.level}
         ${shop?'<small>Refreshes at 00:00 UTC</small>':'<small>'+power+' gear power</small>'}</div>
       <div class="g-grid">${slots.map(card).join('')}</div>
-      ${shop?`<button class="g-potion" data-gear="slot8" aria-pressed="${potion}">${image('potion')} Berry potion ${money(potionCost)}</button>`:
+      ${shop?`<button class="g-potion" data-gear="slot8" aria-pressed="${potion}">${image('potion')} Berry potion <small>${s.potions} held</small> ${money(potionCost)}</button>`:
         `<div class="g-headline">${slots[slot]} in bag ${action('best','Equip best','g-sub',!canImprove)}</div>
         <div class="g-variants">${variants.map(({item,k})=>
           `<button class="${grades(item.tier)}" data-gear="pick${k}" aria-pressed="${k===selected}" aria-label="${itemName(job,slot,item.tier)}">
@@ -130,10 +209,16 @@ export function mountGear(modal:HTMLElement,g:Game,mode:'equipment'|'shop'){
       <small>USD ${['3.99','2.99','1.99'][i]}</small></div>`).join('')}</div>
       <p>Real-money previews only. These items are unavailable for purchase and have no effect on stats.</p></div>`
   }
-  root.innerHTML=`<header>${image(shop?'market':'bag')}<h2 id="gear-title">${shop?'Willow Market':'Equipment'}</h2>${money(s.coins)}
+  root.innerHTML=`<div class="g-edges" aria-hidden="true">${filigree.repeat(4)}</div><header>${image(shop?'market':'bag')}<h2 id="gear-title">${shop?'Willow Market':'Equipment'}</h2>${money(s.coins)}
     <button class="g-close" aria-label="Close" data-gear="close">×</button></header>
     ${shop?`<nav>${action('stock','Daily goods',preview?'':'on')}${action('preview','Real-money preview',preview?'on':'')}</nav>`:''}
     ${preview?showcase():`<div class="g-body">${selection()}${detail()}</div>`}`
+  for(const node of root.querySelectorAll<HTMLElement>('.g-display')){
+    const art=canvas(208,104)
+    art.canvas.setAttribute('aria-hidden','true')
+    art.drawImage(stage(),0,0)
+    node.prepend(art.canvas)
+  }
   for(const node of root.querySelectorAll<HTMLElement>('[data-art]')){
     const name=node.dataset.art!
     node.append(name==='market'?marketIcon():Number.isNaN(+name)?icon(name):gearIcon(job,+name,+node.dataset.tier!))

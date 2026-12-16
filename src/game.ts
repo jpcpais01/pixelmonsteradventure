@@ -34,7 +34,7 @@ export type Wild=Roamer&{mon:Mon,group:number,away:number}
 type Save={
   created:boolean,character:Character,xp:number,gear:Gear,quests:QuestState,spells:Spell[],
   support:number[],party:Mon[],pos:Point,coins:number,potions:number,wins:number,music:boolean,ambience:boolean,sfx:boolean,time:number,close:boolean,low:boolean,loot:number[],defeated:number[]}
-export type Effect={kind:string,source:Point,target:Point,age:number,life:number,id:number,label?:string,special?:boolean,move?:0|1|2}
+export type Effect={kind:string,caster?:Point,victim?:Fighter,scale?:number,targetScale?:number,source:Point,target:Point,age:number,life:number,id:number,label?:string,special?:boolean,move?:0|1|2}
 export const saveKey='wildkin/1'
 export class Game{
   sound=new Sound()
@@ -177,7 +177,7 @@ export class Game{
     this.pane=name;this.stop();this.render()
     if(name)this.sound.play('open')
   }
-  stop(){this.runSpeed=0;this.tracking=false;this.keys.clear();this.path=[];this.stick={x:0,y:0};this.pending=undefined;this.hero.moving=false;this.pet.moving=false}
+  stop(){this.destination=undefined;this.runSpeed=0;this.tracking=false;this.keys.clear();this.path=[];this.stick={x:0,y:0};this.pending=undefined;this.hero.moving=false;this.pet.moving=false}
   select(i:number){this.selected=(i+3)%3;this.sound.play('tap');this.render()}
   choose(){
     this.party.push({...starters[this.selected].mon})
@@ -237,10 +237,18 @@ export class Game{
       if(place)this.paneTo(place.panel)
     }
   }
+  destination?:Point & {since:number}
   go(to:Point,action=false){
+    // Changing destination mid-run should preserve the current stride.
+    const speed=this.runSpeed
     this.stop()
     if(action&&dist(this.hero,to)<('group' in to?100:49))return this.interact(to)
     this.path=route(this.world,this.hero,to)
+    const end=this.path.at(-1)
+    if(end){
+      this.runSpeed=speed
+      this.destination={x:end.x,y:end.y,since:this.time}
+    }
     if(action){this.pending=to;this.tracking=places.includes(to as typeof places[number])}
   }
   foeLevel(w:Wild){
@@ -300,8 +308,8 @@ export class Game{
       }
     }
   }
-  fx(kind:string,source:Point,target:Point,life:number,id:number,label?:string,special=false,move:0|1|2=0){
-    this.effects.push({kind,source:{x:source.x,y:source.y},target:kind==="attack"||kind==="bolt"||kind.endsWith("Arc")?target:{x:target.x,y:target.y},age:0,life,id,label,special,move})
+  fx(kind:string,source:Point,target:Point,life:number,id:number,label?:string,special=false,move:0|1|2=0,victim?:Fighter){
+    this.effects.push({kind,caster:source,victim,source:{x:source.x,y:source.y},target:kind==="attack"||kind==="bolt"||kind==="link"||kind.endsWith("Arc")?target:{x:target.x,y:target.y},age:0,life,id,label,special,move})
   }
   combatFX(e:CombatEvent){
     const {kind,source,target,amount,critical,duration,special}=e
@@ -312,8 +320,8 @@ export class Game{
       if(kind==='attack')this.sound.strike(source.mon.id,e.move,pan(e.origin??source),duration,!!e.origin)
     }else{
       const text=kind==='damage'?(critical?'Crit! ':'')+amount:kind==='dodge'?'Dodge':kind==='heal'?'+'+amount:kind==='buff'?(e.move===2?'Guard':'Power up'):''
-      this.fx(kind,source,target,.72,source.mon.id,text,critical)
-      if(kind==='damage'){this.shake=critical?.16:.06;this.sound.play('hit',0,pan(target))}
+      this.fx(kind,e.bolt?this.hero:e.origin??source,target,.72,kind==='ko'?target.mon.id:e.bolt?6:source.mon.id,text,critical,e.move,target)
+      if(kind==='damage'){this.shake=Math.max(this.shake,critical?.15:e.move||e.bolt?.09:0);this.sound.play('hit',0,pan(target))}
     }
   }
   endIn=0
@@ -423,6 +431,12 @@ export class Game{
       if(hero.distance-this.lastStep>=30&&hero.moving){
         const deck=spans.some(a=>Math.abs(a.x-hero.x)<85&&Math.abs(a.y-hero.y)<33)
         this.sound.play(deck?'step-wood':'step');this.lastStep=hero.distance
+        if(!deck&&!this.save.low){
+          const foot=Math.floor(hero.distance/30)%2?3:-3
+          const x=hero.x-foot*sin(hero.angle)-3*cos(hero.angle)
+          const y=hero.y+foot*cos(hero.angle)-3*sin(hero.angle)
+          this.effects.push({kind:'step',source:{x:hero.x,y:hero.y},target:{x,y},age:0,life:.32,id:this.area})
+        }
       }
     }
     if(!hero.moving)this.runSpeed=0

@@ -268,8 +268,9 @@ export class Grass{
       const id=(a as {mon?:{id:number}}).mon?.id
       const p=this.actors[j]??(this.actors[j]={u:0,d:0,r:0,force:1})
       p.u=a.x*cs-a.y*sn;p.d=a.x*sn+a.y*cs
-      p.r=j===0?10:9
-      p.force=id===3||id===4 ? .33 : id===2 ? .64 : 1
+      const wave=(a as {shock?:number}).shock
+      p.r=wave!==undefined?12+wave*29:j===0?10:9
+      p.force=wave!==undefined?1.35*(1-wave):id===3||id===4 ? .33 : id===2 ? .64 : 1
       j++
     }
     this.actors.length=j

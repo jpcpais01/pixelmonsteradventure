@@ -8,6 +8,8 @@ import {quests,active} from './quests'
 import {tracker,questPanel} from './questUI'
 import {mountCreation} from './creation'
 import './keeper.css'
+import './dialogs.css'
+import {paintMenu} from './gallery'
 import {Minimap} from './minimap'
 import {Game,starters,places} from './game'
 import {Renderer,portrait} from './render'
@@ -23,13 +25,18 @@ const tool=(id:string,name:string,label:string)=>`<button data-do="${id}" class=
 const meter=(n:number,total:number,cl='')=>`<span class="meter ${cl}"><span style="width:${100*n/total}%"></span></span>`
 const type=(m:Mon)=>`<span class="type t${m.id}">${pic('type'+m.id)}${species[m.id].type}</span>`
 const title=(m:Mon)=>`<span class="row"><strong>${nameOf(m)}</strong><small>Lv. ${m.level}</small></span>`
+const actor=(m?:Mon,boss=false)=>`<canvas width="240" height="168" data-actor="${m?.id??-1}" ${boss||m&&evolved(m)?'data-evo':''} aria-hidden="true"></canvas>`
+const scenic=(i:number,content:string)=>`<div class="scenic" data-land="${i}">${content}</div>`
+const regionScene=[0,7,11,4,2]
+const actions=(buttons:string)=>`<footer class="actions">${buttons}</footer>`
+const rowTitle=(title:string,value:string)=>`<div class="loadoutTitle">${title}<span>${value}</span></div>`
 function foeLabel(g:Game,i:number){
   const w=g.group[i],boss=g.boss(w),m=makeMon(w.mon.id,g.foeLevel(w))
-  return face(m)+(boss?'★ '+boss:nameOf(m))+' · Lv. '+m.level
+  return actor(m,!!boss)+`<span>${boss??nameOf(m)} <small>Lv. ${m.level}</small></span>`
 }
 function loadout(g:Game){
   const list=g.save.spells
-  return `<div class="loadoutTitle">Auto spells <span>${list.length}/${slots} equipped</span></div>
+  return `${rowTitle('Auto spells',list.length+' / '+slots)}
     <div class="loadout">${moves.map((key,i)=>{
       const {name,description}=spellInfo[key],on=list.includes(key)
       return `<button data-do="equip${i}" aria-pressed="${on}" class="${on?'chosen':''}">
@@ -131,6 +138,7 @@ export class UI{
   toast=document.getElementById('toast')!
   timer=0
   lastZone=-1
+  private chapter?:number
   private mini:Minimap
   private showing:Game['fight']=null
   private updates:((game:Game)=>void)[]=[]
@@ -143,7 +151,11 @@ export class UI{
     }
     const click=(e:MouseEvent)=>{
       const action=(e.target as HTMLElement).closest<HTMLElement>('[data-do]')?.dataset.do
-      if(action){this.action(action);(document.activeElement as HTMLElement)?.blur()}
+      if(action){
+        this.action(action)
+        if(e.detail)(document.activeElement as HTMLElement)?.blur()
+        else this.modal.querySelector<HTMLElement>('[data-do="'+action+'"]')?.focus({preventScroll:true})
+      }
       else if(e.target===this.modal)this.close()
     }
     this.hud.onclick=click;this.modal.onclick=click
@@ -175,6 +187,9 @@ export class UI{
   }
   draw(){
     const g=this.g
+    const previous=this.modal.dataset.pane
+    this.modal.dataset.pane=g.pane
+    this.hud.inert=!!g.pane
     this.hud.hidden=g.pane==='creation'
     if(this.hud.hidden){
       this.modal.className='show'
@@ -189,9 +204,12 @@ export class UI{
         mountGear(this.modal,g,g.pane)
         return
       }
-      const scroll=this.modal.dataset.pane===g.pane?this.modal.firstElementChild?.scrollTop:0
-      this.modal.dataset.pane=g.pane
-      this.modal.innerHTML=g.pane==='quests'?questPanel(g):this.panel()
+      const scroll=previous===g.pane?this.modal.firstElementChild?.scrollTop:0
+      this.modal.innerHTML=['archive','quests','chapter'].includes(g.pane)?
+        questPanel(g,g.pane==='archive',g.pane==='chapter'?this.chapter:undefined):this.panel()
+      const root=this.modal.firstElementChild as HTMLElement
+      if(previous!==g.pane)root.classList.add('arrive')
+      paintMenu(root,g)
       drawIcons(this.modal,g)
       if(scroll)this.modal.firstElementChild!.scrollTop=scroll
       if(g.pane==='map')this.map()
@@ -278,56 +296,67 @@ export class UI{
   panel(){
     const g=this.g,s=g.save
     let heading='',body=''
-    const close=btn('close','×','close')
+    const close='<button type="button" class="close" aria-label="Close" data-do="close">×</button>'
     const coins=pic('coin')+s.coins
+    const here=regionScene[g.area]
     switch(g.pane){
       case 'profile':{
         const {job}=s.character,xp=progressOf(s.xp),power=gearPower(s.gear)
         heading=s.character.name
-        body=`<div class="keeperBio">${face()}<div><strong>${jobs[job]} · Lv. ${xp.level}</strong>
-        ${meter(xp.current,xp.needed,'energy')}<small>${xp.current} / ${xp.needed} XP · ${s.wins} wins</small></div></div>
-        <div class="stats">${Object.entries(keeperStats(job,s.xp,power)).map(([k,v])=>`<span>${k}<strong>${v}</strong></span>`).join('')}</div>
-        <div class="perks">${perks(job).map(p=>`<div class="${g.level>=p.level?'active':''}"><b>Lv. ${p.level}</b>
-          <div><strong>${p.name}${g.level>=p.level?' ✓':''}</strong><small>${p.description}</small></div></div>`).join('')}</div>
-        ${btn('equipment','Equipment','primary')}${btn('spells','Auto spells')}`
+        body=`<div class="twoCol">
+          <div class="keeperBio">${scenic(here,actor())}
+            <h3>${jobs[job]} · Lv. ${xp.level}</h3>
+            ${meter(xp.current,xp.needed,'energy')}<small>${xp.current} / ${xp.needed} XP · ${s.wins} wins</small>
+            <div class="stats">${Object.entries(keeperStats(job,s.xp,power)).map(([k,v])=>`<span>${k}<strong>${v}</strong></span>`).join('')}</div>
+          </div>
+          <div>${rowTitle('Class abilities',power+' gear power')}
+          <div class="perks">${perks(job).map(p=>`<div class="${g.level>=p.level?'active':''}"><b>Lv. ${p.level}</b>
+            <div><strong>${p.name}${g.level>=p.level?' ✓':''}</strong><small>${p.description}</small></div></div>`).join('')}</div></div>
+        </div>${actions(btn('spells','Auto spells')+btn('equipment','Equipment','primary'))}`
         break
       }
-      case 'guide':heading='Field notes';body=`<div class="heroFace">${pic('link')}</div>
-      <p>Choose a companion. Tap the ground to walk, drag to steer or use WASD. Tap a quest to travel to it. The scroll opens your story and rewards.</p>
-      <p>Tap a wild creature or press E nearby. Pick up to three companions and three spells. Your keeper handles movement and casting.</p>
-      ${moves.map(k=>`<div class="guide">${pic(k)}<strong>${spellInfo[k].name}</strong> ${spellInfo[k].description}</div>`).join('')}
-      <p>Equip Link to catch your chosen foe at 30% HP. Repeat links earn 25 coins. Open your backpack to visit the market.</p>
-      ${btn('close','Got it','primary')}`;break
+      case 'guide':heading='Field notes';body=`<div class="notes">
+        ${[
+          ['map','Explore','Tap the ground, drag to steer or use WASD. Hold Shift to angle a step by 22.5°. Open the map with M.'],
+          ['scroll','Follow the story','Tap the tracker to travel. Open the scroll with Q to read a chapter or claim gear.'],
+          ['paw','Build a party','Tap a creature or press E nearby. Choose up to three companions and three spells. Your keeper handles the battle.'],
+          ['link','Recruit a creature','Choose an opponent and equip Link. Your keeper catches it at 30% HP. A repeat link earns 25 coins.'],
+          ['market','Visit Willow Market','Open the backpack with B to travel to town. Manage equipment with I and companions with C.']
+        ].map(([icon,title,copy])=>`<div>${pic(icon)}<div><strong>${title}</strong><p>${copy}</p></div></div>`).join('')}
+        </div>${actions(btn('close','Got it','primary'))}`;break
       case 'spells':heading='Keeper spells';body=`${loadout(g)}
-        <p>Tap an equipped spell to free a slot. Your keeper casts automatically. Equip Link to catch a chosen creature at 30% HP.</p>
-        ${btn('guide','Field notes')}${btn('close','Done','primary')}`;break
+        <p>Tap an equipped spell to free a slot. Your keeper casts automatically. Link catches your chosen creature at 30% HP.</p>
+        ${actions(btn('guide','Field notes')+btn('close','Done','primary'))}`;break
       case 'bag':{
         heading='Backpack'
-        body=`<div class="inventory">${coins}</div><div class="item">${pic('potion')}<div><strong>Berry potion × ${s.potions}</strong><p>Restores a companion to full health.</p></div></div>
-        <div class="bagMenu">${btn('equipment',pic('equipment')+'Equipment')+btn('spells',pic('link')+'Auto spells')+
-        (g.starter?'':btn('quests',pic('scroll')+'Quest log')+btn('walkMarket',pic('market')+'Go to market'))}</div>`
-        if(!g.starter)body+=btn('party','Use potion','primary',!s.potions)
+        body=`${rowTitle('Supplies',coins)}<div class="item">${pic('potion')}<div><strong>Berry potion × ${s.potions}</strong><p>Restores one companion to full health.</p></div>
+          ${g.starter?'':btn('party','Use','',!s.potions)}</div>
+          <div class="bagMenu">${btn('equipment',pic('equipment')+'Equipment')+btn('spells',pic('link')+'Auto spells')+
+          (g.starter?'':btn('quests',pic('scroll')+'Quest log')+btn('walkMarket',pic('market')+'Go to market'))}</div>`
         break
       }
-      case 'inn':heading='Rest by the fire';body='<p>Restore the health of every companion for free.</p>'+btn('rest','Rest','primary');break
+      case 'inn':heading='Rest by the fire';body=scenic(0,'')+'<p>Restore the health of every companion for free.</p>'+actions(btn('rest','Rest','primary'));break
       case 'journal':case 'party':{
         const journal=g.pane==='journal'
         heading=journal?'Field guide':'Companions'
         const list=journal?species.map((_,i)=>s.party.find(a=>a.id===i)??makeMon(i)):s.party
         const m=list[g.detail]||list[0],a=species[m.id],vals=stats(m)
         body=`<div class="roster">${list.map((q,i)=>btn('detail'+i,face(q),i===g.detail?'chosen':'')).join('')}</div>
-          <div class="dossier">${face(m)}<div>
-          <div class="name">${nameOf(m)} ${type(m)}</div>
-          <div>Lv. ${m.level} · ${m.xp} / ${xpNeeded(m)} XP</div></div></div>
-          <div class="stats">${Object.entries(vals).map(([k,v])=>`<span>${k==='hp'?'HP':k} <strong>${k==='hp'?m.hp+'/':''}${v}${['critical','dodge'].includes(k)?'%':''}</strong></span>`).join('')}</div>
-          <div class="techniques">${movesFor(m.id).map((move,i)=>`<div>
-            <strong>${move.name}</strong><small>${i?move.cooldown+'s cooldown':'Basic attack'}</small>
-            <span>${move.description}</span></div>`).join('')}</div>
-          <p class="evolution">${!evolved(m)?'Evolves into '+a.evolution+' at Lv. 4':'Evolved from '+a.name}</p>`
-        body+='<div class="actions">'
-        if(!journal)body+=btn('potion','Potion × '+s.potions,'',!s.potions||m.hp===vals.hp||!!g.fight)+btn('lead',g.detail===0?'Leading':'Set leader','primary',g.detail===0||!!g.fight)
-        else body+=btn('close','Close','primary')
-        body+='</div>'
+          <div class="twoCol">
+          <div class="dossier">
+            ${scenic([9,4,2,0,11,7][m.id],actor(m))}
+            <div class="name">${nameOf(m)} ${type(m)}</div>
+            <small>Lv. ${m.level} · ${m.xp} / ${xpNeeded(m)} XP</small>
+            <div class="stats">${Object.entries(vals).map(([k,v])=>`<span>${k==='hp'?'HP':k} <strong>${k==='hp'?m.hp+'/':''}${v}${['critical','dodge'].includes(k)?'%':''}</strong></span>`).join('')}</div>
+          </div>
+          <div>${rowTitle('Techniques',evolved(m)?'Evolved':'Base form')}
+            <div class="techniques">${movesFor(m.id).map((move,i)=>`<div>
+              <strong>${move.name}</strong><small>${i?move.cooldown+'s cooldown':'Basic attack'}</small>
+              <span>${move.description}</span></div>`).join('')}</div>
+            <p class="evolution">${!evolved(m)?'Evolves into '+a.evolution+' at Lv. 4':'Evolved from '+a.name}</p>
+          </div>
+          </div>`
+        if(!journal)body+=actions(btn('potion',pic('potion')+'Potion × '+s.potions,'',!s.potions||m.hp===vals.hp||!!g.fight)+btn('lead',g.detail===0?'Leading':'Set leader','primary',g.detail===0||!!g.fight))
         break
       }
       case 'map':heading='Willow Vale';body=`<div class="atlas"></div><div class="legend">
@@ -335,31 +364,43 @@ export class UI{
         ${g.starter?'Choose a companion to start exploring.':g.fight?'':'Tap the map to travel.'}</div>`;break
       case 'settings':
         heading='Settings'
-        body=`<div class="mixer">${channels.map(key=>volumeRow(g,key)).join('')}</div>
-        <div class="prefs">${[['footsteps','Footsteps',g.sound.footsteps],['closeView','Close camera (Z)',s.close],['low','Reduced effects',s.low]].map(([k,l,v])=>btn(String(k),l+'<span>'+(v?'On':'Off')+'</span>')).join('')}</div>
-        <p>Move with WASD, arrows or touch. Hold Shift to angle a keyboard step 22.5° clockwise. Press E to interact, C for companions, Q for quests and I for gear. Battles run automatically. The close camera applies while exploring.</p>
-        <p>Progress saves on this device.</p>${btn('guide','How to play')}${btn('close','Resume','primary')}`;break
+        body=`<div class="settingsBody">
+          <div class="mixer">${channels.map(key=>volumeRow(g,key)).join('')}</div>
+          <div class="prefs">${[['footsteps','Footsteps',g.sound.footsteps],['closeView','Close camera (Z)',s.close],['low','Reduced effects',s.low]].map(([k,l,v])=>`<button data-do="${k}" role="switch" aria-checked="${v}">${l}<span>${v?'On':'Off'}</span></button>`).join('')}</div></div>
+          <p>Progress saves on this device.</p>${actions(btn('guide','Field notes')+btn('close','Resume','primary'))}`;break
       case 'encounter':{
         const boss=g.group.find(w=>g.boss(w)),chosen=g.group[g.detail]
         heading=boss?'Boss encounter':'Wild encounter'
-        body=`<div class="foes">${g.group.map((w,i)=>btn('target'+i,foeLabel(g,i),i===g.detail?'chosen':'')).join('')}</div>
-        <div class="loadoutTitle">Companions <span>${g.team.length}/3 deployed</span></div>
+        const line=g.group.map((w,i)=>btn('target'+i,foeLabel(g,i),i===g.detail?'chosen':'')).join('')
+        body=`${scenic(here,'<div class="foes">'+line+'</div>')}
+        ${rowTitle('Companions',g.team.length+' / 3')}
         <div class="roster">${s.party.map((m,i)=>btn('team'+i,face(m),g.team.includes(i)?'chosen':'',!m.hp)).join('')}</div>
         ${loadout(g)}
-        <p>Automatic battle · ${s.spells.includes('link')?'Link catches '+(g.boss(chosen)??nameOf(makeMon(chosen.mon.id,g.foeLevel(chosen))))+' at 30% HP.':'Link is off. No capture.'}</p>
-        ${btn('close','Leave')}${btn('fight','Battle '+key('E'),'primary')}`
+        <p>${s.spells.includes('link')?'Link catches '+(g.boss(chosen)??nameOf(makeMon(chosen.mon.id,g.foeLevel(chosen))))+' at 30% HP.':'Link is off. No capture.'}</p>
+        ${actions(btn('close','Leave')+btn('fight','Auto battle '+key('E'),'primary'))}`
         break
       }
-      case 'reward':heading='Quest rewards';body=`<div class="heroFace">${pic('reward')}</div>
-        <p class="result">${g.result}</p>${btn('equipment','Equipment')}${btn('quests',active(s.quests)?'Next quest':'Epilogue','primary')}`;break
-      case 'win':case 'lose':heading=g.pane==='win'?'Victory!':'Back at the inn';body=`<div class="roster">${g.team.map(i=>face(s.party[i])).join('')}</div><p class="result">${g.result}</p>
-        ${g.questReady?btn('quests','Quest rewards','primary'):''}${btn('close','Continue '+key('E'),g.questReady?'':'primary')}`;break
+      case 'reward':{
+        heading='Quest rewards'
+        const [gear,...gains]=g.result.split('\n')
+        body=`<div class="relic">${pic('reward')}</div><h3>${gear}</h3><p class="result">${gains.join('\n')}</p>
+          ${actions(btn('equipment','Equipment')+btn('quests',active(s.quests)?'Next quest':'Epilogue','primary'))}`
+        break
+      }
+      case 'win':case 'lose':{
+        heading=g.pane==='win'?'Victory':'Back at the inn'
+        body=scenic(here,g.team.map(i=>actor(s.party[i])).join(''))+
+          `<div class="result">${g.result.split('\n').map(line=>'<p>'+line+'</p>').join('')}</div>`+
+          actions(btn('close','Continue '+key('E'),g.questReady?'':'primary')+(g.questReady?btn('quests','Quest rewards','primary'):''))
+        break
+      }
     }
     return `<section class="panel frame ${g.pane==='party'||g.pane==='journal'?'bestiary':''}" role="dialog" aria-modal="true" aria-label="${heading}">${close}<h2>${heading}</h2>${body}</section>`
   }
   close(){
     if(this.g.pane==='creation')return
     if(this.g.pane==='encounter')this.g.grace=this.g.time+4
+    this.g.sound.play('tap')
     this.g.paneTo()
   }
   action(action:string){
@@ -368,6 +409,10 @@ export class UI{
     if(action==='close')return this.close()
     if(g.fight?.result)return
     if(/^equip[0-3]$/.test(action))return g.equipSpell(moves[i])
+    if(action.startsWith('chapter')){
+      this.chapter=Number(action.slice(7))
+      return g.paneTo('chapter')
+    }
     if(action==='trackQuest')return g.trackQuest()
     if(action==='claimQuest')return g.claimQuest()
     if(action==='walkMarket'){g.paneTo();return g.go(places[0],true)}

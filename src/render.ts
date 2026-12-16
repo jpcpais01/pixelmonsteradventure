@@ -9,9 +9,10 @@ import {deck} from './props'
 import {bridgeFront} from './structures'
 import type {Quad} from './mesh'
 import type {Prop} from './world'
+import {impact} from './impact'
 import {projectile} from './attacks'
 import {Game,starters,type Effect} from './game'
-import {H,W,river,width,dist,type Point} from './world'
+import {H,W,river,width,road,dist,type Point} from './world'
 import {sprite,strideLength} from './sprites'
 import {moves,spellInfo} from './keeper'
 import {bossAura} from './bossArt'
@@ -61,7 +62,8 @@ export class Renderer{
   lens=new Lens()
   private gait=new WeakMap<Point,{x:number,y:number,distance:number,cycles:number,angle:number}>()
   private aim={x:0,y:0,z:0}
-  private textLift=new WeakMap<Effect,number>()
+  private reduced=matchMedia('(prefers-reduced-motion: reduce)')
+  private labelOffsets=new WeakMap<Effect,Point>()
   private occlusion=new WeakMap<Point,number>()
   rail:Parameters<Quad>[1][]=[]
   constructor(public game:Game){
@@ -171,7 +173,13 @@ export class Renderer{
     const g=this.game,p=this.p,t=g.time
     if(this.close!==this.closeView||this.squad!==this.teamView)this.resize()
     this.camera(dt)
-    const shake=g.save.low?0:g.shake*12
+    const low=g.save.low||this.reduced.matches
+    const shake=low?0:g.shake*10
+    if(this.scene&&dt>0&&shake){
+      // Move the entire view together, including the terrain and shadows.
+      this.lens.cx+=shake*sin(t*70)
+      this.lens.cy+=shake*cos(t*90)
+    }
     const x=this.x,y=this.y
     const px=this.view.width/this.w,py=this.view.height/this.h
     p.setTransform(this.view.width/this.w,0,0,this.view.height/this.h,0,0);p.clearRect(0,0,this.w,this.h)
@@ -188,16 +196,21 @@ export class Renderer{
         if(members.some(m=>m.y<base.y-2&&m.y>base.y-a.h*base.scale-15&&Math.abs(m.x-base.x)<a.w*base.scale*.48))fade.add(a)
         else this.blockers.push({x:base.x,y:base.y,w:a.w*.46*base.scale,h:a.h*base.scale})
       }
-      const actors:Point[]=[g.hero]
+      const actors:(Point & {shock?:number})[]=[g.hero]
       if(g.fight){
         for(const fighter of g.fight.fighters)if(fighter.mon.hp)actors.push(fighter)
+        if(!low)for(const e of g.effects){
+          if(e.kind==='damage'&&e.age<.26&&(e.move||e.id===6||e.special))
+            actors.push({...e.target,shock:e.age/.26})
+        }
       }else if(!g.starter){
         const pet={x:g.pet.x,y:g.pet.y,mon:g.party[0]}
         actors.push(pet,...visibleWild)
       }
       this.scene.draw(this.lens,fade,g.save.low?this.w:this.width,g.save.low?this.h:this.height,t,g.save.low,actors)
     }
-    p.translate(-x+shake*sin(t*70),-y+shake*cos(t*90))
+    if(this.scene)p.translate(-x,-y)
+    else p.translate(-x+shake*sin(t*70),-y+shake*cos(t*90))
     if(!this.scene)p.drawImage(g.world.p.canvas,-W,-H)
     const visibility=(obj:Point,hidden:boolean)=>{
       const target=hidden?0:1,alpha=this.occlusion.get(obj)??target
@@ -237,7 +250,16 @@ export class Renderer{
       }
       if(g.path.length){
         const d=this.at(g.path.at(-1)!)
-        ring(p,d.x,d.y,10,'#fffedf');ring(p,d.x,d.y,6,'#ffd44a')
+        const age=t-(g.destination?.since??0)
+        const pulse=low?0:Math.max(0,1-age*3)
+        p.save();p.translate(d.x,d.y);p.scale(d.scale,d.scale)
+        glow(0,0,15,p,'#ffe45f',.38)
+        ring(p,0,1,11,'#492935');ring(p,0,0,11,'#fffedf');ring(p,0,0,7,'#ffd44a')
+        if(pulse){
+          p.globalAlpha=pulse
+          ring(p,0,0,12+(1-pulse)*16,'#fffeda')
+        }
+        p.restore()
         let prev:Point=g.hero
         for(const a of g.path){
           const count=dist(a,prev)/15
@@ -253,6 +275,24 @@ export class Renderer{
       }
     }
     if(!this.scene){p.globalAlpha=.75;p.drawImage(g.world.light,-W,-H);p.globalAlpha=1}
+    if(!low)for(const e of g.effects)if(e.kind==='step'){
+      const foot=this.at(e.target),u=e.age/e.life
+      const dust=road(e.target.x,e.target.y)<0||e.id===4
+      const color=dust?'#ffe9b9':e.id===1?'#ffc345':e.id===3?'#ffc2d6':'#bde969'
+      const origin=this.at(e.source)
+      p.globalAlpha=(1-u)*(dust?.46:.82)
+      for(let j=-1;j<2;j++){
+        const x=foot.x+(foot.x-origin.x+j*4)*u,y=foot.y+(foot.y-origin.y)*u
+        const rise=(4-j)*4*u*(1-u)
+        if(dust)oval(p,color,x,y-rise*.65,round(2-u),1)
+        else line(p,color,x,y-rise,x+j*2,y-rise+cos(j+u*5)*2)
+      }
+      p.globalAlpha=1
+    }
+    for(const e of g.effects)if(e.kind==='damage'){
+      const target=this.at(e.target)
+      impact(p,{...e,source:this.at(e.source),target,targetScale:target.scale*actorScale(e.victim)},true,low)
+    }
     const cast:{y:number,draw:()=>void}[]=[]
     const entity=(a:Point,id:number,angle:number,state:'idle'|'walk'|'attack'|'hit',time:number,evo=false,scale=1,starter=false,move:0|1|2|3=0,alpha=1,boss?:string)=>{
       const actor=a
@@ -352,6 +392,10 @@ export class Renderer{
       if(f.markTime>0)ring(p,q.x,q.y,19,'#efa0ff',5)
       entity(f,f.mon.id,f.angle,f.state,f.time,!!f.boss||evolved(f.mon),f.boss?1.28:1,false,f.move,1,f.boss)
     }
+    for(const e of g.effects)if(e.kind==='ko'&&e.victim&&e.age<.32){
+      const f=e.victim
+      entity(e.target,e.id,f.angle,'hit',e.age,!!f.boss||evolved(f.mon),f.boss?1.28:1,false,0,1-(e.age/.32)**2)
+    }
     // Cut the front rail out of the actor layer, exposing the actual
     // textured geometry beneath. Keep nearby shadows off the post caps.
     if(this.scene)for(const span of spans){
@@ -403,23 +447,36 @@ export class Renderer{
       if(f===g.target)pointer(p,u,v-12)
       p.restore()
     }
-    const labels:Point[]=[]
-    for(let e of g.effects){
+    const labels:{x:number,y:number,half:number,e:Effect}[]=[]
+    for(const e of g.effects){
+      if(e.kind==='step')continue
       const source=this.at(e.source),target=this.at(e.target)
-      let offset=this.textLift.get(e)??0
-      if(e.label){
-        const lift=e.age/e.life*23
-        // Allocate once. Expiration of a nearby number must not shift this
-        // label or lift the underlying burst off the impact site.
-        if(!this.textLift.has(e)){
-          offset=30
-          while(labels.some(l=>Math.abs(l.x-target.x)<34&&Math.abs(l.y-target.y+lift+offset)<15))offset+=16
-          this.textLift.set(e,offset)
+      const caster=e.caster?this.at(e.caster):undefined
+      const scale=(caster?.scale??1)*actorScale(e.caster)
+      effect(p,{...e,source,target,caster,scale,targetScale:target.scale*actorScale(e.victim??e.target)},low)
+      if(!e.label)continue
+      // Give simultaneous hits separate lanes. Keep the chosen lane as
+      // earlier hits fade so the label never snaps back to the center.
+      const half=Math.max(11,e.label.length*(e.special?4.7:3.9))
+      const lift=textRise(e)
+      const base=target.y-(e.victim?.boss?112:e.victim&&evolved(e.victim.mon)?80:68)*target.scale
+      let shift=this.labelOffsets.get(e)
+      if(!shift){
+        shift={x:0,y:0}
+        let cost=Infinity
+        for(const row of [0,-19,19,-38])for(const dx of [0,32,-32,58,-58]){
+          const u=target.x+dx,v=base+row
+          let score=Math.abs(dx)+Math.abs(row)*1.25
+          if(u-half<x||u+half>x+this.w||v<y+43)score+=500
+          if(v<y+80&&(u<x+135||u>x+this.w-135||Math.abs(u-x-this.w/2)<34))score+=90
+          for(const l of labels)if(Math.abs(l.x-u)<l.half+half&&Math.abs(l.y-v+lift)<18)score+=130
+          if(score<cost){shift={x:dx,y:row};cost=score}
         }
-        labels.push({x:target.x,y:target.y-lift-offset})
+        this.labelOffsets.set(e,shift)
       }
-      effect(p,{...e,source,target},offset)
+      labels.push({x:target.x+shift.x,y:Math.max(y+18,base+shift.y-lift),half,e})
     }
+    for(const l of labels)combatText(p,l.e,l.x,l.y,low)
     if(g.starter){
       const a=this.startAt(g.selected)
       pointer(p,a.x,a.y-(starters[g.selected].mon.id===1?74:61)+sin(t*4)*2)
@@ -496,9 +553,20 @@ function conjure(p:Ctx,x:number,y:number,scale:number,angle:number,time:number,m
   p.restore()
 }
 
-function effect(p:Ctx,e:Effect,offset:number){
+function actorScale(a?:Point){
+  if(!a)return 1
+  if('boss' in a&&a.boss)return 1.28
+  if('mon' in a)return evolved((a as Fighter).mon)?1.1:1
+  return 'moving' in a?1.15:1
+}
+
+function textRise(e:Effect){
+  return 22*(1-(1-e.age/e.life)**3)
+}
+
+function effect(p:Ctx,e:Effect,low:boolean){
   let a=e.age/e.life,x=e.target.x,y=e.target.y-15
-  const charge=e.kind==='link'||e.kind==='summon',c=charge?'#6dfaff':e.kind==='heal'?'#72ff90':e.kind==='buff'?'#ffbe3e':e.kind==='bolt'?'#af84ff':colors[e.id]
+  const charge=e.kind==='link'||e.kind==='summon',c=charge?'#6dfaff':e.kind==='heal'?'#72ff90':e.kind==='buff'?'#ffbe3e':e.kind==='dodge'?'#cffaff':e.kind==='bolt'?'#af84ff':colors[e.id]
   if(e.kind==='healArc'||e.kind==='buffArc'){
     const color=e.kind==='healArc'?'#86ffb5':'#ffd765'
     for(let i=0;i<12;i++){
@@ -513,23 +581,42 @@ function effect(p:Ctx,e:Effect,offset:number){
   }else if(['attack','bolt','link'].includes(e.kind)){
     projectile(p,e)
   }else{
-    p.globalAlpha=Math.min(1,(1-a)*3)
-    const r=(e.kind==='damage'?19:32)*Math.sqrt(a)
-    if(charge||e.kind==='heal'||e.kind==='buff'){
-      ring(p,x,y+14,r,c)
+    const alpha=Math.min(1,(1-a)*4)
+    if(e.kind==='damage')impact(p,e,false,low)
+    else if(e.kind==='dodge'){
+      const dir=e.source.x>x?1:-1
+      for(let i=0;i<3;i++){
+        p.globalAlpha=(1-a)**3
+        const u=x+dir*(6+i*5+12*a),v=y+i*6-7
+        line(p,c,u,v,u+dir*11,v-3)
+      }
+    }else{
+      const ko=e.kind==='ko',scale=e.targetScale??1
+      const r=(ko?19:26)*scale*Math.sqrt(a)
+      p.globalAlpha=alpha
+      if(!ko)ring(p,x,e.target.y,r,c)
       if(charge)ring(p,x,y+12-a*44,18,c)
-    }
-    for(let i=0;i<16;i++){
-      const u=x+r*cos(i*2.4),v=y+r*sin(i*2.4)-a*14
-      rect(p,i%3?c:'#fffec5',u,v,2,charge?5:2)
-      if(i%4===0)sparkle(p,u,v,2)
-    }
-    glow(x,y,30,p,c,.5*(1-a))
-    if(e.label){
-      p.font='17px "Jersey 10"';p.lineWidth=3;p.strokeStyle='#211532';p.textAlign='center'
-      p.fillStyle=e.kind==='damage'?(e.special?'#ffe846':'white'):c
-      p.strokeText(e.label,x,y-23-a*23-offset);p.fillText(e.label,x,y-23-a*23-offset)
+      const n=low?6:14
+      for(let i=0;i<n;i++){
+        const angle=i*2.4+a*1.7
+        const radius=ko?r:scale*(12+i%4*3)
+        const u=x+radius*cos(angle),v=e.target.y+radius*sin(angle)*.42-(10+i%6*7)*a*scale
+        p.globalAlpha=alpha*(.7+.3*sin(i+a*7))
+        rect(p,i%3?c:'#fffec5',u,v,2,charge?5:2)
+        if(i%4===0)sparkle(p,u,v,2)
+      }
+      glow(x,y,30,p,c,.5*(1-a))
     }
     p.globalAlpha=1
   }
+}
+
+function combatText(p:Ctx,e:Effect,x:number,y:number,low:boolean){
+  const a=e.age/e.life
+  p.globalAlpha=Math.min(1,(1-a)*4)
+  const size=(e.special?20:16)+(low?0:round(4*Math.max(0,1-7*a)))
+  p.font=`${size}px "Jersey 10"`;p.lineWidth=3;p.strokeStyle='#211532';p.textAlign='center'
+  p.fillStyle=e.kind==='heal'?'#86ffb5':e.kind==='buff'?'#ffcf68':e.kind==='dodge'?'#cffaff':e.special?'#ffe846':'white'
+  p.strokeText(e.label!,round(x),round(y));p.fillText(e.label!,round(x),round(y))
+  p.globalAlpha=1
 }

@@ -10,7 +10,12 @@ try{
  page.setDefaultTimeout(18000)
  const click=action=>page.locator('[data-do="'+action+'"]').last().click()
  const save=()=>page.evaluate(()=>JSON.parse(localStorage['wildkin/1']))
- const snap=async(name)=>{if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/'+name+'.png'})}
+ const snap=async(name)=>{
+   if(!process.env.SHOTS)return
+   await page.evaluate(()=>Promise.allSettled(document.getAnimations()
+     .filter(a=>Number.isFinite(a.effect?.getTiming().iterations)).map(a=>a.finished)))
+   await page.screenshot({path:process.env.SHOTS+'/'+name+'.png'})
+ }
  await page.goto(url)
  await page.locator('#terrain').waitFor()
  await page.evaluate(()=>document.fonts.ready)

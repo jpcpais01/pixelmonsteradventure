@@ -162,6 +162,7 @@ export type CombatEvent = {
   target: Fighter
   /** Start of a ricochet. Source still refers to the original caster. */
   origin?: Fighter
+  bolt?: boolean
   amount: number
   critical: boolean
   duration: number
@@ -730,7 +731,7 @@ export class Battle {
   private damage(hit: Impact, target: Unit, power: number) {
     const { source, move, bolt } = hit
     const a = bearing(hit.origin ?? source, target)
-    const event = { source, target, move, special: !!move, duration: .25 }
+    const event = { source, target, origin: hit.origin, bolt, move, special: !!move, duration: .25 }
     if (!bolt && !target.rootTime && this.random() * 100 < target.attributes.dodge) {
       target.pushX += Math.sin(a) * 235 * target.flank
       target.pushY -= Math.cos(a) * 235 * target.flank
