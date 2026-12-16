@@ -5,7 +5,7 @@ const assets=import.meta.glob<string>('./sounds/*.mp3',{
 const urls=new Map(Object.entries(assets).map(([file,url])=>[file.slice('./sounds/'.length,-4),url]))
 const zones=['willowbrook','amberwood','ridge','bloomfen','mistwater']
 type Channel='score'|'area'|'river'
-type Layer={id:string,source:AudioBufferSourceNode,gain:GainNode}
+type Layer={id:string,start:number,source:AudioBufferSourceNode,gain:GainNode}
 type Slot={wanted?:string,live?:Layer,revision:number}
 const volume:Record<string,number>={
   tap:.25,open:.35,step:.24,'step-wood':.3,hit:.56,dodge:.42,link:.46,
@@ -15,6 +15,7 @@ const volume:Record<string,number>={
 export class Soundbank {
   private cache=new Map<string,Promise<AudioBuffer|undefined>>()
   private slots:Record<Channel,Slot>={score:{revision:0},area:{revision:0},river:{revision:0}}
+  private positionInTrack=new Map<string,number>()
   private currentEffects=new Set<AudioBufferSourceNode>()
   private riverVolume:GainNode
   private riverPan:StereoPannerNode
@@ -73,6 +74,7 @@ export class Soundbank {
       if(slot.revision!==revision)return
       const now=this.ctx.currentTime,old=slot.live
       if(old){
+        if(bus==='score'&&old.id!=='battle')this.positionInTrack.set(old.id,now-old.start)
         old.gain.gain.setTargetAtTime(0,now,fade*.22)
         old.source.stop(now+fade*1.6)
         if(old.id!==id)this.cache.delete(old.id)
@@ -85,8 +87,9 @@ export class Soundbank {
       gain.gain.value=0
       gain.gain.setTargetAtTime(bus==='score'?.68:.84,now,fade*.27)
       source.connect(gain).connect(bus==='score'?this.score:bus==='area'?this.ambience:this.riverVolume)
-      source.start(now)
-      slot.live={id,gain,source}
+      const offset=(this.positionInTrack.get(id)??0)%buffer.duration
+      source.start(now,offset)
+      slot.live={id,gain,source,start:now-offset}
     }
     if(id&&id===slot.live?.id)return
     if(!id){replace();return}
@@ -122,7 +125,7 @@ export class Soundbank {
     this.riverPan.pan.setTargetAtTime(this.balance,now,.25)
   }
 
-  play(id:string,pan:number,delay=0){
+  play(id:string,pan:number,delay=0,rate=1,level=1){
     const pending=this.buffer(id)
     if(!pending)return false
     const when=this.ctx.currentTime+delay
@@ -132,8 +135,8 @@ export class Soundbank {
       const source=this.ctx.createBufferSource(),gain=this.ctx.createGain()
       source.buffer=buffer
       const moving=id.startsWith('step')||id==='hit'||id.startsWith('attack')
-      if(moving)source.playbackRate.value=.945+Math.random()*.11
-      gain.gain.value=volume[id]??(id.startsWith('attack')?.55:.72)
+      source.playbackRate.value=rate*(moving?.963+Math.random()*.074:1)
+      gain.gain.value=level*(volume[id]??(id.startsWith('attack')?.55:.72))
       source.connect(gain)
       if(pan){
         const position=this.ctx.createStereoPanner()

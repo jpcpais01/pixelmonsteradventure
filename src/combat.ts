@@ -48,6 +48,64 @@ export const species = [
   },
 ] as const
 
+export type MoveIndex = 0 | 1 | 2
+export type Move = {
+  name: string
+  description: string
+  cooldown: number
+  reach: number
+  power: number
+}
+
+/** Seconds from the telegraph to contact, then to the end of recovery. */
+export const moveTimings = [
+  { impact: .30, duration: .45 },
+  { impact: .50, duration: .70 },
+  { impact: .65, duration: .85 },
+] as const
+
+// Every technique consumes the normal attack interval. Specials also have
+// their own, independent recharge timers. Speed affects the normal interval.
+function kit(
+  id: number, basic: string, basicText: string,
+  firstText: string, reach: number, cooldown: number, second: Move,
+): readonly [Move, Move, Move] {
+  const info = species[id]
+  return [
+    { name: basic, description: basicText, cooldown: 1.5, reach: info.reach, power: 1 },
+    { name: info.move, description: firstText, cooldown, reach, power: info.power },
+    second,
+  ]
+}
+
+const kits = [
+  kit(0, 'Flame Fang', 'Bites at close range with a flash of fire.',
+    'Leaps at a distant or wounded foe for a heavy strike.', 154, 4.4,
+    { name: 'Wildfire', description: 'Fans flames across nearby enemies in front, then springs back.',
+      cooldown: 6, reach: 117, power: 1.21 }),
+  kit(1, 'Vine Lash', 'Whips a single foe with a thorny vine.',
+    'Strikes a foe and restores 12% of the weakest ally’s maximum HP.', 143, 5,
+    { name: 'Root Snare', description: 'Deals damage and pins a foe in place for 1.5 seconds.',
+      cooldown: 6.5, reach: 162, power: 1.2 }),
+  kit(2, 'Bubble Shot', 'Fires a bubble that bursts on contact.',
+    'Bounces a wave to a second nearby foe for reduced damage.', 149, 5,
+    { name: 'Undertow', description: 'Pulls a group together with a damaging whirlpool.',
+      cooldown: 6.5, reach: 168, power: 1.1 }),
+  kit(3, 'Feather Dart', 'Flicks a single sharp feather from afar.',
+    'Blasts nearby enemies away with a powerful gust.', 155, 5,
+    { name: 'Sky Dive', description: 'Dives at a distant foe and sweeps back out of reach.',
+      cooldown: 6.2, reach: 192, power: 1.4 }),
+  kit(4, 'Dust Spark', 'Sends a spark of charged dust at one foe.',
+    'Absorbs 55% of the damage dealt as HP.', 149, 5,
+    { name: 'Moon Haze', description: 'Marks a foe for allies to focus. It takes 20% more damage for 4 seconds.',
+      cooldown: 7, reach: 170, power: 1.04 }),
+  kit(5, 'Stone Fist', 'Strikes a single foe with a stone fist.',
+    'Slams the earth to damage foes around the target.', 98, 5.2,
+    { name: 'Crystal Guard', description: 'Launches shards and shields a threatened ally from 45% of damage for 3 seconds.',
+      cooldown: 7, reach: 139, power: 1.02 }),
+]
+export const movesFor = (id: number) => kits[id]
+
 export const evolved = (m: Mon) => m.level >= 4
 export const nameOf = (m: Mon) => evolved(m) ? species[m.id].evolution : species[m.id].name
 export const xpNeeded = (m: Mon) => 80 + 10 * m.level
@@ -90,24 +148,33 @@ export type Fighter = Spawn & {
   angle: number
   state: 'idle' | 'walk' | 'attack' | 'hit'
   time: number
+  move: MoveIndex
+  cooldowns: [number, number, number]
+  rootTime: number
+  markTime: number
+  guardTime: number
 }
 export type CombatEvent = {
   kind: 'attack' | 'damage' | 'dodge' | 'heal' | 'buff' | 'bolt' | 'ko'
   source: Fighter
   target: Fighter
+  /** Start of a ricochet. Source still refers to the original caster. */
+  origin?: Fighter
   amount: number
   critical: boolean
   duration: number
   special: boolean
+  move: MoveIndex
 }
 
 type Walkable = (x: number, y: number) => boolean
 type Unit = Fighter & {
+  previousX: number
+  previousY: number
   attributes: Stats
   target?: Unit
+  plan: MoveIndex
   nextThink: number
-  nextStrike: number
-  strikes: number
   flank: number
   vx: number
   vy: number
@@ -117,12 +184,14 @@ type Unit = Fighter & {
   blocked: number
   reserved: number
   lock: number
+  rush?: { target: Unit; start: Point; launch: number; landing: number }
 }
 type Impact = {
   source: Unit
   target: Unit
+  origin?: Unit
   power: number
-  special: boolean
+  move: MoveIndex
   delay: number
   bolt: boolean
 }
@@ -207,6 +276,12 @@ export class Battle {
   private readonly scale: number
   private readonly home: Point
   private remainder = 0
+  private priority?: Fighter
+
+  focus(foe?: Fighter) {
+    this.priority = foe
+    for (const u of this.units) if (!u.side) u.nextThink = 0
+  }
 
   constructor(
     allies: Spawn[], enemies: Spawn[], walkable: Walkable,
@@ -216,9 +291,11 @@ export class Battle {
     this.emit = onEvent
     this.random = random
     const spawn = (side: 0 | 1) => (s: Spawn, i: number): Unit => ({
-      ...s, side, attributes: stats(s.mon),
+      ...s, side, attributes: stats(s.mon), previousX: s.x, previousY: s.y,
       angle: side ? Math.PI : 0, state: 'idle', time: 0,
-      nextThink: 0, nextStrike: .38 + side * .24 + i * .12, strikes: 0,
+      nextThink: 0, plan: 0, move: 0,
+      cooldowns: [.38 + side * .24 + i * .37, 0, 0],
+      rootTime: 0, guardTime: 0, markTime: 0,
       flank: (i + side) % 2 ? 1 : -1,
       vx: 0, vy: 0, pushX: 0, pushY: 0, lock: 0, blocked: 0, reserved: 0,
     })
@@ -241,6 +318,17 @@ export class Battle {
     else if (!this.units.some(u => u.side && u.mon.hp > 0)) this.result = 'win'
   }
 
+  /** Interpolate the most recent pair of physics samples without changing
+   * collision, targeting or attack timing at high display refresh rates. */
+  position(f: Fighter): Point {
+    const u = f as Unit
+    const t = this.result ? 1 : Math.max(0, Math.min(1, this.remainder / STEP))
+    return {
+      x: u.previousX + (f.x - u.previousX) * t,
+      y: u.previousY + (f.y - u.previousY) * t,
+    }
+  }
+
   /** Fixed tick keeps windups, steering and projectile impacts frame-rate independent. */
   update(dt: number) {
     if (this.result) return
@@ -249,16 +337,20 @@ export class Battle {
     while (this.remainder + 1e-10 >= STEP && !this.result) {
       this.remainder -= STEP
       this.buffTime = this.buffTime <= STEP + 1e-10 ? 0 : this.buffTime - STEP
-      for (let i = 0; i < this.impacts.length;) {
+      // A ricochet launched on this tick must start counting down next tick.
+      for (let i = 0, pending = this.impacts.length; i < pending;) {
         const hit = this.impacts[i]
         hit.delay -= STEP
-        if (hit.delay > 0) { i++; continue }
+        if (hit.delay > 1e-10) { i++; continue }
         this.impacts.splice(i, 1)
+        pending--
         this.impact(hit)
       }
       this.resolve()
       if (this.result) return
       for (const u of this.units) {
+        u.previousX = u.x
+        u.previousY = u.y
         if (u.mon.hp > 0) this.act(u)
       }
     }
@@ -273,14 +365,14 @@ export class Battle {
       const foe = this.units.find(u => u === target && u.side && u.mon.hp > 0) ??
         this.units.find(u => u.side && u.mon.hp > 0)
       if (!foe) return false
-      this.launch(source, foe, .32, false, true, source.attributes.attack * 1.5)
+      this.launch(source, foe, .32, 0, true, source.attributes.attack * 1.5)
       return true
     }
     if (spell === 'buff') {
       if (this.buffTime > 0) return false
       this.buffTime = 6
       for (const ally of team) {
-        this.emit({ kind: 'buff', source, target: ally, amount: 0, duration: 6, special: false, critical: false })
+        this.emit({ kind: 'buff', source, target: ally, amount: 0, duration: 6, move: 0, special: false, critical: false })
       }
       return true
     }
@@ -289,50 +381,149 @@ export class Battle {
     return true
   }
 
-  private restore(source: Unit, target: Unit, hp: number) {
+  private restore(source: Unit, target: Unit, hp: number, move: MoveIndex = 0) {
     const amount = Math.min(target.attributes.hp - target.mon.hp, Math.round(hp))
     if (target.mon.hp <= 0 || amount <= 0) return
     target.mon.hp += amount
-    this.emit({ kind: 'heal', source, target, amount, duration: .45, critical: false, special: false })
+    this.emit({ kind: 'heal', source, target, amount, duration: .45, critical: false, move, special: move !== 0 })
   }
 
-  // Account for attacks already in flight, finish exposed targets, and peel
-  // threats off wounded allies. Hysteresis prevents indecisive target swapping.
+  /** Heal the lowest percentage of HP, or ward whoever is taking the most fire. */
+  private supportTarget(u: Unit, ward: boolean) {
+    let pick = u
+    let best = -Infinity
+    for (const ally of this.units) {
+      if (ally.side !== u.side || !ally.mon.hp) continue
+      let score = 1 - health(ally)
+      if (ward) {
+        if (ally.guardTime) continue
+        score += ally.reserved / ally.attributes.hp
+        for (const foe of this.units) {
+          if (foe.side !== ally.side && foe.mon.hp && foe.target === ally) score += .22
+        }
+      }
+      if (score > best) { best = score; pick = ally }
+    }
+    return pick
+  }
+
+  // Score utilities separately from the damage race. A fast basic can finish
+  // a weak target before it retaliates, leaving both abilities ready.
+  private tactic(u: Unit, foe: Unit, move: MoveIndex, d: number, neighbors: number) {
+    if (!move) return 0
+    if (foe.mon.hp - foe.reserved <= u.attributes.attack * .76 && d <= species[u.mon.id].reach) return -80
+    const clustered = neighbors > 0
+    const danger = foe.target && foe.target.mon.hp && health(foe.target) < .55
+    switch (u.mon.id) {
+      case 0:
+        if (move === 1) return d > 85 || health(foe) < .6 ? 34 : -5
+        return clustered ? 44 : d <= 82 || health(u) < .4 ? 18 : -7
+      case 1:
+        if (move === 1) return health(this.supportTarget(u, false)) < .89 ? 53 : -18
+        return foe.rootTime ? -20 : danger || d < 90 || foe.attributes.speed > 100 ? 22 : 4
+      case 2:
+        if (move === 1) return clustered ? 34 : health(foe) < .78 ? 19 : -3
+        return neighbors > 1 ? 44 : clustered ? 25 : d > 116 ? 16 : -5
+      case 3:
+        if (move === 1) return clustered || d < 100 ? 43 : -8
+        return d > 100 && health(u) > .28 ? 23 : -22
+      case 4:
+        if (move === 1) return health(u) < .87 ? 34 : -6
+        return !foe.markTime && health(foe) > .28 ? 24 : -15
+      case 5: {
+        if (move === 1) return clustered ? 45 : 17
+        const ward = this.supportTarget(u, true)
+        return !ward.guardTime && (ward.reserved > 0 || health(ward) < .62) ? 48 : -4
+      }
+      default: return 0
+    }
+  }
+
+  /** Select a move and target together. The same score accounts for allied
+   * projectiles in flight, protection, marks, crowd control, and route cost. */
   private choose(u: Unit) {
     let best = -Infinity
     let choice: Unit | undefined
+    const kit = movesFor(u.mon.id)
     for (const foe of this.units) {
       if (foe.side === u.side || foe.mon.hp <= 0) continue
       const left = foe.mon.hp - foe.reserved
-      const d = dist(u, foe)
-      let score = -d * .55 / this.scale + (1 - health(foe)) * (u.mon.id === 0 ? 145 : 80)
+      const d = dist(u, foe) / this.scale
+      let score = -d * .33 + (1 - health(foe)) * (u.mon.id === 0 ? 115 : 60)
       if (left <= 0) score -= 190
       else if (left < u.attributes.attack) score += 62
-      if (u.target === foe) score += 22
+      if (u.target === foe) score += 15
+      // A keeper can request a focus target. Respect clear shots and
+      // life-saving support over a long chase or redundant finishing blow.
+      if (!u.side && foe === this.priority && left > 0) score += 39
+      if (foe.guardTime) score -= 42
+      if (foe.markTime) score += 48
+      if (foe.rootTime) score += 16
       if (!clearLine(u, foe, this.open)) score -= 140
-      if (foe.target && foe.target !== u && health(foe.target) < .55) {
+      if (foe.target && foe.target !== u && foe.target.mon.hp && health(foe.target) < .55) {
         score += u.mon.id === 5 ? 105 : 27
       }
-      if (u.mon.id === 5 || u.mon.id === 3) {
-        for (const enemy of this.units) {
-          if (enemy !== foe && enemy.side === foe.side && enemy.mon.hp > 0 &&
-            dist(foe, enemy) < 102 * this.scale) score += 23
-        }
+      let neighbors = 0
+      for (const enemy of this.units) {
+        if (enemy === foe || enemy.side !== foe.side || !enemy.mon.hp) continue
+        if (u.mon.id === 0) {
+          const facing = Math.cos(bearing(u, foe) - bearing(u, enemy))
+          if (dist(u, enemy) < 144 * this.scale && facing > .4) neighbors++
+        } else if (dist(foe, enemy) < 121 * this.scale) neighbors++
       }
-      if (score > best) { choice = foe; best = score }
+      for (const move of [0, 1, 2] as const) {
+        if (move && u.cooldowns[move] > u.cooldowns[0]) continue
+        if (u.rootTime && ((u.mon.id === 0 && move === 1) || (u.mon.id === 3 && move === 2))) continue
+        const chase = Math.max(0, d - kit[move].reach)
+        const value = score + this.tactic(u, foe, move, d, neighbors) - chase * .32
+        if (value > best) { choice = foe; best = value; u.plan = move }
+      }
     }
     return choice
   }
 
+  private attack(u: Unit, foe: Unit, move: MoveIndex, direct: boolean, speed: number, boosted: boolean) {
+    const id = u.mon.id
+    const kit = movesFor(id)
+    const timing = moveTimings[move]
+    u.angle = bearing(u, foe)
+    u.move = move
+    u.lock = timing.duration
+    u.cooldowns[0] = kit[0].cooldown * Math.sqrt(100 / speed) * (boosted ? .9 : 1)
+    if (move) u.cooldowns[move] = kit[move].cooldown
+    u.flank *= -1
+    setState(u, 'attack')
+    if (direct && !u.rootTime) {
+      if ((id === 0 && move === 1) || (id === 3 && move === 2)) {
+        u.rush = { target: foe, start: { x: u.x, y: u.y },
+          launch: id === 0 ? .16 : .28, landing: timing.impact - .03 }
+      } else {
+        const surge = (id === 0 || id === 5) && !move
+          ? Math.max(0, dist(u, foe) / this.scale - 49) * 7 : 38
+        u.pushX += Math.cos(u.angle) * surge
+        u.pushY += Math.sin(u.angle) * surge
+      }
+    }
+    const wildPower = u.side ? Math.min(1, .79 + .04 * u.mon.level) : 1
+    const power = u.attributes.attack * (boosted ? 1.3 : 1) * wildPower * kit[move].power
+    this.launch(u, foe, timing.impact, move, false, power)
+  }
+
   private act(u: Unit) {
     u.time += STEP
-    u.nextStrike -= STEP
     u.lock -= STEP
     u.nextThink -= STEP
+    u.rootTime = Math.max(0, u.rootTime - STEP)
+    u.markTime = Math.max(0, u.markTime - STEP)
+    u.guardTime = Math.max(0, u.guardTime - STEP)
+    const wasWaiting = u.cooldowns[0] > 0
+    for (let i = 0; i < 3; i++) {
+      u.cooldowns[i] = u.cooldowns[i] <= STEP + 1e-10 ? 0 : u.cooldowns[i] - STEP
+    }
     const scale = this.scale
-    if (u.nextThink <= 0 || !u.target || !u.target.mon.hp) {
+    if (u.nextThink <= 0 || !u.target || !u.target.mon.hp || (wasWaiting && !u.cooldowns[0])) {
       u.target = this.choose(u)
-      u.nextThink = .29 + this.random() * .11
+      u.nextThink = .22 + this.random() * .1
       if (!u.target) return
       u.waypoint = clearLine(u, u.target, this.open)
         ? undefined : detour(u, u.target, this.open, scale)
@@ -341,34 +532,16 @@ export class Battle {
     const id = u.mon.id
     const theta = bearing(u, foe)
     const d = dist(u, foe) / scale
-    const special = u.strikes % 3 === 1
-    const reach = id === 0 && special ? 136 : species[id].reach
+    const reach = movesFor(id)[u.plan].reach
     const boosted = !u.side && this.buffTime > 0
     const speed = u.attributes.speed * (boosted ? 1.2 : 1)
-    const ready = u.lock <= 0 && u.nextStrike <= 0
+    const ready = u.lock <= 0 && !u.cooldowns[0]
     const direct = ready && !u.waypoint && d <= reach && clearLine(u, foe, this.open)
     // If separated by impassable terrain, lob an indirect attack. Never
     // teleport through an obstacle, or leave a fight stuck in a dead end.
     u.blocked = ready ? u.blocked + STEP : 0
     if (direct || u.blocked > 3) {
-      u.angle = theta
-      u.lock = .38
-      u.nextStrike = 1.54 * Math.sqrt(100 / speed) * (boosted ? .9 : 1)
-      u.strikes++
-      u.flank *= -1
-      setState(u, 'attack')
-      const melee = id === 0 || id === 5
-      const surge = melee ? Math.max(0, d - 49) * 7 : 53
-      if (direct) {
-        u.pushX += Math.cos(theta) * surge
-        u.pushY += Math.sin(theta) * surge
-      }
-      // Ease players into support timing. Wild creatures grow out of the
-      // opening damage handicap by the highest-level encounters.
-      const wildPower = u.side ? Math.min(1, .79 + .04 * u.mon.level) : 1
-      const power = u.attributes.attack * (boosted ? 1.3 : 1) * wildPower *
-        (special ? species[id].power : 1)
-      this.launch(u, foe, melee ? .22 : .16 + Math.min(.25, d / 590), special, false, power)
+      this.attack(u, foe, direct ? u.plan : 0, direct, speed, boosted)
     }
     let vx = 0, vy = 0
     if (u.lock <= 0) {
@@ -377,7 +550,7 @@ export class Battle {
       // Ease toward striking distance as the attack comes off cooldown.
       // Short-range attackers commit to a close pass, while ranged fighters
       // retreat after firing to preserve a buffer against incoming charges.
-      const ideal = Math.max(50, reach * .74) + Math.min(1, Math.max(0, u.nextStrike)) * (reach > 100 ? 31 : 15)
+      const ideal = Math.max(50, reach * .74) + Math.min(1, Math.max(0, u.cooldowns[0])) * (reach > 100 ? 31 : 15)
       const forward = waypoint ? Math.min(1, dist(u, waypoint) / (20 * scale))
         : Math.max(-.61, Math.min(1, (d - ideal) / 28))
       const lateral = u.flank * species[id].strafe * (waypoint ? 0 : d > reach * 1.4 ? .4 : 1)
@@ -410,6 +583,20 @@ export class Battle {
         vx += Math.cos(away) * pressure
         vy += Math.sin(away) * pressure
       }
+      // Sidestep the outer edge of a blast aimed at an ally. Committed
+      // attacks and rooted units cannot cancel their animations to evade it.
+      for (const hit of this.impacts) {
+        if (hit.target === u || hit.target.side !== u.side || hit.bolt) continue
+        const caster = hit.source.mon.id
+        const radius = hit.move === 1 && (caster === 3 || caster === 5) ? 115
+          : caster === 2 && hit.move === 2 ? 145 : 0
+        if (!radius) continue
+        const gap = dist(u, hit.target) / scale
+        if (gap > radius + 8 || gap + speed * hit.delay < radius) continue
+        const away = bearing(hit.target, u)
+        vx += Math.cos(away) * .85
+        vy += Math.sin(away) * .85
+      }
       const rate = speed * 1.05 / Math.max(1, Math.hypot(vx, vy))
       vx *= rate
       vy *= rate
@@ -417,6 +604,31 @@ export class Battle {
     }
     u.vx += (vx - u.vx) * .19
     u.vy += (vy - u.vy) * .19
+    // Keep leaps in the same collision solver as walking and knockback.
+    // Windup is stationary. A diving owl breaks off back to its launch point.
+    if (u.rush) {
+      const { launch, landing, target, start } = u.rush
+      const back = id === 3 && u.time >= .65
+      const end = back ? .85 : landing
+      if (u.rootTime || u.lock <= 0) {
+        u.rush = undefined
+        u.vx = u.vy = 0
+      }
+      else if (u.time >= launch && u.time <= end) {
+        const to = back ? start : target
+        const gap = Math.max(0, dist(u, to) / scale - (back ? 0 : 44))
+        const rate = Math.min(850, gap / Math.max(STEP, end - u.time))
+        const aim = bearing(u, to)
+        if (!back) u.angle = aim
+        u.vx = Math.cos(aim) * rate
+        u.vy = Math.sin(aim) * rate
+      } else if (u.time > end) {
+        u.vx = u.vy = 0
+      }
+    }
+    if (u.rootTime) {
+      u.vx = u.vy = u.pushX = u.pushY = 0
+    }
     const dx = (u.vx + u.pushX) * STEP * scale
     const dy = (u.vy + u.pushY) * STEP * scale
     u.pushX *= .88
@@ -428,60 +640,90 @@ export class Battle {
       if (this.open(u.x, u.y + dy / steps)) u.y += dy / steps
     }
     if (u.lock <= 0) {
-      setState(u, Math.hypot(u.x - prevX, u.y - prevY) > .25 * scale ? 'walk' : 'idle')
+      setState(u, Math.hypot(u.x - prevX, u.y - prevY) > (u.state === 'walk' ? .045 : .13) * scale ? 'walk' : 'idle')
     }
   }
 
-  private launch(source: Unit, target: Unit, delay: number, special: boolean, bolt: boolean, power: number) {
+  private launch(source: Unit, target: Unit, delay: number, move: MoveIndex, bolt: boolean, power: number, origin?: Unit) {
     target.reserved += power * .8
-    this.impacts.push({ source, target, power, special, bolt, delay })
-    this.emit({ kind: bolt ? 'bolt' : 'attack', source, target, special, amount: 0, duration: delay, critical: false })
+    this.impacts.push({ source, target, power, move, bolt, delay, origin })
+    this.emit({ kind: bolt ? 'bolt' : 'attack', source, target, origin, move,
+      special: !!move, amount: 0, duration: delay, critical: false })
   }
 
   private impact(hit: Impact) {
-    const { source, target, power, special, bolt } = hit
+    const { source, target, power, move, origin } = hit
     target.reserved -= power * .8
-    if (!target.mon.hp || (!source.mon.hp && !bolt)) return
+    if (!target.mon.hp || (!source.mon.hp && !hit.bolt)) return
     const id = source.mon.id
     const damage = this.damage(hit, target, power)
-    if (!special || bolt || !damage) return
+    if (!move || origin) return
     if (id === 1) {
-      let weakest = source
-      for (const u of this.units) {
-        if (u.mon.hp && u.side === source.side && health(u) < health(weakest)) weakest = u
-      }
-      this.restore(source, weakest, weakest.attributes.hp * .12)
-    } else if (id === 4) {
-      this.restore(source, source, damage * .55)
-    } else if (id === 2 || id === 3 || id === 5) {
-      let next: Unit | undefined
-      for (const foe of this.units) {
-        if (foe.side !== target.side || !foe.mon.hp || foe === target) continue
-        const d = dist(foe, target) / this.scale
-        if (id === 2) {
-          if (d < 175 && (!next || dist(next, target) > d * this.scale)) next = foe
-        } else if (d < 109) this.damage(hit, foe, power * .64)
-      }
-      if (next) this.launch(source, next, .24, false, false, power * .72)
+      if (move === 1) {
+        const weak = this.supportTarget(source, false)
+        this.restore(source, weak, weak.attributes.hp * .12, move)
+      } else if (damage) target.rootTime = 1.5
+      return
     }
+    if (id === 4) {
+      if (move === 1) this.restore(source, source, damage * .55, move)
+      else if (damage) target.markTime = 4
+      return
+    }
+    if (id === 5 && move === 2) {
+      const ward = this.supportTarget(source, true)
+      ward.guardTime = 3
+      this.emit({ kind: 'buff', source, target: ward, duration: 3, move, special: true, critical: false, amount: 0 })
+      return
+    }
+    if (id === 0 && move === 2 && !source.rootTime) {
+      source.pushX -= Math.cos(source.angle) * 255
+      source.pushY -= Math.sin(source.angle) * 255
+    }
+    if ((id === 0 && move === 1) || (id === 3 && move === 2)) return
+    let next: Unit | undefined
+    for (const foe of this.units) {
+      if (foe.side !== target.side || !foe.mon.hp || foe === target) continue
+      const d = dist(foe, target) / this.scale
+      if (id === 2 && move === 1) {
+        if (d < 175 && (!next || dist(next, target) > d * this.scale)) next = foe
+      } else if (id === 0) {
+        const facing = Math.cos(source.angle - bearing(source, foe))
+        if (dist(source, foe) <= 144 * this.scale && facing > .4) this.damage(hit, foe, power * .75)
+      } else if (d < (id === 2 ? 145 : 115)) {
+        this.damage(hit, foe, power * .64)
+      }
+    }
+    if (next) this.launch(source, next, .25, move, false, power * .72, target)
   }
 
   private damage(hit: Impact, target: Unit, power: number) {
-    const { source, special, bolt } = hit
-    const a = bearing(source, target)
-    const event = { source, target, special, duration: .25 }
-    if (!bolt && this.random() * 100 < target.attributes.dodge) {
+    const { source, move, bolt } = hit
+    const a = bearing(hit.origin ?? source, target)
+    const event = { source, target, move, special: !!move, duration: .25 }
+    if (!bolt && !target.rootTime && this.random() * 100 < target.attributes.dodge) {
       target.pushX += Math.sin(a) * 235 * target.flank
       target.pushY -= Math.cos(a) * 235 * target.flank
       this.emit({ ...event, kind: 'dodge', amount: 0, critical: false })
       return 0
     }
     const critical = !bolt && this.random() * 100 < source.attributes.critical
-    const force = bolt ? 165 : special && source.mon.id === 3 ? 340 : special ? 145 : 65
-    target.pushX += Math.cos(a) * force
-    target.pushY += Math.sin(a) * force
+    if (source.mon.id === 2 && move === 2) {
+      const center = target === hit.target ? source : hit.target
+      const angle = bearing(target, center)
+      const pull = target === hit.target ? 140 : Math.min(520, dist(target, center) / this.scale * 5)
+      target.pushX = Math.cos(angle) * pull
+      target.pushY = Math.sin(angle) * pull
+    } else {
+      const force = bolt ? 165 : move === 1 && source.mon.id === 3 ? 340 : move ? 125 : 65
+      target.pushX += Math.cos(a) * force
+      target.pushY += Math.sin(a) * force
+    }
+    const exposed = target.markTime ? 1.2 : 1
+    const protection = target.guardTime ? .55 : 1
     const raw = power * (critical ? 1.5 : 1) * (bolt ? 1 : .93 + this.random() * .14)
-    const amount = Math.min(target.mon.hp, Math.max(1, Math.round(raw * 100 / (100 + target.attributes.defense))))
+    const reduced = raw * exposed * protection * 100 / (100 + target.attributes.defense)
+    const amount = Math.min(target.mon.hp, Math.max(1, Math.round(reduced)))
     target.mon.hp -= amount
     if (target.lock <= 0 || target.mon.hp === 0) {
       setState(target, 'hit')

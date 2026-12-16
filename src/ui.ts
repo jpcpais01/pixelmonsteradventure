@@ -1,7 +1,7 @@
 import {spans} from './depth'
 import {Game,starters,moves,places} from './game'
 import {Renderer,portrait} from './render'
-import {makeMon,stats,nameOf,species,evolved,xpNeeded,type Mon} from './combat'
+import {makeMon,stats,nameOf,species,evolved,xpNeeded,movesFor,type Mon,type Fighter} from './combat'
 import {icon} from './icons'
 import {canvas,rect,oval,line} from './pixels'
 import {zones,W,H} from './world'
@@ -30,12 +30,66 @@ function drawIcons(el:HTMLElement){
 function status(m:Mon){
   return `<span class="avatar">${face(m)}</span><span class="meter-block">${title(m)}${meter(m.hp,stats(m).hp,'hp')}${meter(m.xp,xpNeeded(m))}</span>`
 }
+function formation(fighters:Fighter[],side:0|1){
+  const cards=fighters.map(({mon:m,side:team},i)=>{
+    if(team!==side)return ''
+    return btn((side?'mark':'ally')+i,
+      face(m)+`<span class="meter-block">${title(m)}${meter(m.hp,stats(m).hp,side?'danger':'hp')}<span class="action"></span></span>`,
+      'fighter frame')
+  }).join('')
+  return `<div class="formation ${side?'opponents':'allies'}" role="group" aria-label="${side?'Choose a target':'Your companions'}">${cards}</div>`
+}
+function trackFighter(f:Fighter,button:HTMLButtonElement){
+  const m=f.mon,max=stats(m).hp,attacks=movesFor(m.id)
+  const bar=button.querySelector<HTMLElement>('.meter span')!
+  const label=button.querySelector('.action')!
+  let hp=-1,selected=false,lastMove='',until=0
+  if(f.side)button.setAttribute('aria-pressed','false')
+  return (g:Game)=>{
+    if(hp!==m.hp){
+      hp=m.hp
+      button.disabled=!hp
+      bar.style.width=100*hp/max+'%'
+      button.title=(f.side?'Target ':'Inspect ')+nameOf(m)+' · '+hp+'/'+max+' HP'
+    }
+    if(f.side&&selected!==(g.target===f)){
+      selected=g.target===f
+      button.setAttribute('aria-pressed',String(selected))
+    }
+    if(f.state==='attack'){
+      lastMove=attacks[f.move].name
+      until=g.time+.8
+    }
+    const casting=hp>0&&g.time<until
+    const text=!hp?'Out':casting?lastMove:hp+' / '+max+' HP'
+    if(label.textContent!==text){
+      label.textContent=text
+      label.classList.toggle('casting',casting)
+    }
+  }
+}
+function trackSpells(hud:HTMLElement){
+  const odds=hud.querySelector('.odds')!
+  const buttons=Array.from(hud.querySelectorAll('.skill'),button=>({button,time:button.querySelector('em')!}))
+  return (g:Game)=>{
+    const chance=g.odds
+    const percent=chance?chance+'%':''
+    if(odds.textContent!==percent)odds.textContent=percent
+    buttons.forEach(({button,time},i)=>{
+      const value=Math.ceil(g.cooldown[i]),text=value?String(value):''
+      if(time.textContent!==text)time.textContent=text
+      if(i===3)button.classList.toggle('ready',chance===100&&!value)
+    })
+  }
+}
 export class UI{
   hud=document.getElementById('hud')!
   modal=document.getElementById('overlay')!
   toast=document.getElementById('toast')!
   timer=0
   lastZone=-1
+  private showing:Game['fight']=null
+  private updates:((game:Game)=>void)[]=[]
   constructor(public g:Game,public r:Renderer){
     g.render=()=>this.draw()
     g.notify=text=>{
@@ -51,7 +105,23 @@ export class UI{
     this.draw()
   }
   draw(){
-    const g=this.g,s=g.save,m=g.party[0],a=starters[g.selected].mon
+    const g=this.g
+    if(!g.fight||this.showing!==g.fight)this.drawHud()
+    if(g.pane){
+      this.modal.className='show'
+      this.modal.innerHTML=this.panel()
+      drawIcons(this.modal)
+      if(g.pane==='map')this.map()
+    }else if(this.modal.childElementCount){
+      this.modal.className=''
+      this.modal.replaceChildren()
+    }
+    this.update()
+  }
+  private drawHud(){
+    const g=this.g,s=g.save,a=starters[g.selected].mon
+    this.showing=g.fight
+    this.updates=[]
     this.lastZone=g.area
     const wallet=`<span class="money">${pic('coin')}${s.coins}</span>`
     const profile=`<span class="avatar">${face()}</span><span class="meter-block"><span class="row"><strong>Rowan</strong><small>Lv. ${g.level}</small></span>${meter(3-s.wins%3,3,'energy')}</span>`
@@ -71,15 +141,14 @@ export class UI{
           ${btn('choose','Choose '+key('E'),'primary')}
         </div></section>`
     }else{
-      const ally=g.party[g.fight?g.team[0]:0]
-      html+=btn('party',status(ally),'companion unit frame')
       if(g.fight){
-        html+=`<div class="target frame"></div><div class="skills">`
+        html+=formation(g.fight.fighters,0)+formation(g.fight.fighters,1)+'<div class="skills">'
         moves.forEach((name,i)=>{
-          html+=`<button class="skill frame" title="${skillCopy[i]}" data-do="skill${i}">${pic(name)}<label>${movesText[i]}</label>${key(String(i+1))}<em></em></button>`
+          html+=`<button class="skill frame" title="${skillCopy[i]}" data-do="skill${i}">${pic(name)}<label>${movesText[i]}${i===3?'<span class="odds"></span>':''}</label>${key(String(i+1))}<em></em></button>`
         })
-        html+='</div>'+btn('flee',pic('run')+'Flee','flee frame')
+        html+='</div>'+btn('flee',pic('run')+'<span>Flee</span>','flee frame')
       }else{
+        html+=btn('party',status(g.party[0]),'companion unit frame')
         html+=`<div class="explore">${tool('party','paw','Companions (C)')}${tool('guide','link','Link device (L)')}</div>`
         if(g.contact)html+=btn('interact',key('E')+g.contact.name,'interact frame')
         else if(s.wins===0)html+='<div class="hint">Tap to move or use WASD</div>'
@@ -87,34 +156,26 @@ export class UI{
     }
     this.hud.className=g.fight?'battle':g.starter?'opening':''
     this.hud.innerHTML=html;drawIcons(this.hud)
-    this.modal.className=g.pane?'show':''
-    this.modal.innerHTML=g.pane?this.panel():''
-    drawIcons(this.modal)
-    if(g.pane==='map')this.map()
-    this.update()
+    if(g.fight){
+      this.updates=g.fight.fighters.map((f,i)=>{
+        const id=(f.side?'mark':'ally')+i
+        return trackFighter(f,this.hud.querySelector<HTMLButtonElement>(`[data-do="${id}"]`)!)
+      })
+      this.updates.push(trackSpells(this.hud))
+    }
   }
   update(){
     const g=this.g
+    if(this.showing!==g.fight)return this.draw()
+    if(g.fight){
+      for(const update of this.updates)update(g)
+      return
+    }
     if(this.lastZone!==g.area)return this.draw()
     const mins=(Math.floor(g.save.time*2.5)+540)%1440,h=Math.floor(mins/60)
     const time=this.hud.querySelector('time')!
     const label=(h%12||12)+':'+String(mins%60).padStart(2,'0')+(h>=12?' PM':' AM')
     if(time.textContent!==label)time.textContent=label
-    if(g.fight){
-      const a=g.party[g.team[0]]
-      const hp=this.hud.querySelector<HTMLElement>('.companion .hp span')
-      if(hp)hp.style.width=100*a.hp/stats(a).hp+'%'
-      this.hud.querySelector<HTMLElement>('.target')!.hidden=!g.target
-      if(g.target){
-        const m=g.target.mon
-        this.hud.querySelector('.target')!.innerHTML=title(m)+meter(m.hp,stats(m).hp,'danger')+`<div>Link chance <small>${g.odds}%</small></div>`
-      }
-      this.hud.querySelectorAll<HTMLElement>('.skill').forEach((e,i)=>{
-        const value=Math.ceil(g.cooldown[i])
-        e.querySelector('em')!.textContent=value?String(value):''
-        e.classList.toggle('ready',i===3&&g.odds===100&&!value)
-      })
-    }
   }
   map(){
     const p=canvas(500,360),g=this.g
@@ -149,7 +210,7 @@ export class UI{
       case 'guide':heading='Link device';body=`<div class="heroFace">${pic('link')}</div><p>Choose your first companion. Tap the ground to walk, drag to steer, or use WASD. Open the map to plot a route.</p>
       <p>Tap a wild creature or press E nearby. Deploy up to three companions. They fight together while you cast spells.</p>
       ${skillCopy.map((t,i)=>`<div class="guide">${pic(moves[i])}<strong>${movesText[i]}</strong> ${t}</div>`).join('')}
-      <p>Select a foe by tapping it. At 30% health or less, a link always succeeds. Repeated links earn coins.</p>
+      <p>Tap a foe or its portrait to target it. At 30% health or less, a link always succeeds. Repeated links earn coins.</p>
       ${btn('close','Got it','primary')}`;break
       case 'shop':case 'bag':{
         const shop=g.pane==='shop'
@@ -170,10 +231,14 @@ export class UI{
           <div class="name">${nameOf(m)} ${type(m)}</div>
           <div>Lv. ${m.level} · ${m.xp} / ${xpNeeded(m)} XP</div></div></div>
           <div class="stats">${Object.entries(vals).map(([k,v])=>`<span>${k==='hp'?'HP':k} <strong>${k==='hp'?m.hp+'/':''}${v}${['critical','dodge'].includes(k)?'%':''}</strong></span>`).join('')}</div>
-          <h3>${a.move}</h3><p>${a.description}</p>
-          <p>${!evolved(m)?'Evolves into '+a.evolution+' at Lv. 4':'Evolved from '+a.name}</p>`
+          <div class="techniques">${movesFor(m.id).map((move,i)=>`<div>
+            <strong>${move.name}</strong><small>${i?move.cooldown+'s cooldown':'Basic attack'}</small>
+            <span>${move.description}</span></div>`).join('')}</div>
+          <p class="evolution">${!evolved(m)?'Evolves into '+a.evolution+' at Lv. 4':'Evolved from '+a.name}</p>`
+        body+='<div class="actions">'
         if(!journal)body+=btn('potion','Potion × '+s.potions,'',!s.potions||m.hp===vals.hp||!!g.fight)+btn('lead',g.detail===0?'Leading':'Set leader','primary',g.detail===0||!!g.fight)
         else body+=btn('close','Close','primary')
+        body+='</div>'
         break
       }
       case 'map':heading='Willow Vale';body=`<div class="atlas"></div><p>Blue marks your position. Red marks wild creatures.</p>${g.starter?'Choose a companion to start exploring.':g.fight?'':'Tap the map to travel.'}`;break
@@ -193,7 +258,7 @@ export class UI{
       }
       case 'win':case 'lose':heading=g.pane==='win'?'Victory!':'Back at the inn';body=`<div class="roster">${g.team.map(i=>face(s.party[i])).join('')}</div><p class="result">${g.result}</p>${btn('close','Continue '+key('E'),'primary')}`;break
     }
-    return `<section class="panel frame" role="dialog" aria-modal="true" aria-label="${heading}">${close}<h2>${heading}</h2>${body}</section>`
+    return `<section class="panel frame ${g.pane==='party'||g.pane==='journal'?'bestiary':''}" role="dialog" aria-modal="true" aria-label="${heading}">${close}<h2>${heading}</h2>${body}</section>`
   }
   close(){
     if(this.g.pane==='encounter')this.g.grace=this.g.time+4
@@ -204,6 +269,16 @@ export class UI{
     g.sound.unlock()
     if(action==='close')return this.close()
     if(g.fight?.result)return
+    if(action.startsWith('mark')||action.startsWith('ally')){
+      const f=g.fight?.fighters[i]
+      if(!f?.mon.hp)return
+      if(!f.side){
+        g.detail=g.party.indexOf(f.mon)
+        return g.paneTo('party')
+      }
+      g.mark(f)
+      return this.update()
+    }
     if(action==='choose')return g.choose()
     if(action==='next'||action==='prev')return g.select(g.selected+(action==='next'?1:-1))
     if(action.startsWith('select'))return g.select(i)

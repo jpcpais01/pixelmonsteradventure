@@ -1,4 +1,5 @@
 import './styles.css'
+import {FrameClock,simulate} from './clock'
 import {Game,starters,places} from './game'
 import {Renderer} from './render'
 import {UI} from './ui'
@@ -23,7 +24,7 @@ function point(x:number,y:number){
   }
   if(g.fight){
     const target=g.fight.fighters.filter(a=>a.side&&a.mon.hp>0&&score(a)<34).sort((a,b)=>score(a)-score(b))[0]
-    if(target){g.target=target;g.sound.play('tap');ui.update()}
+    if(target){g.mark(target);ui.update()}
     return
   }
   const obj=g.wild.find(w=>!w.away&&score(w)<28)??places.find(a=>score(a)<26||(a.panel==='shop'||a.panel==='inn')&&Math.abs(pos.x-a.x)<55&&pos.y<a.y&&pos.y>a.y-104)
@@ -77,19 +78,19 @@ window.onkeyup=e=>g.keys.delete(e.key.toLowerCase())
 window.onblur=()=>{g.keys.clear();cancel();g.persist()}
 window.onresize=()=>{r.resize();ui.draw();r.paint(0)}
 window.onpagehide=()=>g.persist()
+const clock=new FrameClock()
 document.addEventListener('visibilitychange',()=>{
+  clock.reset()
   if(document.hidden&&g.fight&&!g.pane)g.paneTo('settings')
 })
-let previous=performance.now(),hud=0,painted=false
+let hud=0
 function tick(now:number){
   requestAnimationFrame(tick)
-  const elapsed=now-previous
-  if(document.hidden||elapsed<1000/(g.save.low?31:65))return
-  const dt=Math.min(.05,elapsed*.001)
-  previous=now
-  if(g.pane&&painted)return
-  for(let n=dt;n>0;n-=1/60)g.update(Math.min(n,1/60))
-  r.paint(dt);painted=true
+  if(document.hidden)return
+  const dt=clock.tick(now,g.save.low)
+  if(g.pane||!dt)return
+  simulate(dt,g)
+  r.paint(dt)
   if(now>hud){ui.update();hud=now+(g.fight?120:500)}
 }
 r.paint(0)

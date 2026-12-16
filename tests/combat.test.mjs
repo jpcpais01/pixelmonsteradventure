@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Battle, makeMon, species, stats, evolved, nameOf, xpNeeded, awardXP } from '../src/combat.ts'
+import { Battle, makeMon, species, stats, evolved, nameOf, xpNeeded, awardXP, movesFor, moveTimings } from '../src/combat.ts'
 
 const spawn = (id, x, y = 0) => ({ mon: makeMon(id), x, y })
 const open = () => true
@@ -127,4 +127,165 @@ test('each starter can win a first solo encounter with a capture window', () => 
     assert.equal(sim.result, 'win')
     assert.ok(weakened >= 1.5 * 60)
   }
+})
+
+test('all 18 techniques are used, telegraphed on time, and respect their independent cooldowns', () => {
+  const names = new Set()
+  for (const [id, info] of species.entries()) {
+    const kit = movesFor(id)
+    assert.equal(kit.length, 3)
+    assert.equal(kit[1].name, info.move)
+    for (const move of kit) {
+      names.add(move.name)
+      assert.ok(move.description && move.cooldown > 0 && move.power > 0 && move.reach > 0)
+    }
+  }
+  assert.equal(names.size, 18)
+  const used = new Set()
+  for (let trial = 0; trial < 8; trial++) {
+    const previous = new Map()
+    const telegraphs = new Map()
+    let tick = 0
+    const party = ids => ids.map((id, i) => spawn(id, id < 3 ? -65 : 65, (i - 1) * 65))
+    const sim = new Battle(party([0,1,2]), party([3,4,5]), open, e => {
+      const id = e.source.mon.id
+      const kit = movesFor(id)
+      assert.equal(e.special, !!e.move)
+      if (e.kind === 'attack') {
+        if (!e.origin) {
+          const key = kit[e.move].name
+          assert.equal(e.duration, moveTimings[e.move].impact)
+          assert.equal(e.source.state, 'attack')
+          assert.equal(e.source.move, e.move)
+          assert.equal(e.source.time, 0)
+          if (e.move && previous.has(key)) {
+            assert.ok(tick - previous.get(key) >= kit[e.move].cooldown * 60 - 1e-8)
+          }
+          previous.set(key, tick)
+          used.add(key)
+        }
+        telegraphs.set(e.source, [e.move, tick + Math.round(60 * e.duration)])
+      }
+      if (e.kind === 'damage' || e.kind === 'dodge') {
+        assert.deepEqual(telegraphs.get(e.source), [e.move, tick])
+      }
+    }, 1.04, seed(700 + trial))
+    for (; tick < 60 * 45 && !sim.result; tick++) sim.update(1 / 60)
+    assert.ok(sim.result)
+    for (const fighter of sim.fighters) {
+      assert.ok(fighter.mon.hp >= 0 && fighter.mon.hp <= stats(fighter.mon).hp)
+    }
+  }
+  assert.deepEqual(used, names)
+})
+
+test('ability choices react to injured allies, distance, and enemy formation', () => {
+  function opening(allies, foes) {
+    let move
+    const sim = new Battle(allies, foes, open, e => {
+      if (e.kind === 'attack' && e.source.mon === allies[0].mon) move ??= e.move
+    }, 1, steady)
+    sim.update(1.2)
+    return movesFor(allies[0].mon.id)[move].name
+  }
+  const injured = spawn(2, -95, 55)
+  injured.mon.hp = 60
+  assert.equal(opening([spawn(1, -60), injured], [spawn(3, 60)]), 'Briar Bloom')
+  assert.equal(opening([spawn(1, -60)], [spawn(3, 60)]), 'Root Snare')
+  assert.equal(opening([spawn(3, -95)], [spawn(0, 95)]), 'Sky Dive')
+  assert.equal(opening([spawn(3, -15)], [spawn(0, 15)]), 'Wind Shear')
+  assert.equal(opening([spawn(0, -65)], [spawn(1, 65)]), 'Ember Pounce')
+  assert.equal(opening([spawn(0, -45)], [spawn(1, 45, -30), spawn(2, 45, 30)]), 'Wildfire')
+})
+
+test('Sky Dive closes on its target and returns near its launch point in recovery', () => {
+  let launch
+  const sim = new Battle([spawn(3, -85)], [spawn(5, 85)], open, e => {
+    if (e.kind === 'attack' && !e.source.side) launch = {x:e.source.x, y:e.source.y}
+  }, 1, steady)
+  sim.update(.4)
+  const [gale] = sim.fighters
+  assert.equal(gale.move, 2)
+  const displacement = () => Math.hypot(gale.x-launch.x, gale.y-launch.y)
+  sim.update(.63)
+  const dive = displacement()
+  assert.ok(dive > 30)
+  sim.update(.2)
+  assert.ok(displacement() < dive * .3)
+})
+
+test('root snare stops movement and then expires', () => {
+  const sim = new Battle([spawn(1, -60)], [spawn(3, 60)], open, undefined, 1, steady)
+  const foe = sim.fighters[1]
+  sim.update(1.1)
+  assert.ok(foe.rootTime > 1)
+  const initial = [foe.x, foe.y]
+  sim.update(1)
+  assert.deepEqual([foe.x, foe.y], initial)
+  sim.update(.75)
+  assert.equal(foe.rootTime, 0)
+  assert.notDeepEqual([foe.x, foe.y], initial)
+})
+
+test('Moon Haze and Crystal Guard apply opposite modifiers to incoming damage', () => {
+  const sim = new Battle([spawn(4,-50)], [spawn(5,50)], open, undefined, 1, steady)
+  sim.update(1.4)
+  const foe = sim.fighters[1]
+  assert.ok(foe.markTime > 3 && foe.guardTime > 2)
+  const before = foe.mon.hp
+  sim.cast('bolt')
+  sim.update(.34)
+  const expected = Math.round(stats(sim.fighters[0].mon).attack * 1.5 * 1.2 * .55 * 100 / (100+stats(foe.mon).defense))
+  assert.equal(before-foe.mon.hp, expected)
+  sim.update(4)
+  assert.equal(foe.markTime, 0)
+  assert.equal(foe.guardTime, 0)
+})
+
+test('Skip Tide has one delayed ricochet that keeps the original caster', () => {
+  const hits = []
+  const sim = new Battle([spawn(2,-65)], [spawn(0,65,-32), spawn(0,65,32)], open, e => {
+    if (!e.source.side && e.kind === 'attack') hits.push(e)
+  }, 1, steady)
+  sim.update(1.4)
+  assert.equal(hits.length, 2)
+  assert.equal(hits[0].move, 1)
+  assert.equal(hits[1].move, 1)
+  assert.equal(hits[1].source, hits[0].source)
+  assert.equal(hits[1].origin, hits[0].target)
+  assert.notEqual(hits[1].target, hits[0].target)
+  assert.equal(hits[1].duration, .25)
+})
+
+test('render positions interpolate between physics ticks without mutating combat state', () => {
+  const sim = new Battle([spawn(0,-110)], [spawn(5,110)], open, undefined, 1, steady)
+  const [runner] = sim.fighters
+  const start = sim.position(runner)
+  sim.update(1 / 60)
+  const end = {x:runner.x,y:runner.y}
+  assert.ok(end.x > start.x)
+  assert.deepEqual(sim.position(runner), start)
+  sim.update(1 / 120)
+  const midpoint = sim.position(runner)
+  assert.equal(midpoint.x, (start.x + end.x)/2)
+  assert.equal(midpoint.y, (start.y + end.y)/2)
+  assert.equal(runner.x, end.x)
+  assert.equal(runner.y, end.y)
+  sim.update(1 / 120)
+  assert.deepEqual(sim.position(runner), end)
+})
+
+test('keeper focus tips a close decision and redirects after a capture', () => {
+  const events=[]
+  const sim=new Battle([spawn(2,0)],[spawn(1,82,45),spawn(5,82,-45)],open,e=>{
+    if(e.kind==='attack'&&!e.source.side)events.push(e.target)
+  },1,steady)
+  const [,other,selected]=sim.fighters
+  sim.focus(selected)
+  sim.update(.46)
+  assert.equal(events[0],selected)
+  selected.mon.hp=0
+  sim.update(4)
+  assert.ok(events.slice(1).length>0)
+  assert.ok(events.slice(1).every(foe=>foe===other))
 })

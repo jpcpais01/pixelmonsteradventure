@@ -2,7 +2,7 @@ import {heroPortrait} from './heroPortrait'
 import {starterPortrait} from './starterPortraits'
 import {wildPortrait} from './wildPortraits'
 import {Scene} from './scene'
-import {Lens,cs,sn,tilt,spans} from './depth'
+import {Lens,floor,cs,sn,tilt,spans} from './depth'
 import {deck} from './props'
 import {bridgeFront} from './structures'
 import type {Quad} from './mesh'
@@ -10,8 +10,8 @@ import type {Prop} from './world'
 import {projectile} from './attacks'
 import {Game,starters,type Effect} from './game'
 import {H,W,river,width,dist,type Point} from './world'
-import {sprite} from './sprites'
-import {stats,evolved} from './combat'
+import {sprite,strideLength} from './sprites'
+import {stats,evolved,moveTimings,type Fighter} from './combat'
 import {canvas,rect,round,oval,line,glow,sin,cos,type Ctx} from './pixels'
 import {icon} from './icons'
 const colors=['#ff7044','#a4f451','#39cfff','#ffda65','#d473ff','#6bead9']
@@ -55,6 +55,10 @@ export class Renderer{
   scene?:Scene
   blockers:{x:number,y:number,w:number,h:number}[]=[]
   lens=new Lens()
+  private gait=new WeakMap<Point,{x:number,y:number,distance:number,cycles:number,angle:number}>()
+  private aim={x:0,y:0,z:0}
+  private textLift=new WeakMap<Effect,number>()
+  private occlusion=new WeakMap<Point,number>()
   rail:Parameters<Quad>[1][]=[]
   constructor(public game:Game){
     try{
@@ -102,24 +106,36 @@ export class Renderer{
     let x=g.hero.x,y=g.hero.y+(this.game.starter?(innerHeight<680?18:4):-7)
     if(g.fight){
       const f=g.fight.fighters.filter(a=>a.mon.hp>0)
-      for(let a of f){x+=a.x;y+=a.y}
+      for(let a of f){const pt=g.fight.position(a);x+=pt.x;y+=pt.y}
       x/=1+f.length;y/=1+f.length
     }
     if(this.scene){
       const offset=g.starter?(innerHeight<680?19:2):g.fight?24:11
       x+=sn*offset;y+=cs*offset
     }
-    const s=Math.min(1,dt*11)
-    this.x+=(Math.max(-W,Math.min(W-this.w,x-this.w/2))-this.x)*s
-    this.y+=(Math.max(-H,Math.min(H-this.h,y-this.h/2))-this.y)*s
+    if(dt===0)return
+    const tx=Math.max(-W,Math.min(W-this.w,x-this.w/2))
+    const ty=Math.max(-H,Math.min(H-this.h,y-this.h/2))
+    const tz=floor(g.hero.x,g.hero.y)
+    // Integrate an exponentially damped camera over a linearly moving
+    // target. A steady walk produces the same follow distance at any Hz.
+    const blend=dt>=1?1:1-Math.exp(-dt*11)
+    const correction=dt>=1?0:1-blend/(dt*11)-blend
+    this.x+=(tx-this.x)*blend+(tx-this.aim.x)*correction
+    this.y+=(ty-this.y)*blend+(ty-this.aim.y)*correction
     if(this.scene){
-      this.lens.focus(round(this.x+this.w/2),round(this.y+this.h/2),this.w,this.h)
+      // A forward-looking camera can be over water while the hero is on a bridge.
+      const z=this.lens.cz
+      this.lens.focus(this.x+this.w/2,this.y+this.h/2,this.w,this.h)
+      this.lens.cz=z+(tz-z)*blend+(tz-this.aim.z)*correction
     }
+    this.aim.x=tx;this.aim.y=ty;this.aim.z=tz
   }
   at(point:Point){
+    if(this.game.fight&&'side' in point)point=this.game.fight.position(point as Fighter)
     if(!this.scene)return {x:point.x,y:point.y,scale:1}
     const q=this.lens.project(point.x,point.y)
-    return {x:q.x+round(this.x),y:q.y+round(this.y),scale:q.scale}
+    return {x:q.x+this.x,y:q.y+this.y,scale:q.scale}
   }
   startAt(i:number){
     const a=starters[i]
@@ -131,16 +147,17 @@ export class Renderer{
   screen(at:Point){
     const i=starters.indexOf(at as typeof starters[number])
     at=i>=0?this.startAt(i):this.at(at)
-    return {x:(at.x-round(this.x))*this.scale,y:(at.y-round(this.y))*innerHeight/this.h}}
+    return {x:(at.x-this.x)*this.scale,y:(at.y-this.y)*innerHeight/this.h}}
   world(x:number,y:number){
     if(this.scene)return this.lens.unproject(x/this.scale,y*this.h/innerHeight)
-    return {x:round(this.x)+x/this.scale,y:round(this.y)+y*this.h/innerHeight}}
+    return {x:this.x+x/this.scale,y:this.y+y*this.h/innerHeight}}
   paint(dt:number){
     const g=this.game,p=this.p,t=g.time
     if(this.close!==this.closeView||this.squad!==this.teamView)this.resize()
     this.camera(dt)
     const shake=g.save.low?0:g.shake*12
-    const x=round(this.x),y=round(this.y)
+    const x=this.x,y=this.y
+    const px=this.view.width/this.w,py=this.view.height/this.h
     p.setTransform(this.view.width/this.w,0,0,this.view.height/this.h,0,0);p.clearRect(0,0,this.w,this.h)
     this.blockers.length=0
     if(this.scene){
@@ -156,8 +173,14 @@ export class Renderer{
       }
       this.scene.draw(this.lens,fade,g.save.low?this.w:this.width,g.save.low?this.h:this.height,t,g.save.low)
     }
-    p.translate(-x+round(shake*sin(t*70)),-y+round(shake*cos(t*90)))
+    p.translate(-x+shake*sin(t*70),-y+shake*cos(t*90))
     if(!this.scene)p.drawImage(g.world.p.canvas,-W,-H)
+    const visibility=(obj:Point,hidden:boolean)=>{
+      const target=hidden?0:1,alpha=this.occlusion.get(obj)??target
+      const next=alpha+Math.sign(target-alpha)*Math.min(Math.abs(target-alpha),dt*6)
+      this.occlusion.set(obj,next)
+      return next
+    }
     const inView=(a:Point,margin=40)=>{
       const b=this.at(a)
       return b.scale>0&&b.x>x-margin&&b.x<x+this.w+margin&&b.y>y-margin&&b.y<y+this.h+margin
@@ -179,10 +202,14 @@ export class Renderer{
     if(!g.starter&&!g.fight){
       for(const [i,obj] of g.loot.entries()){
         const a=this.at(obj)
-        if(!inView(obj)||g.save.loot.includes(i)||obscured(a))continue
+        if(!inView(obj)||g.save.loot.includes(i))continue
+        const alpha=visibility(obj,obscured(a))
+        if(!alpha)continue
+        p.globalAlpha=alpha
         oval(p,'#2936346b',a.x,a.y,7,3)
-        p.drawImage(i%3?this.coin:this.potion,a.x-8,round(a.y-17+sin(t*3+i)*2),16,16)
+        p.drawImage(i%3?this.coin:this.potion,a.x-8,a.y-17+sin(t*3+i)*2,16,16)
         sparkle(p,a.x+5,a.y-18,round(1+sin(t*4)))
+        p.globalAlpha=1
       }
       if(g.path.length){
         const d=this.at(g.path.at(-1)!)
@@ -200,30 +227,56 @@ export class Renderer{
     }
     if(!this.scene){p.globalAlpha=.75;p.drawImage(g.world.light,-W,-H);p.globalAlpha=1}
     const cast:{y:number,draw:()=>void}[]=[]
-    const entity=(a:Point,id:number,angle:number,state:'idle'|'walk'|'attack'|'hit',time:number,evo=false,scale=1,starter=false)=>{
+    const entity=(a:Point,id:number,angle:number,state:'idle'|'walk'|'attack'|'hit',time:number,evo=false,scale=1,starter=false,move:0|1|2=0,alpha=1)=>{
+      const actor=a
       if(!starter){
+        const distance='distance' in a?Number(a.distance):0
+        let run=this.gait.get(actor)
+        if(!run){
+          run={x:a.x,y:a.y,distance,cycles:id===3||id===4?time%1:0,angle:NaN}
+          this.gait.set(actor,run)
+        }
+        // Grounded feet use actual travel. Wings keep beating while hovering.
+        const flight=id===3?18:id===4?26:0
+        const travel='distance' in a?distance-run.distance:dist(run,a)
+        const advance=state==='walk'?travel/(scale*strideLength(id,evo)):0
+        const minimum=state==='walk'?(id===3?1.65:2.3):flight/16
+        run.cycles+=flight?Math.max(dt*minimum,advance):advance
+        run.x=a.x;run.y=a.y;run.distance=distance
+        if(state==='walk')time=run.cycles
+        else if(state==='idle'&&flight)time=run.cycles*16/flight
+        else if(state==='attack'&&id>=0)time=time*.40/moveTimings[move].duration
         const q=this.at(a)
         scale*=q.scale
         if(this.scene){
           const dx=cos(angle),dy=sin(angle)
           angle=Math.atan2(tilt*(sn*dx+cs*dy),cs*dx-sn*dy)
         }
+        // Hysteresis prevents rapid left/right alternation at direction seams.
+        const delta=angle-run.angle
+        if(!Number.isFinite(delta)||Math.abs(Math.atan2(sin(delta),cos(delta)))>Math.PI/16+.037||state==='attack')
+          run.angle=round(angle*8/Math.PI)*Math.PI/8
+        angle=run.angle
         a=q
       }
       cast.push({y:a.y,draw:()=>{
-        const x=round(a.x),y=round(a.y)
+        const x=round((a.x-this.x)*px)/px+this.x,y=round((a.y-this.y)*py)/py+this.y
+        p.globalAlpha=alpha
         if(this.scene){
           p.save()
-          p.globalAlpha=.31
+          p.globalAlpha=.31*alpha
           p.translate(x,y)
           p.transform(1,0,-.52,-.32,0,0)
-          sprite(p,id,0,0,scale,angle,time,state,evo,true)
+          sprite(p,id,0,0,scale,angle,time,state,evo,true,move)
           p.restore()
         }
-        oval(p,'#1b182b42',x+3,y,round(13*scale),5)
-        oval(p,'#1b182b58',x,y-1,round(9*scale),3)
+        p.save();p.translate(x,y)
+        oval(p,'#1b182b42',3,0,round(13*scale),5)
+        oval(p,'#1b182b58',0,-1,round(9*scale),3)
+        p.restore()
         if(id===0)glow(x-11,y-13,19,p,'#ff7024',.24)
-        sprite(p,id,x,y,scale,angle,time,state,evo)
+        sprite(p,id,x,y,scale,angle,time,state,evo,false,move)
+        p.globalAlpha=1
       }})
     }
     const h=g.hero
@@ -245,15 +298,20 @@ export class Renderer{
       entity(pet,g.party[0].id,pet.angle,pet.moving?'walk':'idle',t,evolved(g.party[0]),1.12)
     }
     if(!g.starter&&!g.fight)for(let a of g.wild){
-      if(a.away||!inView(a)||dist(a,h)>128&&obscured(this.at(a)))continue
-      entity(a,a.mon.id,a.angle,a.moving?'walk':'idle',t+a.group,evolved(a.mon))
+      if(a.away||!inView(a,85))continue
+      const alpha=visibility(a,dist(a,h)>128&&obscured(this.at(a)))
+      if(!alpha)continue
+      entity(a,a.mon.id,a.angle,a.moving?'walk':'idle',t+a.group,evolved(a.mon),1,false,0,alpha)
     }
     if(g.fight)for(let f of g.fight.fighters){
       if(!f.mon.hp)continue
       const q=this.at(f)
       if(f===g.target)ring(p,q.x,q.y,21,'#ff5341',7)
       if(!f.side&&g.fight.buffTime>0)ring(p,q.x,q.y,18,'#fff273',8)
-      entity(f,f.mon.id,f.angle,f.state,f.time,evolved(f.mon))
+      if(f.rootTime>0)ring(p,q.x,q.y,15,'#99dc49',4)
+      if(f.guardTime>0)ring(p,q.x,q.y,23,'#62f4eb',6)
+      if(f.markTime>0)ring(p,q.x,q.y,19,'#efa0ff',5)
+      entity(f,f.mon.id,f.angle,f.state,f.time,evolved(f.mon),1,false,f.move)
     }
     // Cut the front rail out of the actor layer, exposing the actual
     // textured geometry beneath. Keep nearby shadows off the post caps.
@@ -296,22 +354,32 @@ export class Renderer{
     while(k<cast.length)cast[k++].draw()
     if(g.fight)for(let f of g.fight.fighters){
       if(!f.mon.hp)continue
-      const q=this.at(f),u=q.x,v=q.y-(evolved(f.mon)?62:51)*q.scale
+      const q=this.at(f),u=0,v=0
+      p.save();p.translate(q.x,q.y-(evolved(f.mon)?62:51)*q.scale)
       rect(p,'#19152c',u-17,v,34,5)
       rect(p,'#412f48',u-16,v+1,32,3)
       rect(p,f.side?'#ff6463':'#73ec87',u-16,v+1,32*f.mon.hp/stats(f.mon).hp,3)
+      if(f.guardTime>0)rect(p,'#66f8ec',u-16,v+5,32*f.guardTime/3,1)
+      if(f.markTime>0)rect(p,'#ef93ff',u-16,v-1,32*f.markTime/4,1)
       if(f===g.target)pointer(p,u,v-12)
+      p.restore()
     }
     const labels:Point[]=[]
     for(let e of g.effects){
-      let source=this.at(e.source),target=this.at(e.target)
+      const source=this.at(e.source),target=this.at(e.target)
+      let offset=this.textLift.get(e)??0
       if(e.label){
         const lift=e.age/e.life*23
-        if(this.squad)target.y-=25
-        while(labels.some(l=>Math.abs(l.x-target.x)<27&&Math.abs(l.y-target.y+lift)<15))target.y-=15
-        labels.push({x:target.x,y:target.y-lift})
+        // Allocate once. Expiration of a nearby number must not shift this
+        // label or lift the underlying burst off the impact site.
+        if(!this.textLift.has(e)){
+          offset=30
+          while(labels.some(l=>Math.abs(l.x-target.x)<34&&Math.abs(l.y-target.y+lift+offset)<15))offset+=16
+          this.textLift.set(e,offset)
+        }
+        labels.push({x:target.x,y:target.y-lift-offset})
       }
-      effect(p,{...e,source,target})
+      effect(p,{...e,source,target},offset)
     }
     if(g.starter){
       const a=this.startAt(g.selected)
@@ -331,7 +399,7 @@ export class Renderer{
       }
       p.globalAlpha=1
       for(let i=0;i<215;i++){
-        const u=(sin(i*812)*1100+Math.floor(t*4)+3000)%2000-1000,v=(cos(i*77)*750+Math.floor(t*3)+2160)%1440-720
+        const u=(sin(i*812)*1100+t*4+3000)%2000-1000,v=(cos(i*77)*750+t*3+2160)%1440-720
         if(inView({x:u,y:v})){
           p.globalAlpha=.55+.4*sin(i+t*2)
           const q=this.at({x:u,y:v})
@@ -352,7 +420,7 @@ export class Renderer{
         p.save()
         p.globalCompositeOperation="lighter"
         for(let i=0;i<8;i++){
-          const u=x-118+((i*313-x%264+264)%792)+sin(t*.19+i)*6
+          const u=x-165+((i*313-x+5184)%1296)+sin(t*.19+i)*6
           const v=y+this.h*.68,w=(i%3)*8+6
           const sunlight=p.createLinearGradient(u,y,u+120,v)
           sunlight.addColorStop(0,'#ffecac13');sunlight.addColorStop(1,'#ffdd7600')
@@ -368,7 +436,7 @@ export class Renderer{
   }
 }
 
-function effect(p:Ctx,e:Effect){
+function effect(p:Ctx,e:Effect,offset:number){
   let a=e.age/e.life,x=e.target.x,y=e.target.y-15
   const charge=e.kind==='link'||e.kind==='summon',c=charge?'#6dfaff':e.kind==='heal'?'#72ff90':e.kind==='buff'?'#ffbe3e':e.kind==='bolt'?'#af84ff':colors[e.id]
   if(['attack','bolt','link'].includes(e.kind)){
@@ -389,7 +457,7 @@ function effect(p:Ctx,e:Effect){
     if(e.label){
       p.font='17px "Jersey 10"';p.lineWidth=3;p.strokeStyle='#211532';p.textAlign='center'
       p.fillStyle=e.kind==='damage'?(e.special?'#ffe846':'white'):c
-      p.strokeText(e.label,x,y-23-a*23);p.fillText(e.label,x,y-23-a*23)
+      p.strokeText(e.label,x,y-23-a*23-offset);p.fillText(e.label,x,y-23-a*23-offset)
     }
     p.globalAlpha=1
   }

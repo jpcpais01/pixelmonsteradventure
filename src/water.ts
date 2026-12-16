@@ -103,13 +103,13 @@ varying float haze;
 uniform sampler2D atlas;
 uniform float time;
 vec3 ripple(vec2 p){
- return texture2D(atlas,(vec2(904.,0.)+floor(fract(p/120.)*120.)+.5)/vec2(1024.,1440.)).rgb;
+ return texture2D(atlas,(vec2(904.,0.)+clamp(fract(p/120.)*120.,.5,119.5))/vec2(1024.,1440.)).rgb;
 }
 vec4 bed(vec2 p){
  return texture2D(atlas,(p+vec2(.5,720.5))/vec2(1024.,1440.));
 }
 void main(){
- vec2 pos=floor(uv*1.6)*.625;
+ vec2 pos=uv;
  float t=time;
  vec3 n=ripple(pos*vec2(.81,1.3)-vec2(t*1.7,t*5.));
  vec3 m=ripple(pos*vec2(.51,.89)+vec2(1.6*t,-2.3*t));
@@ -143,15 +143,15 @@ void main(){
  fish.x+=sin(fish.y*.12+time*3.)*1.8;
  float body=length(fish*vec2(.5,.13));
  float tail=length((fish-vec2(0.,7.))*vec2(.36,.34));
- color=mix(color,vec3(.015,.24,.31),.44*(1.-step(1.,min(body,tail)))*smoothstep(.15,.55,depth));
- color+=vec3(.24,.57,.53)*step(body,.58)*step(fish.x,0.)*.34;
+ color=mix(color,vec3(.015,.24,.31),.44*(1.-smoothstep(.85,1.15,min(body,tail)))*smoothstep(.15,.55,depth));
+ color+=vec3(.24,.57,.53)*(1.-smoothstep(.45,.69,body))*(1.-smoothstep(-.4,.4,fish.x))*.34;
 
  color=mix(color,reflection*vec3(.83,.96,1.1),.26+.18*normal.y);
  color+=vec3(.77,.94,.87)*glint;
  color*=mix(vec3(1.),vec3(.31,.45,.6),shade);
  float wave=sin(pos.y*.52+t*1.7+n.b*3.);
  float foam=1.-smoothstep(.015,.05,abs(depth-.21-.06*wave));
- color+=vec3(.46,.65,.67)*foam*step(.48,n.g);
- color+=vec3(.11,.18,.20)*step(.70,m.g)*step(.68,n.g);
+ color+=vec3(.46,.65,.67)*foam*smoothstep(.42,.55,n.g);
+ color+=vec3(.11,.18,.20)*smoothstep(.66,.75,m.g)*smoothstep(.65,.73,n.g);
  gl_FragColor=vec4(mix(color,vec3(.59,.77,.82),haze),1.);
 }`

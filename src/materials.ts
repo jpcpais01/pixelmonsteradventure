@@ -16,7 +16,7 @@ export function finishSurface(source:HTMLCanvasElement,leaves=false){
     if(!src[k+3])continue
     const light=tone(k),t=8*(y*w*2+x)
     const edge=(i:number)=>src[i+3]?Math.max(0,Math.min(1,(light-tone(i)-8)/62)):0
-    const top=edge(k-4*w),left=edge(k-4),bottom=edge(k+4*w),right=edge(k+4)
+    const top=edge(k-4*w),left=x?edge(k-4):0,bottom=edge(k+4*w),right=x<w-1?edge(k+4):0
     function mark(pos:number,value:number){
       dst[pos]=src[k]+value*1.14;dst[pos+1]=src[k+1]+value;dst[pos+2]=src[k+2]+value*.7;dst[pos+3]=src[k+3]
     }
@@ -28,6 +28,16 @@ export function finishSurface(source:HTMLCanvasElement,leaves=false){
     }
   }
   p.putImageData(out,0,0)
+  return p.canvas
+}
+
+// Small plant and bank cards are highly compressed in perspective. Filter
+// these atlases once at upload, especially fine grass blades and stone rims.
+export function filterDetail(source:HTMLCanvasElement){
+  const w=source.width/2,h=source.height/2
+  const p=canvas(w,h)
+  p.imageSmoothingEnabled=true
+  p.drawImage(source,0,0,w,h)
   return p.canvas
 }
 
@@ -106,7 +116,8 @@ export function riverbanks(q:Quad){
   for(const d of [-1,1])for(let y=-720;y<720;y+=6){
     if(Math.abs(y-6)<31||Math.abs(y-399)<31)continue
     const x=river(y)+d*width(y),b=river(y+6)+d*width(y+6)
-    const h=(v:number)=>1+Math.sin(v*.23)
+    // Keep the outer edge clear of the level field at low points.
+    const h=(v:number)=>1.3+.89*Math.sin(v*.23)
     q(sod.canvas,[[x+d*17,y,h(y)],[b+d*17,y+6,h(y+6)],[b-d*4,y+6,h(y+6)-2],[x-d*4,y,h(y)-2]],
        [((y+720)/6%16)*16,0,16,48],d===1?.93:1)
   }

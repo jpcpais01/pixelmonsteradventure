@@ -29,7 +29,8 @@ Progress lives in the current browser's local storage under `wildkin/1`. Changin
 ## Play
 
 - Click or tap a starter, then choose it. Tap a destination, drag to steer, or use WASD or the arrow keys. Hold Shift to turn a keyboard heading clockwise by 22.5 degrees.
-- Tap a creature or press E nearby. Choose up to two extra allies before a fight. Your companions fight as a group. Tap a foe to mark it.
+- Tap a creature or press E nearby. Choose up to two extra allies before a fight. Your companions fight as a group. Tap a foe or its card to ask your allies to focus fire and aim your spells. Tap an ally card to inspect your party.
+- Each species has a basic attack and two abilities. In the field guide you can see their effects and recharge times. A teal ring means a fighter is guarded, a green ring indicates roots and a violet ring marks a vulnerability.
 - Use 1 for Mend, 2 for Rally, 3 for Bolt and 4 for Link. A link always succeeds when the target has 30% health or less. Repeated links earn coins.
 - Visit the inn to heal for free. Buy berry potions at the market. Open the map and tap to travel.
 - B opens the backpack, C your companions, J the field guide, M the map, L the device instructions and Esc settings. Toggle the close exploration camera with Z or in settings. Reduced effects lowers terrain resolution and caps the animation rate.
@@ -38,7 +39,7 @@ Progress lives in the current browser's local storage under `wildkin/1`. Changin
 
 The game draws its pixel art in code. The layered renderer uses a WebGL height field, buildings, foliage and bridges, with Canvas 2D for actors and effects. The river shader uses depth-dependent absorption, underwater detail, displaced reflections, surface highlights and projected shadows. It approximates water volume. Canvas-only mode provides a flat map when WebGL is unavailable.
 
-Sprite frames are generated on demand and cached. The character and creature rigs use nine facing views with mirrored side angles for 16 headings. Attacks are rasterized at 16 angles. Portraits use their own artwork. Fonts are bundled locally through Fontsource.
+Sprite frames are generated on demand and cached. The character and creature rigs use nine facing views with mirrored side angles for 16 headings. Walk cycles have 16 frames. Grounded strides follow distance travelled, and flying companions continue their wingbeats while hovering. Combat uses a fixed 60 Hz simulation, interpolated positions, and 16-direction art for all 18 techniques. Portraits use their own artwork. Fonts are bundled locally through Fontsource.
 
 ## ElevenLabs soundtrack
 
@@ -48,18 +49,19 @@ Run `npm run audio:plan` to see which files are present and what remains. The br
 
 1. For new recordings, configure a private `ELEVENLABS_API_KEY` environment secret with Music Generation and Sound Effects permissions for `api.elevenlabs.io`. Never use a `VITE_` prefix or commit the key. Local authoring also supports a Git-ignored `.env.local`.
 2. Run `npm run audio:generate -- tap` to generate one sound or `npm run audio:generate` to produce the remaining set. These commands consume ElevenLabs credits. Existing masters and downloaded originals are reused. After an interrupted request, check provider history for a completed recording before resuming.
-3. For existing ElevenLabs files, place the MP3 originals in `audio-input/`, named by cue ID (for example `river.mp3`). Run `npm run audio:import` to master them without making network calls.
+3. For existing ElevenLabs files, place the MP3 originals in `audio-input/`, named by cue ID (for example `river.mp3`). Run `npm run audio:import` to master them without making network calls. To refresh existing masters from their local sources, use `npm run audio:remaster`.
 4. Check the mix in the game and run `npm run build`. Vite hashes the masters in `src/sounds/`, and the service worker caches them for offline playback. Commit only the finished MP3s for release. Keep originals and credentials private.
 
 ## Verification and captures
 
-`npm test` runs the combat, heading and audio request checks. Browser tests use Playwright with Chromium at `/usr/bin/chromium`. Set `CHROMIUM` to override the executable. For browser tests, run the corresponding server in another terminal first.
+`npm test` runs the frame pacing, combat, heading and audio request checks. Browser tests use Playwright with Chromium at `/usr/bin/chromium`. Set `CHROMIUM` to override the executable. For browser tests, run the corresponding server in another terminal first.
 
 | Command | Server | Purpose |
 | --- | --- | --- |
-| `npm run test:art` | Development | Check all spawn routes and 8,704 rendered direction samples. Set `SHEET` to a PNG path for the sprite sheet. |
+| `npm run test:art` | Development | Check all spawn routes and 20,224 rendered direction samples. Set `SHEET` to a PNG path for the sprite sheet. |
 | `npm run icons` | Development | Rebuild the install icons from the Link artwork before building. |
 | `node scripts/field-guide.mjs` | Development | Draw the 4K portrait and sprite reference sheet. |
+| `npm run test:motion` | Development | Check the companion on straight paths and turns across five refresh rates, including bridge and collision tests. |
 | `npm run test:play` | Production preview | Recruit a companion, reload offline, cross the river and test touch controls. |
 | `npm run test:audio` | Production preview with all 40 MP3s | Decode the full bank offline and check scene changes, combat and mute controls. |
 | `node tests/team.mjs` | Production preview | Exercise a three-on-three encounter from a seeded test save. |

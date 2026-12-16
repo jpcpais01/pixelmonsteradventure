@@ -4,7 +4,7 @@ import {dist,type Point,type World} from './world'
 const cell=8,cols=225,rows=155
 const clamp=(n:number,m:number)=>Math.max(-m,Math.min(m,Math.round(n)))
 const index=(x:number,y:number)=>(clamp(y/cell,77)+77)*cols+clamp(x/cell,112)+112
-function clear(world:World,a:Point,b:Point){
+export function clear(world:World,a:Point,b:Point){
   const steps=Math.ceil(dist(a,b)/2)
   for(let i=1;i<=steps;i++){
     if(!world.walkable(a.x+(b.x-a.x)*i/steps,a.y+(b.y-a.y)*i/steps))return false

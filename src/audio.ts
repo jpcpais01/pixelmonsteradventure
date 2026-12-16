@@ -266,6 +266,20 @@ export class Sound {
     }
   }
 
+  strike(species:number,move:0|1|2,pan:number,duration:number,bounce=false){
+    if(!this.ctx||!this.sfx||document.hidden)return
+    const rate=bounce?1.26:[1.08,.96,.81][move]
+    if(!this.samples?.play('attack-'+species,pan,0,rate,bounce?.54:1)){
+      this.play('attack',species,pan)
+      return
+    }
+    if(!move||bounce)return
+    // Keep the elemental sound in front. A softer second layer cues contact.
+    const texture=move===1?['dodge','heal','step-wood','dodge','link','hit']:
+      ['buff','step','summon','dodge','buff','bolt']
+    this.samples.play(texture[species],pan,Math.max(0,duration-.18),move===1?1.12:.84,.36)
+  }
+
   play(id: Cue, species = 0, pan = 0, delay = 0): void {
     if (!this.ctx || !this.sfx || document.hidden) return
     const at = this.ctx.currentTime + .004 + delay

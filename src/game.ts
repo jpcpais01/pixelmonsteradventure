@@ -1,4 +1,5 @@
 import {cs,sn,tilt,spans} from './depth'
+import {Follow,wander,type Roamer} from './motion'
 import {keyboardHeading} from './direction'
 import { Battle,makeMon,stats,nameOf,awardXP,evolved,type Mon,type CombatEvent,type Fighter } from './combat'
 import { Sound } from './audio'
@@ -24,16 +25,16 @@ const habitats=[
   [-771,538,4,0,5],[-660,-210,3,5,4],[-360,-318,2,5],[-104,-455,3,4,3],
   [124,-357,3,5,2],[-556,-518,4,4,5],[-788,-391,4,0,3,5],[579,-398,4,4,5,3],[816,-550,5,4,5,1]
 ]
-export type Wild=Point&{mon:Mon,home:Point,angle:number,group:number,away:number,moving:boolean,timer:number}
+export type Wild=Roamer&{mon:Mon,group:number,away:number}
 type Save={party:Mon[],pos:Point,coins:number,potions:number,wins:number,music:boolean,ambience:boolean,sfx:boolean,time:number,close:boolean,low:boolean,loot:number[],defeated:number[]}
-export type Effect={kind:string,source:Point,target:Point,age:number,life:number,id:number,label?:string,special?:boolean}
+export type Effect={kind:string,source:Point,target:Point,age:number,life:number,id:number,label?:string,special?:boolean,move?:0|1|2}
 export const saveKey='wildkin/1'
 export class Game{
   sound=new Sound()
   world=new World()
   perspective=false
   time=0
-  hero={x:0,y:0,angle:Math.PI/2,moving:false}
+  hero={x:0,y:0,angle:Math.PI/2,moving:false,distance:0}
   pet={...this.hero}
   save:Save={party:[],pos:{x:0,y:0},coins:60,potions:3,wins:0,music:true,ambience:true,sfx:true,time:0,close:false,low:false,loot:[],defeated:[]}
   keys=new Set<string>()
@@ -59,7 +60,7 @@ export class Game{
   render=()=>{}
   notify=(_text:string)=>{}
   lastContact=''
-  trail:Point[]=[]
+  private follow=new Follow()
   captureLog:string[]=[]
   constructor(){
     try{
@@ -74,7 +75,7 @@ export class Game{
     habitats.forEach(([x,y,level,...ids],group)=>{
       ids.forEach((id,i)=>{
         const home=nearby(this.world,{x:x+((i%2)*2-1)*i*25,y:y+i*19})
-        this.wild.push({...home,home,group,mon:makeMon(id,level),angle:1.6,away:this.save.defeated.includes(group)?40:0,timer:1+rand()*2,moving:false})
+        this.wild.push({...home,home,group,mon:makeMon(id,level),angle:1.6,away:this.save.defeated.includes(group)?40:0,timer:1.75+rand()*2,moving:false,distance:0,speed:0,watching:false})
       })
     })
     while(this.loot.length<36){
@@ -107,16 +108,20 @@ export class Game{
   select(i:number){this.selected=(i+3)%3;this.sound.play('tap');this.render()}
   choose(){
     this.party.push(starters[this.selected].mon)
-    Object.assign(this.pet,starters[this.selected])
-    this.trail=[{x:this.hero.x+(this.selected===0?-37:37),y:this.hero.y+5}]
+    const spawn=starters[this.selected]
+    const ground=this.perspective?{x:cs*spawn.x+sn*spawn.y/tilt,y:cs*spawn.y/tilt-sn*spawn.x}:spawn
+    const pos=nearby(this.world,ground)
+    this.pet.x=pos.x;this.pet.y=pos.y
+    this.follow.reset()
     this.sound.play('summon')
     this.sound.play('call',this.party[0].id,0,.54)
-    for(let a of starters)this.fx('summon',a,a,1,a.mon.id)
+    this.fx('summon',this.pet,this.pet,1,this.party[0].id)
     this.persist();this.render()
     this.notify(nameOf(this.party[0])+' joined you · Tap a wild creature to meet it')
   }
   resetPet(){
-    this.trail=[]
+    this.follow.reset()
+    this.pet.moving=false
     const onBridge=spans.some(s=>Math.abs(s.x-this.hero.x)<85&&Math.abs(s.y-this.hero.y)<32)
     Object.assign(this.pet,nearby(this.world,{x:this.hero.x+42,y:this.hero.y+(onBridge?-4:7)}))
   }
@@ -166,17 +171,23 @@ export class Game{
     this.paneTo()
     this.cooldown.fill(0);this.captureLog=[]
     const size=this.team.length+this.group.length
-    const radius=size>3?60:31
+    const radius=size>3?78:45
     const allies=this.team.map((index,i)=>{
       const pos=nearby(this.world,{x:this.hero.x+cos(i*2.09)*radius,y:this.hero.y+sin(i*2.09)*radius})
       this.fx('summon',this.hero,pos,.68,this.party[index].id)
       return {...pos,mon:this.party[index]}
     })
     const foes=this.group.map(w=>({x:w.x,y:w.y,mon:w.mon}))
-    this.fight=new Battle(allies,foes,this.world.walkable,e=>this.combatFX(e),size>3?1.04:size===3?.82:.6)
+    this.fight=new Battle(allies,foes,this.world.walkable,e=>this.combatFX(e),size>3?1.08:size===3?.94:.85)
     this.target=this.fight.fighters.find(f=>f.mon===foes[this.detail].mon)
+    this.fight.focus(this.target)
     this.sound.battle(true);this.sound.play('summon')
     this.render()
+  }
+  mark(foe:Fighter){
+    this.target=foe
+    this.fight?.focus(foe)
+    this.sound.play('tap')
   }
   get odds(){
     if(!this.target)return 0
@@ -213,18 +224,18 @@ export class Game{
     this.hero.angle=Math.atan2(this.target.y-this.hero.y,this.target.x-this.hero.x)
     this.castAt=this.time;this.cooldown[i]=wait[i];this.render()
   }
-  fx(kind:string,source:Point,target:Point,life:number,id:number,label?:string,special=false){
-    this.effects.push({kind,source:{x:source.x,y:source.y},target:kind==="attack"||kind==="bolt"?target:{x:target.x,y:target.y},age:0,life,id,label,special})
+  fx(kind:string,source:Point,target:Point,life:number,id:number,label?:string,special=false,move:0|1|2=0){
+    this.effects.push({kind,source:{x:source.x,y:source.y},target:kind==="attack"||kind==="bolt"?target:{x:target.x,y:target.y},age:0,life,id,label,special,move})
   }
   combatFX(e:CombatEvent){
     const {kind,source,target,amount,critical,duration,special}=e
     const pan=(a:Point)=>((a.x-this.hero.x)*cs-(a.y-this.hero.y)*sn)/185
     if(kind==='dodge')this.sound.play('dodge',0,pan(target))
     if(kind==='attack'||kind==='bolt'){
-      this.fx(kind,kind==='bolt'?this.hero:source,target,Math.max(duration,.18),source.mon.id,'',special)
-      if(kind==='attack')this.sound.play('attack',source.mon.id,pan(source))
+      this.fx(kind,kind==='bolt'?this.hero:e.origin??source,target,Math.max(duration,.18),source.mon.id,'',special,e.move)
+      if(kind==='attack')this.sound.strike(source.mon.id,e.move,pan(e.origin??source),duration,!!e.origin)
     }else{
-      const text=kind==='damage'?(critical?'Crit! ':'')+amount:kind==='dodge'?'Dodge':kind==='heal'?'+'+amount:kind==='buff'?'Power up':''
+      const text=kind==='damage'?(critical?'Crit! ':'')+amount:kind==='dodge'?'Dodge':kind==='heal'?'+'+amount:kind==='buff'?(e.move===2?'Guard':'Power up'):''
       this.fx(kind,source,target,.72,source.mon.id,text,critical)
       if(kind==='damage'){this.shake=critical?.16:.06;this.sound.play('hit',0,pan(target))}
     }
@@ -238,7 +249,7 @@ export class Game{
     this.sound.battle(false)
     this.hero.moving=false
     const win=outcome==='win'
-    for(const w of this.group){w.away=win?50:9;w.mon=makeMon(w.mon.id,w.mon.level);Object.assign(w,w.home)}
+    for(const w of this.group){w.away=win?50:9;w.mon=makeMon(w.mon.id,w.mon.level);Object.assign(w,w.home,{goal:undefined,timer:1,speed:0,moving:false})}
     if(win){
       this.save.wins++
       const xp=this.group.reduce((sum,w)=>sum+42+w.mon.level*8,0)
@@ -309,7 +320,7 @@ export class Game{
     if(this.path.length){dx=this.path[0].x-hero.x;dy=this.path[0].y-hero.y}
     hero.moving=false
     if(dx||dy){
-      let len=Math.hypot(dx,dy)
+      const ox=hero.x,oy=hero.y,len=Math.hypot(dx,dy)
       const step=Math.min(this.path.length?len:10,dt*119)
       const x=hero.x+dx/len*step,y=hero.y+dy/len*step
       hero.angle=Math.atan2(dy,dx)
@@ -318,48 +329,23 @@ export class Game{
       else if(Math.abs(dx)>.001&&can(x,hero.y)){hero.x=x;hero.moving=true}
       else if(Math.abs(dy)>.001&&can(hero.x,y)){hero.y=y;hero.moving=true}
       else this.path=[]
-      if(this.time-this.lastStep>.27&&hero.moving){
+      hero.distance+=Math.hypot(hero.x-ox,hero.y-oy)
+      if(hero.distance-this.lastStep>=26&&hero.moving){
         const deck=spans.some(a=>Math.abs(a.x-hero.x)<85&&Math.abs(a.y-hero.y)<33)
-        this.sound.play(deck?'step-wood':'step');this.lastStep=this.time
+        this.sound.play(deck?'step-wood':'step');this.lastStep=hero.distance
       }
-      if(!this.trail.length||dist(this.trail.at(-1)!,hero)>5)this.trail.push({x:hero.x,y:hero.y})
     }
     if(this.pending){
       if(dist(hero,this.pending)<('group' in this.pending?90:46))return this.interact(this.pending)
       if(!this.path.length)this.pending=undefined
     }
-    const pet=this.pet
-    if(this.trail.length>1&&dist(pet,this.trail[0])<4)this.trail.shift()
-    while(this.trail.length>9)this.trail.shift()
-    const follow=this.trail[0]??hero
-    pet.moving=dist(pet,hero)>42&&dist(pet,follow)>2
-    if(pet.moving){
-      pet.angle=Math.atan2(follow.y-pet.y,follow.x-pet.x)
-      const d=Math.min(dt*151,dist(pet,follow))
-      pet.x+=d*cos(pet.angle);pet.y+=d*sin(pet.angle)
-    }else if(!hero.moving)pet.angle=hero.angle
+    this.follow.update(hero,this.pet,this.world,dt)
     for(const w of this.wild){
       if(w.away>0){w.away=Math.max(0,w.away-dt);continue}
       const d=dist(w,hero)
-      if(d>490)continue
-      const id=w.mon.id
-      w.timer-=dt
-      if(w.timer<=0){
-        w.moving=!w.moving
-        w.timer=.6+Math.random()*(w.moving?1.5:2.6)
-        w.angle=dist(w,w.home)>29?Math.atan2(w.home.y-w.y,w.home.x-w.x):Math.random()*6.28
-      }
-      if(d<70){
-        w.moving=false;w.angle=Math.atan2(hero.y-w.y,hero.x-w.x)
-        if(w.mon.level>=3&&d<38&&this.time>this.grace)return this.interact(w)
-      }
-      if(w.moving){
-        let v=[26,16,19,25,14,9][id]*dt
-        let a=w.angle+(id===4?sin(this.time*3)*.65:0)
-        const x=w.x+cos(a)*v,y=w.y+sin(a)*v
-        if(this.world.walkable(x,y)&&Math.hypot(x-w.home.x,y-w.home.y)<54){w.x=x;w.y=y}
-        else w.angle+=Math.PI
-      }
+      if(d>620)continue
+      wander(w,hero,w.mon.id,this.world,dt,this.time)
+      if(w.mon.level>=3&&d<38&&this.time>this.grace)return this.interact(w)
     }
     this.loot.forEach((a,i)=>{
       if(!this.save.loot.includes(i)&&dist(a,hero)<17){

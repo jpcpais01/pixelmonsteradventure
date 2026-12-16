@@ -1,5 +1,5 @@
 import {pads,stream,waterShader} from './water'
-import {finishSurface,riverbanks,wildflowers} from './materials'
+import {finishSurface,filterDetail,riverbanks,wildflowers} from './materials'
 import type {Quad} from './mesh'
 import {type World,type Prop,W,H,river,width} from './world'
 import {canvas,rect} from './pixels'
@@ -28,6 +28,23 @@ void main(){
   shade=light;
   haze=clamp((-nearward-55.0)*.00057,0.0,0.56);
 }`
+// Ground uses a single texel per world unit, while the other materials
+// already contain half-pixel bevels. Limit the ground's filtering footprint
+// to about one screen pixel to preserve the pixel centres when zoomed.
+const groundShader=`
+precision highp float;
+varying vec2 uv;
+varying float shade;
+varying float haze;
+uniform sampler2D atlas;
+uniform vec2 sharpness;
+void main(){
+ const vec2 texels=vec2(${W*2}.0,${H*2}.0);
+ vec2 p=uv*texels+.5;
+ vec2 samplePosition=floor(p)+clamp((fract(p)-.5)*sharpness,-.5,.5);
+ vec3 c=texture2D(atlas,samplePosition/texels).rgb;
+ gl_FragColor=vec4(mix(c*shade,vec3(.59,.77,.82),haze),1.);
+}`
 const fragment=`
 precision highp float;
 varying vec2 uv;
@@ -37,12 +54,24 @@ uniform sampler2D atlas;
 uniform float opacity;
 void main(){
  vec4 c=texture2D(atlas,uv);
- if(c.a<0.24) discard;
- vec3 tint=mix(c.rgb*shade,vec3(.59,.77,.82),haze);
- gl_FragColor=vec4(tint,opacity*c.a);
+ if(c.a<0.34) discard;
+ vec3 tint=mix(c.rgb*(shade/c.a),vec3(.59,.77,.82),haze);
+ gl_FragColor=vec4(tint,opacity);
 }`
 type Img=HTMLCanvasElement
-type Section={start:number,count:number,texture:WebGLTexture,prop?:Prop}
+type Material='ground'|'water'|'surface'|'foliage'|'detail'
+type Bounds={x0:number,x1:number,y0:number,y1:number,back:number}
+type Patch=Bounds & {start:number,count:number}
+type Section=Patch & {texture:WebGLTexture,prop?:Prop}
+const bounds=():Bounds=>({x0:Infinity,x1:-Infinity,y0:Infinity,y1:-Infinity,back:Infinity})
+// The camera only translates. Store bounds in the camera axes once so
+// culling includes tall treetops and the actual slope of each ground patch.
+function include(a:Bounds,x:number,y:number,z:number){
+  const u=x*cs-y*sn,d=x*sn+y*cs,v=(d-z)*Math.SQRT1_2
+  a.x0=Math.min(a.x0,u);a.x1=Math.max(a.x1,u)
+  a.y0=Math.min(a.y0,v);a.y1=Math.max(a.y1,v)
+  a.back=Math.min(a.back,(d+z)*Math.SQRT1_2)
+}
 const quadIndex=[0,1,2,0,2,3]
 
 /** Static world meshes. Terrain and props never cross the JS/GPU boundary again
@@ -60,37 +89,52 @@ export class Scene{
   alpha:WebGLUniformLocation
   focus:WebGLUniformLocation
   size:WebGLUniformLocation
-  last=''
-  patches:{x:number,y:number,start:number,count:number}[]=[]
+  private ground:WebGLProgram
+  private groundFocus:WebGLUniformLocation
+  private groundSize:WebGLUniformLocation
+  private sharpness:WebGLUniformLocation
+  private waveFocus:WebGLUniformLocation
+  private waveSize:WebGLUniformLocation
+  private waveTime:WebGLUniformLocation
+  private drawn={x:Infinity,y:Infinity,z:Infinity,w:0,h:0}
+  private lastTime=0
+  private fading=new Map<Prop,number>()
+  private translucent:Section[]=[]
+  patches:Patch[]=[]
   constructor(world:World){
     const gl=this.surface.getContext('webgl',{antialias:false,alpha:false,depth:true,preserveDrawingBuffer:true,powerPreference:'low-power'})
     if(!gl)throw Error('WebGL unavailable')
     this.gl=gl
     const compile=(fragment:string)=>{
-    const program=gl.createProgram()!
-    for(const [type,src] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]] as const){
-      const shader=gl.createShader(type)!
-      gl.shaderSource(shader,src);gl.compileShader(shader)
-      if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(String(gl.getShaderInfoLog(shader)))
-      gl.attachShader(program,shader)
-    }
-    for(const [i,name] of ['position','tex','light'].entries())gl.bindAttribLocation(program,i,name)
-    gl.linkProgram(program)
-    if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(String(gl.getProgramInfoLog(program)))
-    return program
+      const program=gl.createProgram()!
+      for(const [type,src] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]] as const){
+        const shader=gl.createShader(type)!
+        gl.shaderSource(shader,src);gl.compileShader(shader)
+        if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(String(gl.getShaderInfoLog(shader)))
+        gl.attachShader(program,shader)
+        gl.deleteShader(shader)
+      }
+      for(const [i,name] of ['position','tex','light'].entries())gl.bindAttribLocation(program,i,name)
+      gl.linkProgram(program)
+      if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(String(gl.getProgramInfoLog(program)))
+      return program
     }
     const program=this.program=compile(fragment)
+    this.ground=compile(groundShader)
+    this.groundFocus=gl.getUniformLocation(this.ground,'focus')!
+    this.groundSize=gl.getUniformLocation(this.ground,'size')!
+    this.sharpness=gl.getUniformLocation(this.ground,'sharpness')!
     this.current=compile(waterShader)
+    this.waveFocus=gl.getUniformLocation(this.current,'focus')!
+    this.waveSize=gl.getUniformLocation(this.current,'size')!
+    this.waveTime=gl.getUniformLocation(this.current,'time')!
     gl.useProgram(program)
     this.alpha=gl.getUniformLocation(program,'opacity')!
     this.focus=gl.getUniformLocation(program,'focus')!
     this.size=gl.getUniformLocation(program,'size')!
     this.buffer=gl.createBuffer()!
     gl.bindBuffer(gl.ARRAY_BUFFER,this.buffer)
-    for(const [name,n,k] of [['position',3,0],['tex',2,3],['light',1,5]] as const){
-      const loc=gl.getAttribLocation(program,name)
-      gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,n,gl.FLOAT,false,24,k*4)
-    }
+    for(let i=0;i<3;i++)gl.enableVertexAttribArray(i)
     gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL)
     gl.clearColor(.36,.52,.52,1)
     gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
@@ -98,17 +142,21 @@ export class Scene{
     this.surface.id='terrain'
     document.body.prepend(this.surface)
   }
-  private texture(img:Img,leaves=false){
+  private texture(img:Img,material:Material){
     let tex=this.textures.get(img)
     if(tex)return tex
     const gl=this.gl
     tex=gl.createTexture()!
     gl.bindTexture(gl.TEXTURE_2D,tex)
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST)
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
-    const paint=img.width<1024?finishSurface(img,leaves):img
+    // Soft filtering at transparent edges must not introduce black fringes.
+    // The stream stores depth in the alpha channel and keeps straight RGB.
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,material!=='water')
+    const paint=material==='detail'?filterDetail(img):
+      material==='surface'||material==='foliage'?finishSurface(img,material==='foliage'):img
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,paint)
     this.textures.set(img,tex)
     return tex
@@ -116,11 +164,12 @@ export class Scene{
   build(world:World){
     const gl=this.gl,data:number[]=[]
     let prop:Prop|undefined
-    const emit=(img:Img)=>{
-      const texture=this.texture(img,prop?.kind==='tree'||prop?.kind==='cherry'||prop?.kind==='bush')
+    let detailing=false
+    const emit=(img:Img,material:Material)=>{
+      const texture=this.texture(img,material)
       let section=this.sections.at(-1)
       if(!section||section.prop!==prop||section.texture!==texture){
-        section={start:data.length/6,count:0,texture,prop}
+        section={...bounds(),start:data.length/6,count:0,texture,prop}
         this.sections.push(section)
       }
       return section
@@ -133,7 +182,7 @@ export class Scene{
       rect(ground,'#0b1c34',W+a.x-77,H+a.y-20,167,73)
       ground.globalAlpha=1
     }
-    const section=emit(ground.canvas)
+    const section=emit(ground.canvas,'ground')
     const grid=12,nx=250,ny=200
     const v=new Float32Array((nx+1)*(ny+1)*6)
     const indices=new Uint16Array(nx*ny*6)
@@ -148,7 +197,12 @@ export class Scene{
     }
     // Indexed patches share vertices. Reject off-screen patches before drawing.
     for(let y=0;y<ny;y+=10)for(let x=0;x<nx;x+=10){
-      this.patches.push({x:(x+5-nx/2)*grid,y:(y+5-ny/2)*grid,start:section.count*2,count:600})
+      const patch={...bounds(),start:section.count*2,count:600}
+      for(let j=y;j<=y+10;j++)for(let i=x;i<=x+10;i++){
+        const k=(j*(nx+1)+i)*6
+        include(patch,v[k],v[k+1],v[k+2])
+      }
+      this.patches.push(patch)
       for(let j=y;j<y+10;j++)for(let i=x;i<x+10;i++){
         const n=j*(nx+1)+i
         indices.set([n,n+1,n+nx+2,n,n+nx+2,n+nx+1],section.count)
@@ -160,16 +214,20 @@ export class Scene{
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW)
     let ox=0,oy=0,oz=0,scale=1
     const quad:Quad=(img,corners,uv=[0,0,img.width,img.height],shade=1)=>{
-      const sec=emit(img)
+      const foliage=prop?.kind==='tree'||prop?.kind==='cherry'||prop?.kind==='bush'
+      const sec=emit(img,detailing?'detail':foliage?'foliage':'surface')
       const [x,y,w,h]=uv
       for(let i of quadIndex){
         const [u,v,z]=corners[i]
+        include(sec,ox+u*scale,oy+v*scale,oz+z*scale)
         data.push(ox+u*scale,oy+v*scale,oz+z*scale,
           (x+(i===1||i===2?w-.06:.06))/img.width,(y+(i>1?h-.06:.06))/img.height,shade)
       }
       sec.count+=6
     }
+    detailing=true
     riverbanks(quad);wildflowers(quad);pads(quad)
+    detailing=false
     for(let a of spans){ox=a.x;oy=a.y;oz=0;structures.bridge(quad)}
     const treeCache=new Map<Img,Parameters<Quad>[]>()
     for(const a of world.props){
@@ -193,11 +251,13 @@ export class Scene{
       quad(a.img,[[-w,-d,height],[w,-d,height],[w,0,-1],[-w,0,-1]])
     }
     const water=stream(world)
-    this.water=emit(water)
+    prop=undefined
+    this.water=emit(water,'water')
     this.sections.pop()
     for(let y=-720;y<720;y+=6){
       for(const i of quadIndex){
         const b=i<2?y:y+6,u=river(b)+(i===1||i===2?1:-1)*(width(b)+5)
+        include(this.water,u,b,-14)
         data.push(u,b,-14,u,b,1)
       }
       this.water.count+=6
@@ -211,18 +271,18 @@ export class Scene{
   private bind(buffer:WebGLBuffer){
     const gl=this.gl
     gl.bindBuffer(gl.ARRAY_BUFFER,buffer)
-    for(const [name,n,k] of [['position',3,0],['tex',2,3],['light',1,5]] as const){
-      const loc=gl.getAttribLocation(this.program,name)
-      gl.vertexAttribPointer(loc,n,gl.FLOAT,false,24,k*4)
-    }
+    gl.vertexAttribPointer(0,3,gl.FLOAT,false,24,0)
+    gl.vertexAttribPointer(1,2,gl.FLOAT,false,24,12)
+    gl.vertexAttribPointer(2,1,gl.FLOAT,false,24,20)
   }
-  waves(l:Lens,time:number){
-    if(Math.abs(l.cx-248)>l.w*.7+260)return
+  private waves(time:number){
+    const l=this.drawn
+    if(!this.visible(this.water))return
     const gl=this.gl,program=this.current
     gl.useProgram(program)
-    gl.uniform3f(gl.getUniformLocation(program,'focus'),l.cx,l.cy,l.cz)
-    gl.uniform2f(gl.getUniformLocation(program,'size'),l.w,l.h)
-    gl.uniform1f(gl.getUniformLocation(program,'time'),time)
+    gl.uniform3f(this.waveFocus,l.x,l.y,l.z)
+    gl.uniform2f(this.waveSize,l.w,l.h)
+    gl.uniform1f(this.waveTime,time)
     gl.bindTexture(gl.TEXTURE_2D,this.water.texture)
     gl.depthMask(false)
     gl.drawArrays(gl.TRIANGLES,this.water.start,this.water.count)
@@ -230,50 +290,102 @@ export class Scene{
     gl.useProgram(this.program)
     this.nextWave=time+.05
   }
+  private u=0
+  private v=0
+  private d=0
+  private visible(a:Bounds){
+    const scale=1+(this.d-a.back)/focal
+    const hw=this.drawn.w*.5*scale+2,hh=this.drawn.h*.5*scale+2
+    return scale>0&&a.x1>=this.u-hw&&a.x0<=this.u+hw&&a.y1>=this.v-hh&&a.y0<=this.v+hh
+  }
+
+  private advanceFade(target:Set<Prop>,time:number){
+    const dt=Math.max(0,Math.min(.055,time-this.lastTime))
+    this.lastTime=time
+    for(const a of target)if(!this.fading.has(a))this.fading.set(a,0)
+    let changed=false
+    for(const [a,old] of this.fading){
+      const next=target.has(a)?Math.min(1,old+dt/.19):Math.max(0,old-dt/.26)
+      if(next!==old)changed=true
+      if(next===0)this.fading.delete(a)
+      else this.fading.set(a,next)
+    }
+    return changed
+  }
+
   draw(l:Lens,fade:Set<Prop>,width:number,height:number,time:number,low:boolean){
-    const key=[l.cx,l.cy,l.w,l.h,width,height,...Array.from(fade,a=>a.x+a.y*2131)].join('/')
-    if(key===this.last){
-      if(!low&&time>=this.nextWave)this.waves(l,time)
+    const changed=this.advanceFade(fade,time)
+    const camera=this.drawn
+    const sameSize=this.surface.width===width&&this.surface.height===height
+    // Keep the last frame once camera easing has settled below a small
+    // fraction of a physical pixel. Any accumulated drift invalidates it.
+    const eps=.025*l.w/width
+    if(!changed&&sameSize&&camera.w===l.w&&camera.h===l.h&&
+       Math.abs(camera.x-l.cx)<eps&&Math.abs(camera.y-l.cy)<eps&&Math.abs(camera.z-l.cz)<eps){
+      if(!low&&time>=this.nextWave)this.waves(time)
       return
     }
-    this.last=key
+    camera.x=l.cx;camera.y=l.cy;camera.z=l.cz;camera.w=l.w;camera.h=l.h
+    const depth=l.cx*sn+l.cy*cs
+    this.u=l.cx*cs-l.cy*sn
+    this.v=(depth-l.cz)*Math.SQRT1_2
+    this.d=(depth+l.cz)*Math.SQRT1_2
     const gl=this.gl
-    if(this.surface.width!==width||this.surface.height!==height){
+    if(!sameSize){
       this.surface.width=width;this.surface.height=height
       gl.viewport(0,0,width,height)
     }
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
-    gl.uniform3f(this.focus,l.cx,l.cy,l.cz)
-    gl.uniform2f(this.size,l.w,l.h);gl.uniform1f(this.alpha,1)
+    gl.useProgram(this.ground)
+    gl.uniform3f(this.groundFocus,l.cx,l.cy,l.cz)
+    gl.uniform2f(this.groundSize,l.w,l.h)
+    gl.uniform2f(this.sharpness,Math.max(1,width/l.w*.8),Math.max(1,height/l.h*.6))
     this.bind(this.buffer)
-    const translucent:Section[]=[]
+    const translucent=this.translucent
+    translucent.length=0
     const draw=(s:Section)=>{
       gl.bindTexture(gl.TEXTURE_2D,s.texture);gl.drawArrays(gl.TRIANGLES,s.start,s.count)
     }
     gl.bindTexture(gl.TEXTURE_2D,this.sections[0].texture)
-    for(const a of this.patches){
-      const x=a.x-l.cx,y=a.y-l.cy
-      const d=x*sn+y*cs
-      if(d< -l.h*1.7-320||d>l.h*.91+260)continue
-      if(Math.abs(x*cs-y*sn)>l.w*.5*(1-(d-268)*.707/focal)+95)continue
-      gl.drawElements(gl.TRIANGLES,a.count,gl.UNSIGNED_SHORT,a.start)
+    // The index buffer is ordered by patch. Join visible neighbours.
+    let start=0,count=0
+    for(const patch of this.patches){
+      if(!this.visible(patch))continue
+      if(count&&start+count*2!==patch.start){
+        gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_SHORT,start)
+        count=0
+      }
+      if(!count)start=patch.start
+      count+=patch.count
     }
+    if(count)gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_SHORT,start)
+    gl.useProgram(this.program)
+    gl.uniform3f(this.focus,l.cx,l.cy,l.cz)
+    gl.uniform2f(this.size,l.w,l.h);gl.uniform1f(this.alpha,1)
     this.bind(this.propBuffer)
     for(let i=1;i<this.sections.length;i++){
-      const s=this.sections[i],a=s.prop
-      if(a){
-        if(Math.abs(a.x-l.cx)>l.w+220||Math.abs(a.y-l.cy)>l.h*1.6+300)continue
-        const {x,y,scale}=l.project(a.x,a.y)
-        if(scale<0||x< -a.w*scale-110||x>l.w+a.w*scale+110||y< -80||y>l.h+a.h*scale*1.6+80)continue
-        if(fade.has(a)){translucent.push(s);continue}
-      }
+      const s=this.sections[i]
+      if(!this.visible(s))continue
+      if(s.prop&&this.fading.has(s.prop)){translucent.push(s);continue}
       draw(s)
     }
     if(translucent.length){
-      gl.enable(gl.BLEND);gl.uniform1f(this.alpha,.10)
-      for(const s of translucent)draw(s)
+      // Write the nearest surface first. Otherwise a 30-layer crown darkens
+      // and flashes as the number of overlapping leaf sprays changes.
+      // Resolve one prop at a time, keeping other fading objects behind it.
+      gl.enable(gl.BLEND)
+      for(const s of translucent){
+        gl.colorMask(false,false,false,false)
+        draw(s)
+        gl.colorMask(true,true,true,true)
+        gl.depthFunc(gl.EQUAL)
+        const t=this.fading.get(s.prop!)!
+        gl.uniform1f(this.alpha,1-.80*t*t*(3-2*t))
+        draw(s)
+        gl.depthFunc(gl.LEQUAL)
+      }
       gl.disable(gl.BLEND)
     }
-    this.waves(l,time)
+    this.waves(time)
   }
 }
