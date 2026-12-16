@@ -36,7 +36,8 @@ try{
       g.detail=0
       if(name==='coastReward')g.result='Starlight Shroud\n+360 coins · +500 keeper XP'
       if(name==='reward')g.result='Starlight Pendant\n+220 coins · +320 keeper XP\nKeeper Lv. 64'
-      if(name==='win')g.result='+246 XP per fighter · +30 coins\n+100 keeper XP\nKeeper Lv. 45'
+      if(name==='win'){g.battleRewards={fighterXP:246,keeperXP:100,coins:30};g.result='Keeper Lv. 45'}
+      if(name==='lose')g.result='Your team recovered at Willowbrook Inn.'
       g.paneTo(name==='done'||name.startsWith('scene')?'quests':name)
       const a=ui.modal.firstElementChild
       const {x,y,right,bottom}=a.getBoundingClientRect()
@@ -51,7 +52,7 @@ try{
   for(const [width,height] of [[1440,900],[390,844],[844,390],[568,320],[320,568],[768,1024],[1280,720]]){
     await page.setViewportSize({width,height})
     await page.evaluate(()=>window.refresh())
-    for(const name of ['scene0','scene3','scene6','scene10','scene15','done','archive','companion','party','journal','profile','settings','bag','guide','spells','reward','win','inn','map','coast','coastReward','equipment','shop']){
+    for(const name of ['scene0','scene3','scene6','scene10','scene15','done','archive','companion','party','journal','profile','settings','bag','guide','spells','reward','win','lose','inn','map','coast','coastReward','equipment','shop']){
       const dims=await page.evaluate(name=>window.show(name),name)
       checked++
       if(dims.y>1||dims.x>1||!dims.inside)console.log(width,name,dims)

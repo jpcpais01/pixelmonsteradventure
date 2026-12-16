@@ -44,7 +44,9 @@ try{
     const r=new Renderer(g),ui=new UI(g,r)
     window.victory=(long=false)=>{
       g.team=long?[0,1,2]:[0]
-      g.result='+50 XP per fighter · +10 coins\nGale joined your team · Travel unlocked\n+100 keeper XP\nKeeper Lv. 2\nQuest complete · The Silent Bell'
+      g.battleRewards={fighterXP:50,keeperXP:100,coins:10}
+      g.recruit=1;g.captureLog=['Gale recruited · Travel unlocked']
+      g.result='Keeper Lv. 2\nQuest complete · The Silent Bell'
       if(long)g.result+='\nLevel up!'.repeat(12)
       g.paneTo('win')
       r.resize();r.paint(0)

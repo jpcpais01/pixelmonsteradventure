@@ -17,7 +17,6 @@
  .arrive,.creation,.gear-window{animation:arrive .21s cubic-bezier(.15,.83,.3,1)}
  .arrive .relic i,.arrive .qGear i{animation:shine .38s .12s both}
  .arrive .qProgress{animation:reveal .4s .16s both;transform-origin:left}
- .arrive .result p{animation:drift .32s ease-out}
 }
 #overlay :is(.panel,.creation.frame),.choice.frame{
   --gap:clamp(16px,3cqw,30px);--edge:clamp(24px,4cqw,36px);
@@ -131,9 +130,6 @@
 .perks b{padding:5px 0;white-space:nowrap;min-width:54px;text-align:center;border-radius:5px;font-size:13px;background:#0a1a22;color:var(--mist)}
 .perks .active b{background:#214743;color:var(--jade)}
 .panel .result{font-size:16px;color:#d9e8e2;line-height:1.6;margin:11px auto}
-.panel .result p{margin:4px auto;font-size:15px}
-.panel .result p:first-child{font:bold 20px var(--font);color:var(--gold);margin:18px 0 10px}
-.panel .result p:last-child:not(:first-child){color:var(--jade)}
 .relic{position:relative;display:grid;place-items:center;padding:23px 0;margin:6px auto 18px;background:radial-gradient(ellipse closest-side,#ffc55c73,transparent)}
 .relic:before,.relic:after{content:'';position:absolute;inset:0;margin:auto;aspect-ratio:1;height:100%;border:1px solid #e8c67d8a;border-radius:50%;box-shadow:0 0 0 6px #ffcf710d}
 .relic:after{border-radius:8px;height:78%;transform:rotate(45deg)}
@@ -163,7 +159,6 @@
  .techniques span{font-size:13px}
  .loadoutTitle{font-size:18px;margin:11px 0 6px}
  .panel .scenic{min-height:96px}
- .panel .result p{font-size:14px}
  .panel .item{gap:8px}
  .panel .item i{width:35px}
  .panel .item button{padding-inline:10px}

@@ -82,7 +82,14 @@ try{
   await page.waitForTimeout(360)
   const box=await atlas.boundingBox()
   await page.mouse.click(box.x+box.width*3270/3980,box.y+box.height*1560/2592)
-  assert.ok(await page.evaluate(()=>Math.abs(window.coast.g.destination.x-1190)<18))
+  // The keeper's position after the last battle can put the same pin
+  // on either side of the flight threshold.
+  const trip=await page.evaluate(()=>{
+    const {g}=window.coast
+    return {from:{x:g.hero.x,y:g.hero.y},walk:g.destination,flight:g.flight?.end,pane:g.pane}
+  })
+  console.log('Coast map trip',trip)
+  assert.ok(!trip.pane&&Math.abs((trip.walk??trip.flight)?.x-1190)<18)
   await page.evaluate(()=>{
     const {g,r}=window.coast
     r.fallback();r.resize();r.paint(.033)

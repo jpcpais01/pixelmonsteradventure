@@ -177,7 +177,13 @@ export function awardXP(m: Mon, amount: number) {
 }
 
 type Point = { x: number; y: number }
-export type Spawn = Point & { mon: Mon, boss?:string }
+export type Spawn = Point & {
+  mon: Mon, boss?:string
+  // Identity and pose of a creature already walking in the field.
+  field?: Point & {angle:number,moving:boolean}
+  idleTime?:number
+  heading?:number
+}
 export type Fighter = Spawn & {
   maxHP: number
   side: 0 | 1
@@ -349,7 +355,8 @@ export class Battle {
     this.random = random
     const spawn = (side: 0 | 1) => (s: Spawn, i: number): Unit => ({
       ...s, side, maxHP:stats(s.mon).hp, attributes: stats(s.mon), previousX: s.x, previousY: s.y,
-      angle: side ? Math.PI : 0, state: 'idle', time: 0,
+      angle: s.field?.angle ?? s.heading ?? (side ? Math.PI : 0),
+      state: s.field?.moving ? 'walk' : 'idle', time: s.idleTime ?? 0,
       nextThink: 0, plan: 0, move: 0,
       cooldowns: [.38 + side * .24 + i * .37, 0, 0],
       rootTime: 0, guardTime: 0, markTime: 0,

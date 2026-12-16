@@ -33,11 +33,15 @@ export class Keeper {
   cooldown={heal:0,buff:0,bolt:0,link:0}
   private destination?:Point
   private nextPlan=0
-  private speed=0
+  private vx:number
+  private vy:number
   private delay=.62
   private elapsed=0
   private linked=false
-  constructor(readonly spells:readonly Spell[],readonly preferred:Fighter){}
+  constructor(readonly spells:readonly Spell[],readonly preferred:Fighter,approach?:Body,speed=0){
+    this.vx=approach?cos(approach.angle)*speed:0
+    this.vy=approach?sin(approach.angle)*speed:0
+  }
 
   private position(h:Body,units:Fighter[],world:World){
     const center={x:0,y:0}
@@ -114,23 +118,27 @@ export class Keeper {
         if(decision){
           const [spell,target]=decision
           this.cast={spell,target,age:0,released:false}
-          this.speed=0
+          this.vx=this.vy=0
         }else this.delay=.12
       }
       if(!this.cast){
-        if(goal){
-          const d=dist(h,goal)
-          this.speed+=(min(169,d*15)-this.speed)*(1-exp(-dt*22))
-          const angle=toward(h,goal),step=min(this.speed*dt,d)
-          const x=h.x+cos(angle)*step,y=h.y+sin(angle)*step
-          if(d>.45&&world.walkable(x,y)){
-            face(h,angle,dt)
-            h.x=x;h.y=y;h.distance+=step;h.moving=true
-            return
-          }
-          this.destination=undefined
-          this.speed=0
+        // Carry the last stride into the turn. Steer the velocity instead
+        // of immediately sliding sideways or sprinting to the flank.
+        const d=goal?dist(h,goal):0
+        const rate=min(108,d*4.5)
+        const angle=goal?toward(h,goal):h.angle
+        const ease=1-exp(-dt*10)
+        this.vx+=(cos(angle)*rate-this.vx)*ease
+        this.vy+=(sin(angle)*rate-this.vy)*ease
+        const x=h.x+this.vx*dt,y=h.y+this.vy*dt
+        const step=Math.hypot(x-h.x,y-h.y)
+        if(step>dt*3&&world.walkable(x,y)){
+          face(h,atan2(this.vy,this.vx),dt)
+          h.x=x;h.y=y;h.distance+=step;h.moving=true
+          return
         }
+        if(d<1)this.destination=undefined
+        else if(step>dt*3){this.vx=this.vy=0;this.nextPlan=0}
         const target=this.preferred.mon.hp?this.preferred:units.find(u=>u.side)
         if(target)face(h,toward(h,target),dt)
         return

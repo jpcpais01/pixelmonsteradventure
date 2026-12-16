@@ -74,6 +74,7 @@ export class Renderer{
   blockers:{x:number,y:number,w:number,h:number}[]=[]
   lens=new Lens()
   private gait=new WeakMap<Point,{x:number,y:number,distance:number,cycles:number,angle:number,bank:number}>()
+  private center={x:0,y:0}
   private aim={x:0,y:0,z:0}
   private reduced=matchMedia('(prefers-reduced-motion: reduce)')
   private labelOffsets=new WeakMap<Effect,Point>()
@@ -104,38 +105,52 @@ export class Renderer{
     for(const a of spans)deck(this.game.world.p,a.x-85,a.y)
   }
   close=false
-  squad=false
-  get teamView(){return !!this.game.fight}
-  get closeView(){return this.game.save.close&&!this.game.fight&&!this.game.starter}
+  private battleWidth=0
+  private battleHeight=0
+  private framing=0
+  private get battleMix(){return this.framing*this.framing*(3-2*this.framing)}
+  private wideBuffer=false
+  get closeView(){return this.game.save.close&&!this.game.starter}
   resize(){
     this.close=this.closeView
-    this.squad=this.teamView
     measureDisplay()
     const w=screenBox.width,h=screenBox.height
-    let scale=(this.close?1.52:1)*Math.max(w/960,h/620,Math.min(w/267,h/336,Math.max(1.45,w/686,h/461)))
-    if(this.squad)scale=Math.min(scale,w/435,h/350)
-    // Keep larger actor frames separate from terrain texture resolution.
-    this.groundWidth=this.w=round(w/scale);this.groundHeight=this.h=round(h/scale)
+    const base=Math.max(w/960,h/620,Math.min(w/267,h/336,Math.max(1.45,w/686,h/461)))
+    const field=base*(this.close?1.52:1),battle=Math.min(base,w/435,h/350)
+    this.groundWidth=round(w/field);this.groundHeight=round(h/field)
+    this.battleWidth=round(w/battle);this.battleHeight=round(h/battle)
+    this.buffers(!!this.game.fight)
+    this.camera(1)
+  }
+  private buffers(wide:boolean){
+    this.wideBuffer=wide
+    const w=screenBox.width,h=screenBox.height
     // Use the display pixel grid at rest, including high DPI. Keep dynamic
     // actor compositing bounded on large displays; static scenery is cached.
     const dpr=Math.min(devicePixelRatio,3840/w,3840/h,Math.sqrt(8294400/(w*h)))
     this.width=round(w*dpr);this.height=round(h*dpr)
-    const width=Math.max(this.width,2*this.w),height=Math.max(this.height,2*this.h)
+    const width=Math.max(this.width,2*(wide?this.battleWidth:this.groundWidth))
+    const height=Math.max(this.height,2*(wide?this.battleHeight:this.groundHeight))
     if(this.view.width!==width)this.view.width=width
     if(this.view.height!==height)this.view.height=height
-    this.scale=w/this.w
     this.p.imageSmoothingEnabled=false
-    this.camera(1)
   }
   camera(dt:number){
     const g=this.game
     const flight=g.flight?.sample()
-    if(!this.scene){
-      const zoom=1+(flight?.height??0)*(this.reduced.matches?.13:.24)
-      this.w=this.groundWidth*zoom;this.h=this.groundHeight*zoom
-      this.scale=screenBox.width/this.w
-    }
-    let x=g.hero.x,y=g.hero.y+(this.game.starter?(screenBox.height<680?18:4):-7)
+    // Ease focus and zoom together without resetting the follow camera.
+    // The first battle frame uses the exact field projection, even in close view.
+    if(g.fight)this.framing=Math.min(1,this.framing+Math.min(dt,g.time-g.battleStart)/.92)
+    else this.framing=Math.max(0,this.framing-dt/.68)
+    const wide=!!g.fight||this.framing>0
+    if(wide!==this.wideBuffer)this.buffers(wide)
+    const mix=this.battleMix
+    const zoom=this.scene?1:1+(flight?.height??0)*(this.reduced.matches?.13:.24)
+    this.w=(this.groundWidth+(this.battleWidth-this.groundWidth)*mix)*zoom
+    this.h=(this.groundHeight+(this.battleHeight-this.groundHeight)*mix)*zoom
+    this.scale=screenBox.width/this.w
+    let x=g.hero.x,y=g.hero.y+(g.starter?(screenBox.height<680?18:4):-7)
+    const fieldX=x,fieldY=y
     if(g.fight){
       // Frame the extents of the skirmish, including the keeper on the flank.
       const c=this.scene?cs:1,s=this.scene?sn:0
@@ -147,20 +162,20 @@ export class Renderer{
         top=Math.min(top,v);bottom=Math.max(bottom,v)
       }
       const u=(left+right)/2,v=(top+bottom)/2
-      x=u*c+v*s;y=v*c-u*s
+      x+=(u*c+v*s-x)*mix;y+=(v*c-u*s-y)*mix
     }
     if(this.scene){
-      const offset=g.starter?(screenBox.height<680?19:2):g.fight?-44:11
+      const offset=g.starter?(screenBox.height<680?19:2):g.fight?11-55*mix:11
       x+=sn*offset;y+=cs*offset
     }
-    if(!this.close&&!g.fight&&x>850){
+    if(!this.close&&(!g.fight||mix<1)&&fieldX>850){
       // Look up as the tower or the mill comes into view. Keep the keeper
       // clear of the lower HUD, even on a short landscape display.
       const rise=(u:number,v:number,range:number)=>{
-        const t=Math.max(0,1-Math.hypot(x-u,y-v)/range)
+        const t=Math.max(0,1-Math.hypot(fieldX-u,fieldY-v)/range)
         return t*t*(3-2*t)
       }
-      const lift=(1-(flight?.height??0))*(Math.min(195,this.h*.418)*rise(1540,-52,315)+Math.min(96,this.h*.19)*rise(1190,294,214))
+      const lift=(g.fight?1-mix:1)*(1-(flight?.height??0))*(Math.min(195,this.h*.418)*rise(1540,-52,315)+Math.min(96,this.h*.19)*rise(1190,294,214))
       y-=lift
       if(this.scene)x-=lift*sn
     }
@@ -172,12 +187,12 @@ export class Renderer{
     }
     // Give the squad room near the boundary. The 3D terrain continues
     // beyond the playable area, the canvas fallback ends at the map edge.
-    const insetX=this.scene&&g.fight?Math.min(150,this.w/2):this.w/2
-    const insetY=this.scene&&g.fight?Math.min(118,this.h/2):this.h/2
+    const insetX=this.w/2-(this.scene?mix*Math.max(0,this.w/2-150):0)
+    const insetY=this.h/2-(this.scene?mix*Math.max(0,this.h/2-118):0)
     const coastInset=this.scene?Math.min(180,insetX):insetX
     const free=this.scene&&flight?1-flight.height:1
-    let tx=Math.max(insetX*free-W,Math.min(E-coastInset*free,x))-this.w/2
-    let ty=Math.max(insetY*free-H,Math.min(H-insetY*free,y))-this.h/2
+    let tx=Math.max(insetX*free-W,Math.min(E-coastInset*free,x))
+    let ty=Math.max(insetY*free-H,Math.min(H-insetY*free,y))
     let tz=floor(g.hero.x,g.hero.y)
     if(flight&&g.flight){
       // Move the eye up and back along the lens axis. Both render layers
@@ -193,8 +208,11 @@ export class Renderer{
     // target. A steady walk produces the same follow distance at any Hz.
     const blend=dt>=1?1:1-Math.exp(-dt*11)
     const correction=dt>=1?0:1-blend/(dt*11)-blend
-    this.x+=(tx-this.x)*blend+(tx-this.aim.x)*correction
-    this.y+=(ty-this.y)*blend+(ty-this.aim.y)*correction
+    // Dampen the world-space center. Damping the top-left corner instead
+    // would pull the entire world diagonally during changes in magnification.
+    this.center.x+=(tx-this.center.x)*blend+(tx-this.aim.x)*correction
+    this.center.y+=(ty-this.center.y)*blend+(ty-this.aim.y)*correction
+    this.x=this.center.x-this.w/2;this.y=this.center.y-this.h/2
     if(!this.scene){
       this.x=Math.max(-W,Math.min(E-this.w,this.x))
       this.y=Math.max(-H,Math.min(H-this.h,this.y))
@@ -229,8 +247,8 @@ export class Renderer{
     return {x:this.x+x/this.scale,y:this.y+y*this.h/screenBox.height}}
   paint(dt:number){
     const g=this.game,p=this.p,t=g.time
-    if(this.close!==this.closeView||this.squad!==this.teamView)this.resize()
-    this.camera(dt)
+    if(this.close!==this.closeView)this.resize()
+    this.camera(g.pane==='lose'?1:dt)
     const {night:dark,amber}=daylight(g.save.time)
     const low=g.save.low||this.reduced.matches
     const ride=g.flight?.sample()
@@ -240,13 +258,14 @@ export class Renderer{
       this.lens.cx+=shake*sin(t*70)
       this.lens.cy+=shake*cos(t*90)
     }
+    const fieldAlpha=1-this.battleMix
     const x=this.x,y=this.y
     const px=this.view.width/this.w,py=this.view.height/this.h
     p.setTransform(this.view.width/this.w,0,0,this.view.height/this.h,0,0);p.clearRect(0,0,this.w,this.h)
     this.blockers.length=0
     if(this.scene){
       const fade=new Set<Prop>()
-      const visibleWild=g.starter||g.fight?[]:g.wild.filter(w=>!w.away&&dist(w,g.hero)<685)
+      const visibleWild=g.starter||!fieldAlpha?[]:g.wild.filter(w=>!w.away&&(!g.fight||!g.group.includes(w))&&dist(w,g.hero)<685)
       const nearbyWild=visibleWild.filter(w=>dist(w,g.hero)<128)
       const members=ride&&ride.height>.28?[]:[g.hero,...(g.fight?.fighters??(g.starter?[]:[g.pet,...nearbyWild]))].map(a=>this.at(a))
       for(const a of g.world.blockers){
@@ -262,6 +281,7 @@ export class Renderer{
         if(!low&&shock>0&&shock<.42)actors.push({x:g.hero.x,y:g.hero.y,shock:shock/.42})
         actors.push(...visibleWild)
       }else if(g.fight){
+        actors.push(...visibleWild)
         for(const fighter of g.fight.fighters)if(fighter.mon.hp)actors.push(fighter)
         if(!low)for(const e of g.effects){
           if(e.kind==='damage'&&e.age<.26&&(e.move||e.id===9||e.special))
@@ -271,7 +291,10 @@ export class Renderer{
         const pet={x:g.pet.x,y:g.pet.y,mon:g.party[0]}
         actors.push(pet,...visibleWild)
       }
-      this.scene.draw(this.lens,fade,g.save.low?this.w:this.width,g.save.low?this.h:this.height,t,g.save.low,actors,dark,amber,ride&&ride.height>.15?null:g.hero)
+      const width=this.wideBuffer?this.battleWidth:this.groundWidth
+      const height=this.wideBuffer?this.battleHeight:this.groundHeight
+      this.scene.draw(this.lens,fade,g.save.low?width:this.width,g.save.low?height:this.height,
+        t,g.save.low,actors,dark,amber,ride&&ride.height>.15?null:g.hero)
     }
     if(this.scene)p.translate(-x,-y)
     else p.translate(-x+shake*sin(t*70),-y+shake*cos(t*90))
@@ -300,11 +323,11 @@ export class Renderer{
       p.globalAlpha=1
     }
     const obscured=(b:Point)=>this.blockers.some(a=>b.y<a.y-8&&b.y>a.y-a.h&&Math.abs(b.x-a.x)<a.w)
-    if(!g.starter&&!g.fight){
+    if(!g.starter&&fieldAlpha){
       for(const [i,obj] of g.loot.entries()){
         const a=this.at(obj)
         if(!inView(obj,40,a)||g.save.loot.includes(i))continue
-        const alpha=visibility(obj,obscured(a))
+        const alpha=fieldAlpha*visibility(obj,obscured(a))
         if(!alpha)continue
         p.globalAlpha=alpha
         oval(p,'#2936346b',a.x,a.y,7,3)
@@ -362,10 +385,12 @@ export class Renderer{
     if(actors)actors.batch.length=0
     const shadows:(()=>void)[]=[]
     const entity=(a:Point,id:number,angle:number,state:'idle'|'walk'|'attack'|'hit',time:number,evo=false,scale=1,starter=false,move:0|1|2|3=0,alpha=1,boss?:string)=>{
-      const actor=a
+      // Preserve the field rig's pose blending, foot phase and orientation.
+      const origin=starter?g.hero:a
+      const actor=('side' in a?(a as Fighter).field:undefined)??a
       let bank=0
       if(!starter){
-        const distance='distance' in a?Number(a.distance):0
+        const distance='distance' in actor?Number(actor.distance):0
         let run=this.gait.get(actor)
         if(!run){
           run={x:a.x,y:a.y,distance,cycles:id===3||id===4||id===8?time%1:0,angle:NaN,bank:0}
@@ -414,7 +439,6 @@ export class Renderer{
       // the moving camera. Keep the low-resolution sample grid model-local.
       if(actors)scale=round(scale*px*64)/(px*64)
       const x=round((a.x-this.x)*px)/px+this.x,y=round((a.y-this.y)*py)/py+this.y
-      const origin=starter?g.hero:actor
       const footZ=floor(origin.x,origin.y)
       const occlusion=this.scene?.lighting.shade(origin.x,origin.y,footZ+16)??0
       const shade=occlusion+((this.shade.get(actor)??occlusion)-occlusion)*Math.exp(-dt*13)
@@ -474,7 +498,7 @@ export class Renderer{
         else flatSprite(p,id,x,y,scale,angle,time,state,evo,false,move,character,gear,tint)
         if(id===-1&&state==='attack')conjure(p,x,y,scale,angle,time,move,true)
         if(boss)bossAura(p,x,y,scale,id,t,true,boss)
-        if(!starter)this.scene?.grass.foreground(p,actor,x,y)
+        if(!starter)this.scene?.grass.foreground(p,origin,x,y)
         p.globalAlpha=1
       }})
     }
@@ -517,13 +541,14 @@ export class Renderer{
         p.globalAlpha=1
       }
     }
-    if(!g.starter&&!g.fight)for(let a of g.wild){
-      if(a.away||!inView(a,85))continue
-      const alpha=visibility(a,dist(a,h)>128&&obscured(this.at(a)))
+    if(!g.starter&&fieldAlpha)for(let a of g.wild){
+      if(a.away||g.fight&&g.group.includes(a)||!inView(a,85))continue
+      const alpha=fieldAlpha*visibility(a,dist(a,h)>128&&obscured(this.at(a)))
       if(!alpha)continue
       const boss=g.boss(a)
       if(!ride&&!boss&&needed(g.save.quests,a.group)&&g.wild.find(w=>w.group===a.group)===a){
         const q=this.at(a),u=round(q.x),v=round(q.y-60*q.scale+sin(3*t)*2)
+        p.globalAlpha=fieldAlpha
         glow(u,v,13,p,'#ffd56d',.5)
         for(let j=-7;j<=7;j++){
           const w=round((7-Math.abs(j))*.76)
@@ -532,17 +557,24 @@ export class Renderer{
           if(w>=3)rect(p,'#fffada',u-w+2,v+j,w*2-3)
         }
       }
+      p.globalAlpha=1
       entity(a,a.mon.id,a.angle,a.moving?'walk':'idle',t+a.group,!!boss||evolved(a.mon),boss?1.28:1,false,0,alpha,boss)
     }
+    const arrival=Math.min(1,(t-g.battleStart)/.34)
+    const summon=arrival*arrival*(3-2*arrival)
     if(g.fight)for(let f of g.fight.fighters){
       if(!f.mon.hp)continue
       const q=this.at(f)
+      p.globalAlpha=summon
       if(f===g.target)ring(p,q.x,q.y,21,'#ff5341',7)
       if(!f.side&&g.fight.buffTime>0)ring(p,q.x,q.y,18,'#fff273',8)
       if(f.rootTime>0)ring(p,q.x,q.y,15,'#99dc49',4)
       if(f.guardTime>0)ring(p,q.x,q.y,23,'#62f4eb',6)
       if(f.markTime>0)ring(p,q.x,q.y,19,'#efa0ff',5)
-      entity(f,f.mon.id,f.angle,f.state,f.time,!!f.boss||evolved(f.mon),f.boss?1.28:1,false,f.move,1,f.boss)
+      p.globalAlpha=1
+      const appear=f.field?1:summon
+      const size=f.boss?1.28:f.mon===g.party[0]?1.12:1
+      entity(f,f.mon.id,f.angle,f.state,f.time,!!f.boss||evolved(f.mon),size,false,f.move,appear,f.boss)
     }
     for(const e of g.effects)if(e.kind==='ko'&&e.victim&&e.age<.32){
       const f=e.victim
@@ -599,7 +631,7 @@ export class Renderer{
     if(g.fight)for(let f of g.fight.fighters){
       if(!f.mon.hp)continue
       const q=this.at(f),u=0,v=0
-      p.save();p.translate(q.x,q.y-(f.boss?94:evolved(f.mon)?62:51)*q.scale)
+      p.save();p.globalAlpha=summon;p.translate(q.x,q.y-(f.boss?94:evolved(f.mon)?62:51)*q.scale)
       rect(p,'#19152c',u-17,v,34,5)
       rect(p,'#412f48',u-16,v+1,32,3)
       rect(p,f.side?'#ff6463':'#73ec87',u-16,v+1,32*f.mon.hp/f.maxHP,3)
@@ -730,7 +762,7 @@ function effect(p:Ctx,e:Effect,low:boolean){
   }else if(['attack','bolt','link'].includes(e.kind)){
     projectile(p,e)
   }else{
-    const alpha=Math.min(1,(1-a)*4)
+    const alpha=Math.min(1,(1-a)*4,e.kind==='summon'?a*6:1)
     if(e.kind==='damage')impact(p,e,false,low)
     else if(e.kind==='dodge'){
       const dir=e.source.x>x?1:-1

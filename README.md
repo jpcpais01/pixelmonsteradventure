@@ -75,7 +75,7 @@ Install Wildlands from the browser for the most screen space. The app requests f
 - Visit the ten stone compasses on the outer roads for coin rewards. Their stars turn mint on the map when discovered. Four lodges offer free rest along the route.
 - Open **Battle team** with the paw button or C. Select a portrait, then **Add to team** or **Swap in** to choose up to two supports. Promoting a support to leader puts the previous leader in its spot. Changes save immediately. **Details** shows techniques and lets you use a potion.
 - Approach a wild creature to battle its pack automatically. Tapping one, pressing E nearby or following a quest also starts combat immediately. The walking leader stays on the field and the selected supports join in. Keeper spells are equipped in advance through **Auto spells**. Esc pauses.
-- Mend restores health, Rally boosts power and speed, and Bolt targets a vulnerable opponent. Link recruits the wild creature you tapped or approached at 30% health. Newly recruited creatures wait in reserve until you add them. Linking a species you own gives 25 coins. Unequip Link to fight without catching.
+- Mend restores health, Rally boosts power and speed, and Bolt targets a vulnerable opponent. Link recruits the wild creature you tapped or approached at 30% health. New recruits wait in reserve. Tap their name on the victory card to open **Battle team**. Linking a species you own gives 25 coins. Unequip Link to fight without catching.
 - Each species has a basic attack and two abilities. In the field guide you can see their effects and recharge times. A teal ring indicates guard, green indicates roots and violet marks vulnerability.
 - Click the keeper portrait for class stats and abilities. Power affects damage, stamina improves healing, agility improves speed and defense reduces damage. Abilities unlock automatically at levels 20, 40 and 60. Leveling continues afterward.
 - Open Equipment with I or via the backpack. Compare, equip and upgrade weapons, headgear, chest gear, gloves, knee guards, boots, capes and amulets. Equip best selects the highest power in each slot. Each piece changes your keeper’s outfit in the field and during spellcasting. Select **Try on** in Equipment or on a daily market offer, then drag the keeper to rotate freely or use the arrows for 16 fixed angles. You can also drag during character creation. Trying on an item leaves your gear and coins unchanged.
@@ -123,7 +123,7 @@ Run `npm run audio:plan` to see which files are present and what remains. The br
 | `npm run test:render-load` | Development | Measure WebGL submission calls and dynamic buffer uploads over 144 moving frames across six areas at 844 × 390. Use `SINGLE=1` to test without multi-draw. |
 | `npm run test:wardrobe` | Development | Verify 10,752 equipped poses, individual pieces, portraits and upgrade details across all classes. |
 | `npm run test:lighting` | Development | Check shadows, night illumination, clock transitions and a switch to the flat map. Set `SHOTS` to a screenshot directory. |
-| `npm run test:dialogs` | Development | Check 161 menu layouts, all 16 main quest illustrations and archive navigation. Set `ART` to a PNG path to save the chapter art sheet. |
+| `npm run test:dialogs` | Development | Check 168 menu layouts, all 16 main quest illustrations and archive navigation. Set `ART` to a PNG path to save the chapter art sheet. |
 | `npm run test:expansion` | Development | Check routes to every pack, lodge and compass, survey rewards and long-distance movement. |
 | `npm run test:coast` | Development | Travel to every landmark, recruit three species in battle, restore the lighthouse, reload progress and check responsive layouts. |
 | `npm run test:effects` | Development | Exercise all 27 techniques, Bolt and Link across 16 directions, with ground contacts and reduced effects. |
@@ -134,6 +134,7 @@ Run `npm run audio:plan` to see which files are present and what remains. The br
 | `npm run test:meadow` | Development | Check grass recovery for all four actor groups, placement, WebGL errors and population. |
 | `npm run test:motion` | Development | Check the companion on straight paths and turns across five refresh rates, including bridge and collision tests. |
 | `npm run test:campaign` | Development | Travel to every objective, fight all bosses, claim equipment and finish the story as each class. |
+| `npm run test:encounter` | Development | Check camera continuity, keeper momentum and creature positions at 30, 60 and 120 Hz. Set `SHOTS` to save results and `CLIP=1` to capture the first 90 frames. |
 | `npm run test:team` | Development | Check roster editing, saved supports, automatic pack battles and targeting. |
 | `npm run test:play` | Production preview | Create a keeper, recruit a companion, claim gear, visit the market, reload offline, cross the river and test touch controls. |
 | `npm run test:volume` | Production preview | Verify slider gain, mute restore, touch and keyboard controls and saved preferences. |

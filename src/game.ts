@@ -9,7 +9,7 @@ import {defaultCharacter,loadCharacter,levelOf,perks,bonuses,type Character} fro
 import {newGear,gearPower,loadGear,awardGear,type Gear} from './gear'
 import {newQuests,loadQuests,active,ready,needed,bossReady,onVictory,claim,type QuestState} from './quests'
 import {keyboardHeading} from './direction'
-import { Battle,travelSkill,makeMon,stats,nameOf,awardXP,evolved,type Mon,type CombatEvent,type Fighter } from './combat'
+import { Battle,travelSkill,makeMon,stats,nameOf,awardXP,evolved,type Mon,type Spawn,type CombatEvent,type Fighter } from './combat'
 import { Sound } from './audio'
 import { World,dist,zone,zones,river,width,type Point } from './world'
 import { clear,route,nearby,findClearing } from './navigation'
@@ -243,7 +243,11 @@ export class Game{
     this.pane=name;this.stop();this.render()
     if(name)this.sound.play('open')
   }
-  stop(){this.destination=undefined;this.runSpeed=0;this.tracking=false;this.keys.clear();this.path=[];this.stick={x:0,y:0};this.pending=undefined;this.hero.moving=false;this.pet.moving=false}
+  private clearRoute(){
+    this.destination=undefined;this.runSpeed=0;this.tracking=false
+    this.keys.clear();this.path=[];this.stick={x:0,y:0};this.pending=undefined
+  }
+  stop(){this.clearRoute();this.hero.moving=false;this.pet.moving=false}
   select(i:number){this.selected=(i+3)%3;this.sound.play('tap');this.render()}
   choose(){
     this.party.push({...starters[this.selected].mon})
@@ -335,9 +339,9 @@ export class Game{
       }
     }
     // Changing destination mid-run should preserve the current stride.
+    if(action&&dist(this.hero,to)<('group' in to?100:49))return this.interact(to)
     const speed=this.runSpeed
     this.stop()
-    if(action&&dist(this.hero,to)<('group' in to?100:49))return this.interact(to)
     this.path=route(this.world,this.hero,to)
     const end=this.path.at(-1)
     if(end){
@@ -355,23 +359,24 @@ export class Game{
     const factor=this.boss(w)?1.05:bossReady(this.save.quests)?.94:.82
     return Math.max(base,Math.min(3+this.save.quests.index,Math.round(partyLevel*factor)))
   }
+  battleStart=0
   private startBattle(wild:Wild){
     if(wild.away||!this.wild.includes(wild))return
     const team=this.lineup.filter(i=>this.party[i].hp>0)
     if(!team.length)return
     this.group=this.wild.filter(w=>w.group===wild.group&&!w.away)
     this.team=team
-    this.stop()
+    this.battleStart=this.time
     this.captureLog=[];this.recruit=undefined
     const size=team.length+this.group.length
-    const allies:{x:number,y:number,mon:Mon}[]=[]
+    const allies:Spawn[]=[]
     const heading=Math.atan2(wild.y-this.hero.y,wild.x-this.hero.x)
     for(const index of team){
       const mon=this.party[index]
       // Keep the walking leader in place and summon the rest on open
       // flanks. Search closer to the keeper on narrow paths and bridges.
       let pos:Point=this.hero
-      if(index===0&&dist(this.pet,this.hero)<100&&this.world.walkable(this.pet.x,this.pet.y)&&clear(this.world,this.hero,this.pet)){
+      if(index===0&&dist(this.pet,this.hero)<200&&this.world.walkable(this.pet.x,this.pet.y)){
         pos=this.pet
       }else{
         let best=-Infinity
@@ -388,17 +393,19 @@ export class Game{
         }
         this.fx('summon',this.hero,pos,.68,mon.id)
       }
-      allies.push({x:pos.x,y:pos.y,mon})
+      allies.push({x:pos.x,y:pos.y,mon,field:pos===this.pet?this.pet:undefined,
+        idleTime:this.time,heading:Math.atan2(wild.y-pos.y,wild.x-pos.x)})
     }
     const foes=this.group.map(w=>{
       const boss=this.boss(w)
       const level=this.foeLevel(w)
-      return {x:w.x,y:w.y,mon:makeMon(w.mon.id,level),boss}
+      return {x:w.x,y:w.y,mon:makeMon(w.mon.id,level),boss,field:w,idleTime:this.time+w.group}
     })
     this.fight=new Battle(allies,foes,this.world.walkable,e=>this.combatFX(e),size>3?1.08:size===3?.94:.85)
     const target=this.fight.fighters.find(f=>f.mon===foes[this.group.indexOf(wild)].mon)!
     this.target=target
-    this.keeper=new Keeper([...this.save.spells],target)
+    this.keeper=new Keeper([...this.save.spells],target,this.hero,this.runSpeed)
+    this.clearRoute()
     const bonus=bonuses(this.save.character.job,this.save.xp,gearPower(this.save.gear))
     this.fight.prepareKeeper(bonus,target,this.save.spells.includes('link'))
     this.sound.battle(true);this.sound.play('call',wild.mon.id,0,.16)
@@ -446,9 +453,11 @@ export class Game{
   }
   endIn=0
   result=''
+  battleRewards={fighterXP:0,keeperXP:0,coins:0}
   finish(outcome:string){
     if(this.fight?.result&&outcome==='flee')return
     this.endIn=0
+    const leader=this.fight?.fighters.find(f=>f.mon===this.party[0]&&f.mon.hp>0)
     this.keeper=undefined;this.fight=null;this.grace=this.time+3
     this.sound.battle(false)
     this.hero.moving=false
@@ -458,10 +467,11 @@ export class Game{
       this.save.wins++
       const quest=this.save.quests,wasReady=ready(quest)
       const advanced=onVictory(quest,this.group[0].group,this.group.length)
-      const level=this.grantXP(100)
+      const keeperXP=100,coins=10*this.group.length
+      const level=this.grantXP(keeperXP)
       const xp=this.group.reduce((sum,w)=>sum+42+w.mon.level*8,0)
       let gained=0
-      const rewards:string[]=['+100 keeper XP']
+      const rewards:string[]=[]
       const signal=signals.findIndex(a=>a.group===this.group[0].group)
       if(signal>=0&&!(this.save.lights&(1<<signal))){
         this.save.lights|=1<<signal
@@ -483,18 +493,23 @@ export class Game{
       }
       this.sound.play(gained===2?'evolve':'win')
       if(gained===1)this.sound.play('xp',0,0,1.55)
-      this.save.coins+=10*this.group.length
-      this.result=['+'+xp+' XP per fighter   ·   +'+10*this.group.length+' coins',...this.captureLog,...rewards].join('\n')
-      this.fx('summon',this.hero,this.hero,1,this.party[0].id)
+      this.save.coins+=coins
+      this.battleRewards={fighterXP:xp,keeperXP,coins}
+      this.result=rewards.join('\n')
+      if(!leader)this.fx('summon',this.hero,this.hero,1,this.party[0].id)
     }else{
       if(outcome==='lose'){
         this.sound.play('lose')
         Object.assign(this.hero,{x:0,y:0})
         for(const m of this.party)m.hp=stats(m).hp
       }else for(const m of this.party)m.hp=Math.max(1,m.hp)
-      this.result=outcome==='lose'?'You returned to Willowbrook. Your team has recovered.':''
+      this.result=outcome==='lose'?'Your team recovered at Willowbrook Inn.':''
     }
-    this.resetPet();this.target=undefined;this.persist()
+    if(leader&&outcome!=='lose'){
+      this.follow.reset()
+      Object.assign(this.pet,{x:leader.x,y:leader.y,angle:leader.angle,moving:false})
+    }else this.resetPet()
+    this.target=undefined;this.persist()
     if(outcome!=='flee')this.paneTo(win?'win':'lose')
     else this.render()
   }

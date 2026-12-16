@@ -15,6 +15,7 @@ import './dialogs.css'
 import './mobileMenus.css'
 import './mobileHud.css'
 import './team.css'
+import './outcome.css'
 import {paintMenu} from './gallery'
 import {Minimap} from './minimap'
 import {Game,starters,places} from './game'
@@ -36,6 +37,22 @@ const scenic=(i:number,content:string)=>`<div class="scenic" data-land="${i}">${
 const regionScene=[0,7,11,4,2,16]
 const actions=(buttons:string)=>`<footer class="actions">${buttons}</footer>`
 const rowTitle=(title:string,value:string)=>`<div class="loadoutTitle">${title}<span>${value}</span></div>`
+function outcomePanel(g:Game){
+  const win=g.pane==='win',heading=win?'Victory':'Defeat'
+  const {fighterXP,keeperXP,coins}=g.battleRewards
+  const gains=win?`<div class="gains">
+    <span>${pic('paw')}+${fighterXP} XP each</span><span>${face()}+${keeperXP} Keeper XP</span><span aria-label="+${coins} coins">${pic('coin')}+${coins}</span>
+  </div>`:''
+  const captures=g.captureLog.map(line=>g.recruit===undefined?`<p>${line}</p>`:
+    btn('recruit',face(g.party[g.recruit])+line+'<b aria-hidden="true">›</b>','newFriend')).join('')
+  const notes=g.result?g.result.split('\n').map(line=>'<p>'+line+'</p>').join(''):''
+  const quest=win&&g.questReady?btn('quests','Quest rewards','primary'):''
+  return `<section class="panel frame outcome" role="dialog" aria-modal="true" aria-label="${heading}">
+    <h2>${heading}</h2>${gains}
+    <div class="result">${captures}${notes}</div>
+    ${actions(btn('close','Continue '+key('E'),quest?'':'primary')+quest)}
+  </section>`
+}
 function teamPanel(g:Game,scene:number,swap:boolean){
   const lineup=g.lineup,party=g.party,who=g.detail,m=party[who]
   const active=lineup.includes(who),full=lineup.length===3
@@ -454,13 +471,7 @@ export class UI{
           ${actions(btn('equipment','Equipment')+btn('quests',active(s.quests)?'Next quest':'Epilogue','primary'))}`
         break
       }
-      case 'win':case 'lose':{
-        heading=g.pane==='win'?'Victory':'Back at the inn'
-        body=scenic(here,g.team.map(i=>actor(s.party[i])).join(''))+
-          `<div class="result">${g.result.split('\n').map(line=>'<p>'+line+'</p>').join('')}</div>`+
-          actions(btn('close','Continue '+key('E'),g.questReady?'':'primary')+(g.recruit!==undefined?btn('recruit','Battle team'):'')+(g.questReady?btn('quests','Quest rewards','primary'):''))
-        break
-      }
+      case 'win':case 'lose':return outcomePanel(g)
     }
     return `<section class="panel frame ${g.pane==='companion'||g.pane==='journal'?'bestiary':''}" role="dialog" aria-modal="true" aria-label="${heading}">${close}<h2>${heading}</h2>${body}</section>`
   }
