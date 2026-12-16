@@ -168,7 +168,7 @@ attribute vec2 tex;
 attribute float light;
 attribute vec4 drift;
 uniform vec3 focus;
-uniform vec2 size;
+uniform vec4 view; // width, height, sin(pitch), cos(pitch)
 uniform vec4 wind;
 varying vec3 site;
 varying vec2 uv;
@@ -179,8 +179,8 @@ void main(){
   vec3 r=position-focus;
   float depth=dot(r.xy,vec2(${sn},${cs}));
   float u=dot(r.xy,vec2(${cs},${-sn}))+sway;
-  float nearward=(depth+r.z)*0.70710678;
-  gl_Position=vec4(2.0*vec2(u,(r.z-depth)*0.70710678)/size,
+  float nearward=depth*view.w+r.z*view.z;
+  gl_Position=vec4(2.0*vec2(u,r.z*view.w-depth*view.z)/view.xy,
     0.32-nearward/660.0,1.0-nearward/${focal}.0);
   uv=tex;
   site=position+vec3(${cs},${-sn},0.)*sway;
@@ -218,7 +218,7 @@ export class Grass{
   private readonly cells=new Map<number,Tuft[]>()
   private readonly recovering=new Set<Tuft>()
   private readonly centers:Float32Array
-  private readonly anchor={x:Infinity,y:0,z:0,w:0,h:0}
+  private readonly anchor={pitchSin:tilt,x:Infinity,y:0,z:0,w:0,h:0}
   private frame=0
   private rebuilt=false
   private readonly wind=new Float32Array(4)
@@ -235,7 +235,7 @@ export class Grass{
   private last=0
   private cacheW=0
   private cacheH=0
-  private viewport={x:0,y:0,z:0,w:0,h:0}
+  private viewport={pitchSin:tilt,pitchCos:tilt,x:0,y:0,z:0,w:0,h:0}
   cached=false
   constructor(private gl:WebGLRenderingContext,world:World,ground:Ctx,compile:(fragment:string,vertex?:string)=>WebGLProgram){
     this.tufts=scatter(world,ground)
@@ -272,7 +272,7 @@ export class Grass{
     gl.bufferData(gl.ARRAY_BUFFER,this.data.byteLength,gl.DYNAMIC_DRAW)
     this.programs=[paintShader,restoreShader].map(shader=>{
       const program=compile(shader,windVertex)
-      return {program,focus:gl.getUniformLocation(program,'focus')!,size:gl.getUniformLocation(program,'size')!,
+      return {program,focus:gl.getUniformLocation(program,'focus')!,size:gl.getUniformLocation(program,'view')!,
         wind:gl.getUniformLocation(program,'wind')!,drift:gl.getAttribLocation(program,'drift')}
     })
     this.pixel=gl.getUniformLocation(this.programs[1].program,'pixel')!
@@ -364,7 +364,7 @@ export class Grass{
     const l=this.viewport,old=this.anchor
     // An apron beyond the visible frustum absorbs small camera moves.
     // Rebuild only after the combined camera/height shift uses it up.
-    if(l.w===old.w&&l.h===old.h&&abs(l.x-old.x)+abs(l.y-old.y)+abs(l.z-old.z)<19)return
+    if(l.w===old.w&&l.h===old.h&&abs(l.x-old.x)+abs(l.y-old.y)+abs(l.z-old.z)+700*abs(l.pitchSin-old.pitchSin)<19)return
     Object.assign(old,l)
     this.rebuilt=true
     const cameraX=l.x*cs-l.y*sn,cameraY=l.x*sn+l.y*cs
@@ -373,8 +373,8 @@ export class Grass{
     const field=this.centers,b=this.drift
     let m=0
     for(let i=0;i<field.length;i+=7){
-      const d=field[i+1]-cameraY,z=field[i+2]-l.z,f=1-(d+z)*tilt/focal
-      if(f<=0||abs(field[i]-cameraX)>.5*l.w*f+66||abs(d-z)*tilt>.5*l.h*f+66)continue
+      const d=field[i+1]-cameraY,z=field[i+2]-l.z,f=1-(d*l.pitchCos+z*l.pitchSin)/focal
+      if(f<=0||abs(field[i]-cameraX)>.5*l.w*f+66||abs(d*l.pitchSin-z*l.pitchCos)>.5*l.h*f+66)continue
       if(m+24>b.length)break
       const a=this.tufts[i/7]
       a.offset=this.visible.length*36
@@ -461,6 +461,7 @@ export class Grass{
     const gl=this.gl,oldFrame=stationary&&this.cached
     if(!oldFrame){
       this.viewport.x=l.cx;this.viewport.y=l.cy;this.viewport.z=l.cz
+      this.viewport.pitchSin=l.pitchSin;this.viewport.pitchCos=l.pitchCos
       this.viewport.w=l.w;this.viewport.h=l.h
       this.cull()
     }
@@ -479,7 +480,7 @@ export class Grass{
       gl.vertexAttribPointer(drift,4,gl.FLOAT,false,16,0)
       gl.bindBuffer(gl.ARRAY_BUFFER,this.buffer)
       gl.uniform3f(focus,view.x,view.y,view.z)
-      gl.uniform2f(size,view.w,view.h)
+      gl.uniform4f(size,view.w,view.h,view.pitchSin,view.pitchCos)
     }
     gl.depthMask(false)
     // Only copy once after the camera settles. Subsequent frames restore
@@ -523,7 +524,7 @@ export class Grass{
     const l=this.viewport,v=this.data
     const u=cs*actor.x-sn*actor.y,d=sn*actor.x+cs*actor.y
     const cameraX=l.x*cs-l.y*sn,cameraY=l.x*sn+l.y*cs
-    const f=1/(1-(d-cameraY+elevation(actor.x,actor.y)-l.z)*tilt/focal)
+    const f=1/(1-((d-cameraY)*l.pitchCos+(elevation(actor.x,actor.y)-l.z)*l.pitchSin)/focal)
     if(f<=0)return
     const alpha=p.globalAlpha
     const px=p.canvas.width/l.w,py=p.canvas.height/l.h
@@ -537,11 +538,11 @@ export class Grass{
         const j=a.offset+12*k
         const worldX=(v[j]+v[j+6])*.5,worldY=(v[j+1]+v[j+7])*.5
         const depth=worldX*sn+worldY*cs-cameraY,z=v[j+2]-l.z
-        const f1=1/(1-(depth+z)*tilt/focal)
+        const f1=1/(1-(depth*l.pitchCos+z*l.pitchSin)/focal)
         const h=a.offset/36*24+8*k,wind=this.wind,c=this.drift
         const sway=c[h]*wind[0]+c[h+1]*wind[1]+c[h+2]*wind[2]+c[h+3]*wind[3]
         const x1=l.w*.5+(worldX*cs-worldY*sn-cameraX+sway)*f1
-        const y1=l.h*.5+(depth-z)*tilt*f1
+        const y1=l.h*.5+(depth*l.pitchSin-z*l.pitchCos)*f1
         const front=min(1,max(0,(depth+cameraY-d)/3.5))
         // A running boot can swing below the nominal ground anchor.
         // Include its full stride so a strip of sole cannot peek through.

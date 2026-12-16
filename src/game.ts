@@ -43,7 +43,7 @@ const habitats=[
 export type Wild=Roamer&{mon:Mon,group:number,away:number}
 type Save={
   survey:number,lights:number,created:boolean,character:Character,xp:number,gear:Gear,quests:QuestState,spells:Spell[],
-  mountId?:number,support:number[],party:Mon[],pos:Point,coins:number,potions:number,wins:number,music:boolean,ambience:boolean,sfx:boolean,time:number,close:boolean,low:boolean,loot:number[],defeated:number[]}
+  slowBattle?:boolean,mountId?:number,support:number[],party:Mon[],pos:Point,coins:number,potions:number,wins:number,music:boolean,ambience:boolean,sfx:boolean,time:number,close:boolean,low:boolean,loot:number[],defeated:number[]}
 export type Effect={kind:string,caster?:Point,victim?:Fighter,scale?:number,targetScale?:number,source:Point,target:Point,age:number,life:number,id:number,label?:string,special?:boolean,move?:0|1|2}
 export const saveKey='wildkin/1'
 export class Game{
@@ -383,6 +383,15 @@ export class Game{
     const factor=this.boss(w)?1.05:bossReady(this.save.quests)?.94:.82
     return Math.max(base,Math.min(3+this.save.quests.index,Math.round(partyLevel*factor)))
   }
+  get battleRate(){return this.fight&&this.save.slowBattle ? .75 : 1}
+  private observing?:Fighter
+  get watched(){
+    return this.fight&&this.observing?.mon.hp?this.observing:undefined
+  }
+  watch(index:number){
+    const fighter=this.fight?.fighters[index]
+    this.observing=fighter?.mon.hp&&fighter!==this.watched?fighter:undefined
+  }
   battleStart=0
   private startBattle(wild:Wild){
     if(wild.away||!this.wild.includes(wild))return
@@ -390,6 +399,7 @@ export class Game{
     if(!team.length)return
     this.group=this.wild.filter(w=>w.group===wild.group&&!w.away)
     this.team=team
+    this.observing=undefined
     this.battleStart=this.time
     this.captureLog=[];this.recruit=undefined
     const size=team.length+this.group.length

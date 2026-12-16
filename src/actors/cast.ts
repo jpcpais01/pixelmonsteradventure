@@ -75,7 +75,7 @@ export class Cast {
     if(!tip)return
     const a=tip.id*16+12,v=this.studio.joints[i]
     const x=v[a],y=v[a+1],z=v[a+2],s=Math.sin(angle),c=Math.cos(angle)
-    return {x:x*s+z*c,y:.4539905*(s*z-c*x)-.8910065*y}
+    return {x:x*s+z*c,y:(this.batch[i].pitch??.4539905)*(s*z-c*x)-.8910065*y}
   }
 }
 let active:Cast|null|undefined

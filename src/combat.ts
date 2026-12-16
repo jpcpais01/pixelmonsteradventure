@@ -402,6 +402,13 @@ export class Battle {
     this.resolve()
   }
 
+  // Spectating never writes to the priority or the AI targeting state.
+  opponentOf(f: Fighter) {
+    const target = this.impacts.find(hit => hit.source === f && !hit.bolt && hit.target.mon.hp)?.target
+      ?? this.units.find(u => u === f)?.target
+    return target?.mon.hp ? target : undefined
+  }
+
   private resolve() {
     // Includes external removals such as a successful capture.
     if (!this.units.some(u => !u.side && u.mon.hp > 0)) this.result = 'lose'

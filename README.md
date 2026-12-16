@@ -77,6 +77,7 @@ Install Wildlands from the browser for the most screen space. The app requests f
 - Visit the ten stone compasses on the outer roads for coin rewards. Their stars turn mint on the map when discovered. Four lodges offer free rest along the route.
 - Open **Battle team** with the paw button or C. Select a portrait, then **Add to team** or **Swap in** to choose up to two supports. Promoting a support to leader puts the previous leader in its spot. Changes save immediately. **Details** shows techniques and lets you use a potion.
 - Approach a wild creature to battle its pack automatically. Tapping one, pressing E nearby or following a quest also starts combat immediately. The walking leader stays on the field and the selected supports join in. Keeper spells are equipped in advance through **Auto spells**. Esc pauses.
+- Teal circles mark allies and coral diamonds mark enemies. Tap either side’s portrait to highlight that creature and the opponent it is attacking. Tap the portrait again to clear the view. This has no effect on targeting, spells or Link. Tap **1×** to slow battles to **0.75×**, or tap again for normal speed. The speed preference saves after the fight.
 - Mend restores health, Rally boosts power and speed, and Bolt targets a vulnerable opponent. Link recruits the wild creature you tapped or approached at 30% health. New recruits wait in reserve. Tap their name on the victory card to open **Battle team**. Linking a species you own gives 25 coins. Unequip Link to fight without catching.
 - Each species has a basic attack and two abilities. In the field guide you can see their effects and recharge times. A teal ring indicates guard, green indicates roots and violet marks vulnerability.
 - Click the keeper portrait for class stats and abilities. Power affects damage, stamina improves healing, agility improves speed and defense reduces damage. Abilities unlock automatically at levels 20, 40 and 60. Leveling continues afterward.
@@ -100,6 +101,8 @@ The three keeper classes and all 22 creature forms use articulated meshes in `sr
 The keeper's running cycle in `src/runner.ts` drives both the articulated rig and the sprite fallback. Each step covers 36.8 world units. The heel and toe act as pivots during contact, and the knees solve toward each boot as the hips shift. Footsteps and dust use the same distance clock.
 
 The renderer batches visible poses into a nearest-filtered atlas with a fixed 256 × 256 cell per actor. At two samples per world unit, the model keeps the same pixel grid through camera movement and zoom. A height map aligned to the sun supplies moving ground shadows and self-shadowing. The ink pass uses normals, depth samples, neighbouring actors and six-tone material ramps to draw contact shading, metal highlights and coloured contours. Buildings and foliage use the existing world depth and fade rules. If WebGL 2 is unavailable or its context is lost, the original 16-direction sprites take over.
+
+The battle camera rises from 45° to 53–56° and follows the living fighters. Terrain, water, shadows and grass share the lens projection. Foreground canopies fade across the action and keep their outer branches. In group fights, ordinary damage shows as lost health on each bar. Watching a creature brings back numbers for its exchanges.
 
 Combat uses a fixed 60 Hz simulation, interpolated positions, and 16-direction art for all 33 techniques. Portraits use their own artwork. Fonts are bundled locally through Fontsource.
 
@@ -138,6 +141,7 @@ Run `npm run audio:plan` to see which files are present and what remains. The br
 | `npm run test:meadow` | Development | Check grass recovery for all four actor groups, placement, WebGL errors and population. |
 | `npm run test:motion` | Development | Check the companion on straight paths and turns across five refresh rates, including bridge and collision tests. |
 | `npm run test:campaign` | Development | Travel to every objective, fight all bosses, claim equipment and finish the story as each class. |
+| `npm run test:battle-view` | Development | Check camera pitch, portrait tracking, pace controls, KO handling and fallback rendering. Includes synthetic five-a-side battles without changing the three-creature party limit. |
 | `npm run test:encounter` | Development | Check camera continuity, keeper momentum and creature positions at 30, 60 and 120 Hz. Set `SHOTS` to save results and `CLIP=1` to capture the first 90 frames. |
 | `npm run test:team` | Development | Check roster editing, saved supports, automatic pack battles and targeting. |
 | `npm run test:play` | Production preview | Create a keeper, recruit a companion, claim gear, visit the market, reload offline, cross the river and test touch controls. |

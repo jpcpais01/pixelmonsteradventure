@@ -4,6 +4,7 @@ import {palette,meshVertex,meshFragment,screenVertex,resolveFragment} from './in
 export interface Look {
   travel?:Motion['travel']
   grounded?:boolean
+  pitch?:number
   bank?:number
   transition?:Transition
   site?:{x:number,y:number,scale:number}
@@ -60,7 +61,7 @@ function bindBounds(rig:Rig){
   }
   return boxes.filter(b=>Number.isFinite(b.min[0]))
 }
-const groundPitch=(look:Look)=>look.grounded?Math.SQRT1_2:.4539905
+const groundPitch=(look:Look)=>look.pitch??(look.grounded?Math.SQRT1_2:.4539905)
 function project(boxes:ReturnType<typeof bindBounds>,m:Float32Array,look:Look){
   const {angle}=look,depth=groundPitch(look)
   const s=Math.sin(angle),c=Math.cos(angle)

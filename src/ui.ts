@@ -17,6 +17,7 @@ import './mobileMenus.css'
 import './mobileHud.css'
 import './team.css'
 import './outcome.css'
+import './battle.css'
 import {paintMenu} from './gallery'
 import {Minimap} from './minimap'
 import {Game,starters,places} from './game'
@@ -147,8 +148,8 @@ function status(m:Mon){
 function formation(fighters:Fighter[],side:0|1){
   const cards=fighters.map(({mon:m,side:team,maxHP,boss},i)=>{
     if(team!==side)return ''
-    return `<div data-unit="${i}" class="fighter frame">${face(m)}<span class="meter-block">
-      ${boss?'<strong>'+boss+'</strong>':title(m)}${meter(m.hp,maxHP,side?'danger':'hp')}<span class="action"></span></span></div>`
+    return `<button type="button" data-do="watch${i}" aria-pressed="false" aria-label="Follow ${side?'enemy':'allied'} ${boss??nameOf(m)}" data-unit="${i}" class="fighter frame">${face(m)}<span class="meter-block">
+      ${boss?'<strong>'+boss+'</strong>':title(m)}${meter(m.hp,maxHP,side?'danger':'hp')}<span class="action"></span></span></button>`
   }).join('')
   return `<div class="formation ${side?'opponents':'allies'}" role="group" aria-label="${side?'Opponents':'Your companions'}">${cards}</div>`
 }
@@ -156,17 +157,28 @@ function trackFighter(f:Fighter,button:HTMLElement){
   const m=f.mon,max=f.maxHP,attacks=movesFor(m.id)
   const bar=button.querySelector<HTMLElement>('.meter span')!
   const label=button.querySelector('.action')!
-  let hp=-1,selected=false,lastMove='',until=0
+  let hp=-1,selected=false,watch=false,paired=false,lastMove='',until=0
   return (g:Game)=>{
     if(hp!==m.hp){
       hp=m.hp
       button.classList.toggle('out',!hp)
       bar.style.width=100*hp/max+'%'
-      button.title=(f.boss??nameOf(m))+' · '+hp+'/'+max+' HP'
+      button.title=(f.boss??nameOf(m))+' · '+hp+'/'+max+' HP · Tap to follow'
+      button.toggleAttribute('disabled',!hp)
     }
     if(f.side&&selected!==(g.target===f)){
       selected=g.target===f
       button.classList.toggle('focused',selected)
+    }
+    const watched=g.watched
+    if(watch!==(watched===f)){
+      watch=watched===f
+      button.setAttribute('aria-pressed',String(watch))
+    }
+    const opponent=!!watched&&g.fight?.opponentOf(watched)===f
+    if(paired!==opponent){
+      paired=opponent
+      button.classList.toggle('paired',paired)
     }
     if(f.state==='attack'){
       lastMove=attacks[f.move].name
@@ -179,6 +191,9 @@ function trackFighter(f:Fighter,button:HTMLElement){
       label.classList.toggle('casting',casting)
     }
   }
+}
+function paceButton(slow=false){
+  return `<button type="button" class="pace" data-do="pace" aria-label="Slow battle playback" aria-pressed="${slow}" title="Change battle speed">${slow?'0.75':'1'}×</button>`
 }
 function trackSpells(hud:HTMLElement){
   const label=hud.querySelector('.castingBar strong')!
@@ -322,7 +337,7 @@ export class UI{
         html=`<div class="tools">${tool('settings','gear','Pause (Esc)')}</div>`+
           formation(g.fight.fighters,0)+formation(g.fight.fighters,1)+
           `<div class="castingBar frame"><strong>Auto battle</strong>${g.keeper!.spells.map(spell=>
-            `<span data-spell="${spell}">${pic(spell)}<em></em></span>`).join('')}</div>`
+            `<span data-spell="${spell}">${pic(spell)}<em></em></span>`).join('')}${paceButton(s.slowBattle)}</div>`
       }else{
         html+=tracker(g)
         html+=btn('party',status(g.party[0]),'companion unit frame')
@@ -409,7 +424,7 @@ export class UI{
           ['map','Explore','Tap the ground, drag to steer or use WASD. Hold Shift to angle a step by 22.5°. Open the map with M.'],
           ['scroll','Follow the story','Tap the tracker to travel. Open the scroll with Q to read a chapter or claim gear.'],
           ['paw','Travel mounts','Open the map to choose Gale for flight or Rillhart for ground travel. Healthy mounts can carry you from reserve.'],
-          ['paw','Battle team','Open the paw button or press C. Pick a leader and up to two supports. Walk near a wild pack to battle automatically.'],
+          ['paw','Battle team','Pick a team with C or the paw. Tap a portrait to follow a fighter and its target. Tap 1× to slow the battle.'],
           ['link','Recruit a creature','Equip Link before a battle. Tap a wild creature to target it or approach the nearest one. Link catches it at 30% HP. A repeat link earns 25 coins.'],
           ['market','Visit Willow Market','Open the backpack with B to travel to town. Manage equipment with I and companions with C.']
         ].map(([icon,title,copy])=>`<div>${pic(icon)}<div><strong>${title}</strong><p>${copy}</p></div></div>`).join('')}
@@ -513,6 +528,18 @@ export class UI{
     }
     if(action==='close')return this.close()
     if(g.fight?.result)return
+    if(g.fight&&action==='pace'){
+      s.slowBattle=!s.slowBattle
+      const button=this.hud.querySelector<HTMLButtonElement>('.pace')!
+      button.textContent=g.battleRate+'×'
+      button.setAttribute('aria-pressed',String(s.slowBattle))
+      g.sound.play('tap')
+      return
+    }
+    if(g.fight&&action.startsWith('watch')){
+      g.watch(Number(action.slice(5)))
+      this.update();g.sound.play('tap');return
+    }
     if(/^equip[0-3]$/.test(action))return g.equipSpell(moves[i])
     if(action.startsWith('chapter')){
       this.chapter=Number(action.slice(7))

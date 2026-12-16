@@ -21,7 +21,7 @@ attribute vec3 position;
 attribute vec2 tex;
 attribute float light;
 uniform vec3 focus;
-uniform vec2 size;
+uniform vec4 view; // width, height, sin(pitch), cos(pitch)
 varying vec3 site;
 varying vec2 uv;
 varying float shade;
@@ -29,10 +29,10 @@ varying float haze;
 void main(){
   vec3 r=position-focus;
   float depth=dot(r.xy,vec2(${sn},${cs}));
-  vec2 projected=vec2(dot(r.xy,vec2(${cs},${-sn})),(r.z-depth)*0.70710678);
-  float nearward=(depth+r.z)*0.70710678;
+  vec2 projected=vec2(dot(r.xy,vec2(${cs},${-sn})),r.z*view.w-depth*view.z);
+  float nearward=depth*view.w+r.z*view.z;
   float f=1.0-nearward/${focal}.0;
-  gl_Position=vec4(2.0*projected/size,0.32-nearward/660.0,f);
+  gl_Position=vec4(2.0*projected/view.xy,0.32-nearward/660.0,f);
   uv=tex;site=position;
   shade=light;
   haze=clamp((-nearward-55.0)*.00057,0.0,0.56);
@@ -67,6 +67,7 @@ varying float shade;
 varying float haze;
 uniform sampler2D atlas;
 uniform float opacity;
+uniform vec3 clearing;
 uniform sampler2D pane;
 uniform float house;
 void main(){
@@ -78,21 +79,28 @@ void main(){
    vec4 gold=texture2D(pane,uv);
    result=mix(result,gold.rgb,gold.a*min(1.,sky.x*1.9+sky.y*.47));
  }
- gl_FragColor=vec4(result,opacity);
+ // The outside branches of a large tree can still frame the action
+ // even when its centre would otherwise cover a creature.
+ float alpha=opacity;
+ if(opacity<1. && clearing.z>0.){
+   vec2 delta=(gl_FragCoord.xy*clearing.xy-.5)*vec2(2.48,1.98);
+   alpha=mix(opacity,1.,clearing.z*smoothstep(.48,1.05,dot(delta,delta)));
+ }
+ gl_FragColor=vec4(result,alpha);
 }`
 type Img=HTMLCanvasElement
 type Material='ground'|'water'|'surface'|'foliage'|'detail'
-type Bounds={x0:number,x1:number,y0:number,y1:number,back:number}
+type Bounds={x0:number,x1:number,d0:number,d1:number,z0:number,z1:number}
 type Patch=Bounds & {start:number,count:number}
 type Section=Patch & {texture:WebGLTexture,prop?:Prop}
-const bounds=():Bounds=>({x0:Infinity,x1:-Infinity,y0:Infinity,y1:-Infinity,back:Infinity})
-// The camera only translates. Store bounds in the camera axes once so
-// culling includes tall treetops and the actual slope of each ground patch.
+const bounds=():Bounds=>({x0:Infinity,x1:-Infinity,d0:Infinity,d1:-Infinity,z0:Infinity,z1:-Infinity})
+// Store depth and elevation separately so changing the pitch while
+// entering a fight never clips a canopy or the edge of a ground patch.
 function include(a:Bounds,x:number,y:number,z:number){
-  const u=x*cs-y*sn,d=x*sn+y*cs,v=(d-z)*Math.SQRT1_2
+  const u=x*cs-y*sn,d=x*sn+y*cs
   a.x0=Math.min(a.x0,u);a.x1=Math.max(a.x1,u)
-  a.y0=Math.min(a.y0,v);a.y1=Math.max(a.y1,v)
-  a.back=Math.min(a.back,(d+z)*Math.SQRT1_2)
+  a.d0=Math.min(a.d0,d);a.d1=Math.max(a.d1,d)
+  a.z0=Math.min(a.z0,z);a.z1=Math.max(a.z1,z)
 }
 const quadIndex=[0,1,2,0,2,3]
 
@@ -118,6 +126,7 @@ export class Scene{
   nextWave=0
   private lamps=new Map<WebGLTexture,WebGLTexture>()
   private house:WebGLUniformLocation
+  private clearing:WebGLUniformLocation
   alpha:WebGLUniformLocation
   focus:WebGLUniformLocation
   size:WebGLUniformLocation
@@ -129,7 +138,7 @@ export class Scene{
   private waveFocus:WebGLUniformLocation
   private waveSize:WebGLUniformLocation
   private waveTime:WebGLUniformLocation
-  private drawn={x:Infinity,y:Infinity,z:Infinity,w:0,h:0}
+  private drawn={pitchSin:0,pitchCos:0,x:Infinity,y:Infinity,z:Infinity,w:0,h:0}
   private lastTime=0
   private fading=new Map<Prop,number>()
   private translucent:Section[]=[]
@@ -159,18 +168,19 @@ export class Scene{
     const program=this.program=compile(fragment)
     this.ground=compile(groundShader)
     this.groundFocus=gl.getUniformLocation(this.ground,'focus')!
-    this.groundSize=gl.getUniformLocation(this.ground,'size')!
+    this.groundSize=gl.getUniformLocation(this.ground,'view')!
     this.sharpness=gl.getUniformLocation(this.ground,'sharpness')!
     this.current=compile(waterShader)
     this.waveFocus=gl.getUniformLocation(this.current,'focus')!
-    this.waveSize=gl.getUniformLocation(this.current,'size')!
+    this.waveSize=gl.getUniformLocation(this.current,'view')!
     this.waveTime=gl.getUniformLocation(this.current,'time')!
     gl.useProgram(program)
     gl.uniform1i(gl.getUniformLocation(program,'pane'),3)
     this.house=gl.getUniformLocation(program,'house')!
     this.alpha=gl.getUniformLocation(program,'opacity')!
+    this.clearing=gl.getUniformLocation(program,'clearing')!
     this.focus=gl.getUniformLocation(program,'focus')!
-    this.size=gl.getUniformLocation(program,'size')!
+    this.size=gl.getUniformLocation(program,'view')!
     this.buffer=gl.createBuffer()!
     gl.bindBuffer(gl.ARRAY_BUFFER,this.buffer)
     for(let i=0;i<3;i++)gl.enableVertexAttribArray(i)
@@ -423,7 +433,7 @@ export class Scene{
     const gl=this.gl,program=this.current
     gl.useProgram(program)
     gl.uniform3f(this.waveFocus,l.x,l.y,l.z)
-    gl.uniform2f(this.waveSize,l.w,l.h)
+    gl.uniform4f(this.waveSize,l.w,l.h,l.pitchSin,l.pitchCos)
     gl.uniform1f(this.waveTime,time)
     gl.bindTexture(gl.TEXTURE_2D,this.water.texture)
     gl.depthMask(false)
@@ -436,9 +446,10 @@ export class Scene{
   private v=0
   private d=0
   private visible(a:Bounds){
-    const scale=1+(this.d-a.back)/focal
+    const {pitchSin:s,pitchCos:c}=this.drawn
+    const scale=1+(this.d-a.d0*c-a.z0*s)/focal
     const hw=this.drawn.w*.5*scale+2,hh=this.drawn.h*.5*scale+2
-    return scale>0&&a.x1>=this.u-hw&&a.x0<=this.u+hw&&a.y1>=this.v-hh&&a.y0<=this.v+hh
+    return scale>0&&a.x1>=this.u-hw&&a.x0<=this.u+hw&&a.d1*s-a.z0*c>=this.v-hh&&a.d0*s-a.z1*c<=this.v+hh
   }
 
   private advanceFade(target:Set<Prop>,time:number){
@@ -463,7 +474,7 @@ export class Scene{
     // Keep the last frame once camera easing has settled below a small
     // fraction of a physical pixel. Any accumulated drift invalidates it.
     const eps=.025*l.w/width
-    const stationary=!changed&&sameSize&&camera.w===l.w&&camera.h===l.h&&
+    const stationary=!changed&&sameSize&&camera.pitchSin===l.pitchSin&&camera.w===l.w&&camera.h===l.h&&
        Math.abs(camera.x-l.cx)<eps&&Math.abs(camera.y-l.cy)<eps&&Math.abs(camera.z-l.cz)<eps
     if(stationary&&this.grass.cached){
       if(time>=this.nextGrass){
@@ -479,8 +490,9 @@ export class Scene{
     camera.x=l.cx;camera.y=l.cy;camera.z=l.cz;camera.w=l.w;camera.h=l.h
     const depth=l.cx*sn+l.cy*cs
     this.u=l.cx*cs-l.cy*sn
-    this.v=(depth-l.cz)*Math.SQRT1_2
-    this.d=(depth+l.cz)*Math.SQRT1_2
+    camera.pitchSin=l.pitchSin;camera.pitchCos=l.pitchCos
+    this.v=depth*l.pitchSin-l.cz*l.pitchCos
+    this.d=depth*l.pitchCos+l.cz*l.pitchSin
     const gl=this.gl
     if(!sameSize){
       this.surface.width=width;this.surface.height=height
@@ -489,7 +501,7 @@ export class Scene{
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
     gl.useProgram(this.ground)
     gl.uniform3f(this.groundFocus,l.cx,l.cy,l.cz)
-    gl.uniform2f(this.groundSize,l.w,l.h)
+    gl.uniform4f(this.groundSize,l.w,l.h,l.pitchSin,l.pitchCos)
     gl.uniform2f(this.sharpness,Math.max(1,width/l.w*.8),Math.max(1,height/l.h*.6))
     this.bind(this.buffer)
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,this.patchesIndex)
@@ -525,7 +537,9 @@ export class Scene{
     gl.useProgram(this.program)
     gl.uniform1f(this.house,0)
     gl.uniform3f(this.focus,l.cx,l.cy,l.cz)
-    gl.uniform2f(this.size,l.w,l.h);gl.uniform1f(this.alpha,1)
+    gl.uniform4f(this.size,l.w,l.h,l.pitchSin,l.pitchCos);gl.uniform1f(this.alpha,1)
+    const battle=Math.min(1,Math.max(0,(l.pitchSin-Math.SQRT1_2)*11))
+    gl.uniform3f(this.clearing,1/width,1/height,battle)
     this.bind(this.propBuffer)
     const flush=()=>{
       if(multi&&n>1)multi.multiDrawArraysWEBGL(gl.TRIANGLES,starts,0,counts,0,n)
@@ -559,7 +573,8 @@ export class Scene{
         gl.colorMask(true,true,true,true)
         gl.depthFunc(gl.EQUAL)
         const t=this.fading.get(s.prop!)!
-        const range=s.prop?.kind==='ruin'||s.prop?.kind==='stall' ? .47 : .80
+        const normal=s.prop?.kind==='ruin'||s.prop?.kind==='stall' ? .47 : .80
+        const range=normal+(.93-normal)*battle
         gl.uniform1f(this.alpha,1-range*t*t*(3-2*t))
         gl.drawArrays(gl.TRIANGLES,s.start,s.count)
         gl.depthFunc(gl.LEQUAL)

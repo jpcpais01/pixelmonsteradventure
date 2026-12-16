@@ -409,3 +409,23 @@ test('Mirror Shoal echoes from the marked target to clustered opponents only onc
   assert.ok(first.mon.hp<near.mon.hp && near.mon.hp<near.maxHP)
   assert.equal(far.mon.hp,far.maxHP)
 })
+
+test('observing a ten-creature fight at reduced speed preserves decisions and outcomes', () => {
+  function run(watch) {
+    const team=(ids,x)=>ids.map((id,i)=>spawn(id,x,46*(i-2)))
+    const events=[]
+    const sim=new Battle(team([0,2,3,7,9],-55),team([5,4,8,6,10],55),open,
+      e=>events.push([e.kind,e.move,e.source.mon.id,e.target.mon.id,e.amount]),1,seed())
+    const fps=watch?80:60
+    for(let i=0;i<fps*6;i++){
+      sim.update(1/fps)
+      if(watch)for(const f of sim.fighters){
+        const foe=sim.opponentOf(f)
+        if(foe)assert.ok(foe.mon.hp&&foe.side!==f.side)
+      }
+    }
+    assert.ok(events.length>25)
+    return [events,sim.fighters.map(f=>[f.mon.hp,f.x,f.y])]
+  }
+  assert.deepEqual(run(true),run(false))
+})

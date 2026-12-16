@@ -119,7 +119,8 @@ function tick(now:number){
   queued=false
   if(document.hidden||g.pane)return
   requestFrame()
-  const dt=clock.tick(now,g.save.low)
+  // Share one time scale across physics, animation and camera easing.
+  const dt=clock.tick(now,g.save.low)*g.battleRate
   if(!dt)return
   simulate(dt,g)
   r.paint(dt)

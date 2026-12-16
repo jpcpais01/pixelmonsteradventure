@@ -1,3 +1,4 @@
+import {BattleView} from './battleView'
 import {keeperScale,keeperCycle} from './runner'
 import {circles} from './outlands'
 import {needed} from './quests'
@@ -13,7 +14,7 @@ import type {Character} from './progression'
 import {starterPortrait} from './starterPortraits'
 import {wildPortrait} from './wildPortraits'
 import {Scene} from './scene'
-import {Lens,floor,cs,sn,tilt,spans} from './depth'
+import {Lens,floor,cs,sn,spans} from './depth'
 import {deck} from './props'
 import {bridgeFront} from './structures'
 import type {Quad} from './mesh'
@@ -77,6 +78,7 @@ export class Renderer{
   private center={x:0,y:0}
   private aim={x:0,y:0,z:0}
   private reduced=matchMedia('(prefers-reduced-motion: reduce)')
+  private battleView=new BattleView()
   private labelOffsets=new WeakMap<Effect,Point>()
   private occlusion=new WeakMap<Point,number>()
   rail:Parameters<Quad>[1][]=[]
@@ -108,6 +110,10 @@ export class Renderer{
   private battleWidth=0
   private battleHeight=0
   private framing=0
+  private opening=0
+  private spread=0
+  private viewBattle:Game['fight']=null
+  private battleAnchor={x:0,y:0}
   private get battleMix(){return this.framing*this.framing*(3-2*this.framing)}
   private wideBuffer=false
   get closeView(){return this.game.save.close&&!this.game.starter}
@@ -145,27 +151,58 @@ export class Renderer{
     const wide=!!g.fight||this.framing>0
     if(wide!==this.wideBuffer)this.buffers(wide)
     const mix=this.battleMix
-    const zoom=this.scene?1:1+(flight?.height??0)*(this.reduced.matches?.13:.24)
+    const count=g.fight?.fighters.length??0
+    if(g.fight&&g.fight!==this.viewBattle){
+      this.opening=count>6?13:count>3?11:8
+      this.spread=0
+      this.battleAnchor={x:g.hero.x,y:g.hero.y}
+    }
+    this.viewBattle=g.fight
+    this.lens.pitch(45+mix*this.opening)
+    const zoom=(1+mix*this.spread)*(this.scene?1:1+(flight?.height??0)*(this.reduced.matches?.13:.24))
     this.w=(this.groundWidth+(this.battleWidth-this.groundWidth)*mix)*zoom
     this.h=(this.groundHeight+(this.battleHeight-this.groundHeight)*mix)*zoom
     this.scale=screenBox.width/this.w
     let x=g.hero.x,y=g.hero.y+(g.starter?(screenBox.height<680?18:4):-7)
     const fieldX=x,fieldY=y
     if(g.fight){
-      // Frame the extents of the skirmish, including the keeper on the flank.
+      // Frame the action in camera axes. Compensate for slopes and allow
+      // the keeper to step out to a flank without dragging the entire shot.
       const c=this.scene?cs:1,s=this.scene?sn:0
-      let left=x*c-y*s,right=left,top=x*s+y*c,bottom=top
+      const cot=this.scene?this.lens.pitchCos/this.lens.pitchSin:0
+      const z=floor(x,y)
+      let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity
       for(const fighter of g.fight.fighters){
         if(!fighter.mon.hp)continue
-        const a=g.fight.position(fighter),u=a.x*c-a.y*s,v=a.x*s+a.y*c
+        const a=g.fight.position(fighter),u=a.x*c-a.y*s
+        const v=a.x*s+a.y*c+(z-floor(a.x,a.y))*cot
         left=Math.min(left,u);right=Math.max(right,u)
         top=Math.min(top,v);bottom=Math.max(bottom,v)
       }
-      const u=(left+right)/2,v=(top+bottom)/2
-      x+=(u*c+v*s-x)*mix;y+=(v*c-u*s-y)*mix
+      if(left<=right){
+        const u=(left+right)/2,v=(top+bottom)/2
+        const keep=(d:number,margin:number)=>Math.sign(d)*Math.max(0,Math.abs(d)-margin)
+        const height=this.scene?this.lens.pitchSin:1
+        const du=keep(x*c-y*s-u,this.battleWidth*.32)
+        const dv=keep(x*s+y*c-v,this.battleHeight*.31/height)
+        // Ease outward when a skirmish spreads. Hold that framing through
+        // knockouts so a retreat or a dash never causes zoom pumping.
+        const spanX=right-left+Math.abs(du),spanY=(bottom-top+Math.abs(dv))*height
+        const fit=Math.min(.39,Math.max((spanX+96)/(this.battleWidth*.77),
+          (spanY+128)/(this.battleHeight*.84))-1)
+        this.spread+=Math.max(0,fit-this.spread)*(1-Math.exp(-dt*3))
+        const ax=(u+du*.5)*c+(v+dv*.5)*s,ay=(v+dv*.5)*c-(u+du*.5)*s
+        const damp=1-Math.exp(-dt*5.5)
+        const anchor=this.battleAnchor
+        anchor.x+=(ax-anchor.x)*(1-mix+mix*damp)
+        anchor.y+=(ay-anchor.y)*(1-mix+mix*damp)
+      }
+    }
+    if(mix&&g.pane!=='lose'){
+      x+=(this.battleAnchor.x-x)*mix;y+=(this.battleAnchor.y-y)*mix
     }
     if(this.scene){
-      const offset=g.starter?(screenBox.height<680?19:2):g.fight?11-55*mix:11
+      const offset=g.starter?(screenBox.height<680?19:2):11-33*mix
       x+=sn*offset;y+=cs*offset
     }
     if(!this.close&&(!g.fight||mix<1)&&fieldX>850){
@@ -252,13 +289,15 @@ export class Renderer{
     const {night:dark,amber}=daylight(g.save.time)
     const low=g.save.low||this.reduced.matches
     const ride=g.flight?.sample()
-    const shake=low?0:g.shake*10
+    const shake=low?0:g.shake*(g.fight?3:10)
     if(this.scene&&dt>0&&shake){
       // Move the entire view together, including the terrain and shadows.
       this.lens.cx+=shake*sin(t*70)
       this.lens.cy+=shake*cos(t*90)
     }
     const fieldAlpha=1-this.battleMix
+    const crowded=(g.fight?.fighters.length??0)>3
+    this.battleView.layout(g,f=>this.at(f),dt,this.y)
     const x=this.x,y=this.y
     const px=this.view.width/this.w,py=this.view.height/this.h
     p.setTransform(this.view.width/this.w,0,0,this.view.height/this.h,0,0);p.clearRect(0,0,this.w,this.h)
@@ -267,11 +306,23 @@ export class Renderer{
       const fade=new Set<Prop>()
       const visibleWild=g.starter||!fieldAlpha?[]:g.wild.filter(w=>!w.away&&(!g.fight||!g.group.includes(w))&&dist(w,g.hero)<685)
       const nearbyWild=visibleWild.filter(w=>dist(w,g.hero)<128)
-      const members=ride&&ride.height>.28?[]:[g.hero,...(g.fight?.fighters??(g.starter?[]:[g.pet,...nearbyWild]))].map(a=>this.at(a))
+      const members=ride&&ride.height>.28?[]:[g.hero,...(g.fight?.fighters.filter(f=>f.mon.hp)??(g.starter?[]:[g.pet,...nearbyWild]))].map(a=>this.at(a))
+      // Include the gaps crossed by projectiles and the space above
+      // shoulders. A little lead time lets crowns fade before a rush.
+      if(g.fight){
+        const n=members.length
+        for(let i=1;i<n;i++)for(let j=i+1;j<n;j++){
+          const a=members[i],b=members[j]
+          if(dist(a,b)<68)continue
+          members.push({x:(a.x+b.x)*.5,y:(a.y+b.y)*.5,scale:(a.scale+b.scale)*.5})
+        }
+      }
       for(const a of g.world.blockers){
         if(Math.abs(a.x-g.hero.x)>800||Math.abs(a.y-g.hero.y)>820)continue
         const base=this.at(a)
-        if(members.some(m=>m.y<base.y-2&&m.y>base.y-a.h*base.scale-15&&Math.abs(m.x-base.x)<a.w*base.scale*.48))fade.add(a)
+        const pad=this.battleMix*base.scale
+        if(members.some(m=>m.y<base.y-2+pad*48&&m.y>base.y-a.h*base.scale-15-pad*24&&
+          Math.abs(m.x-base.x)<a.w*base.scale*.48+pad*30))fade.add(a)
         else this.blockers.push({x:base.x,y:base.y,w:a.w*.46*base.scale,h:a.h*base.scale})
       }
       const actors:(Point & {shock?:number})[]=[g.hero]
@@ -300,6 +351,14 @@ export class Renderer{
     else p.translate(-x+shake*sin(t*70),-y+shake*cos(t*90))
     if(!this.scene)p.drawImage(g.world.p.canvas,-W,-H)
     if(x+this.w>830)coastalAir(p,g,this.scene?this.lens:undefined,x,y,t,dark,low)
+    if(this.battleMix&&this.scene){
+      // A restrained falloff behind the cast keeps the forest visible.
+      const r=this.w*.57
+      const shade=p.createRadialGradient(x+this.w*.5,y+this.h*.5,r*.22,x+this.w*.5,y+this.h*.5,r)
+      shade.addColorStop(0,'#10173526');shade.addColorStop(1,'#0a142d75')
+      p.globalAlpha=this.battleMix*(1-dark*.43)
+      p.fillStyle=shade;p.fillRect(x,y,this.w,this.h);p.globalAlpha=1
+    }
     const visibility=(obj:Point,hidden:boolean)=>{
       const target=hidden?0:1,alpha=this.occlusion.get(obj)??target
       const next=alpha+Math.sign(target-alpha)*Math.min(Math.abs(target-alpha),dt*6)
@@ -377,12 +436,13 @@ export class Renderer{
     }
     for(const e of g.effects)if(e.kind==='damage'){
       const target=this.at(e.target)
-      impact(p,{...e,source:this.at(e.source),target,targetScale:target.scale*actorScale(e.victim)},true,low)
+      impact(p,{...e,source:this.at(e.source),target,targetScale:target.scale*actorScale(e.victim)},true,low,crowded?.75:1)
     }
     // Keep cast silhouettes below every actor, including overlapping fighters.
     const cast:{y:number,draw:()=>void}[]=[]
     const actors=actorCast()
     if(actors)actors.batch.length=0
+    const watched=g.watched,opponent=watched&&g.fight?.opponentOf(watched)
     const shadows:(()=>void)[]=[]
     const entity=(a:Point,id:number,angle:number,state:'idle'|'walk'|'attack'|'hit',time:number,evo=false,scale=1,starter=false,move:0|1|2|3=0,alpha=1,boss?:string)=>{
       // Preserve the field rig's pose blending, foot phase and orientation.
@@ -414,7 +474,7 @@ export class Renderer{
           const dx=cos(angle),dy=sin(angle)
           // The 3D keeper projects actual forward and lateral distances
           // onto the same ground plane as the camera.
-          const compress=actors&&id===-1?1:tilt
+          const compress=actors&&id===-1?1:this.lens.pitchSin
           angle=Math.atan2(compress*(sn*dx+cs*dy),cs*dx-sn*dy)
         }
         // Follow the shortest arc, including turns through north. A quick
@@ -457,16 +517,17 @@ export class Renderer{
       const keeper=id===-1||!!stag?.mount
       const character=keeper?g.save.character:undefined
       const gear=keeper?g.save.gear:undefined
-      const tint=starter||!this.scene?undefined:{night:dark*(id===0?.48:id===-1?.74:.88),shade,warmth:Math.min(1,amber*.52+warm*dark)}
+      const mute=watched&&'side' in origin&&origin!==watched&&origin!==opponent
+      const tint=starter||!this.scene?undefined:{night:dark*(id===0?.48:id===-1?.74:.88),shade:mute?Math.min(1,shade+.48):shade,warmth:Math.min(1,amber*.52+warm*dark)}
       // Follow the terrain tangent on slopes and over the bridge crown.
       // Height in the painted silhouette is measured along the screen axis.
       const rise=40
       const endX=origin.x+sun.x*rise,endY=origin.y+sun.y*rise
       const slope=Math.max(-.3,Math.min(.3,(floor(endX,endY)-footZ)/rise))
       const dx=this.scene?cs*sun.x-sn*sun.y:sun.x
-      const dy=this.scene?tilt*(sn*sun.x+cs*sun.y-slope):sun.y
+      const dy=this.scene?this.lens.pitchSin*(sn*sun.x+cs*sun.y)-this.lens.pitchCos*slope:sun.y
       const length=1.13/(1+slope)
-      const slot=actors?.add({id,angle,time,state:stag?'wings':state,travel:stag,evo,skill:move,tint,bank,grounded:id===-1&&!!this.scene,site:alpha>.98?{x,y,scale}:undefined},actor,dt,character,gear)??0
+      const slot=actors?.add({id,angle,time,state:stag?'wings':state,travel:stag,evo,skill:move,tint,bank,pitch:this.scene?(id===-1?this.lens.pitchSin:.4539905+.10*this.battleMix):undefined,site:alpha>.98?{x,y,scale}:undefined},actor,dt,character,gear)??0
       shadows.push(()=>{
         p.save()
         p.translate(x,y)
@@ -475,7 +536,7 @@ export class Renderer{
         if(actors){
           // The light map already projects the pose onto level ground.
           // Only shear the receiver to follow the local terrain gradient.
-          p.transform(1,0,-dx*slope,1-slope,0,0)
+          p.transform(1,0,-dx*slope,(1-slope)*this.lens.pitchSin*Math.SQRT2,0,0)
           actors.studio.draw(p,slot,0,0,scale,true)
         }else{
           p.transform(.92,0,-dx*length,-dy*length,0,0)
@@ -490,7 +551,7 @@ export class Renderer{
         p.restore()
       })
       cast.push({y:a.y,draw:()=>{
-        p.globalAlpha=alpha
+        p.globalAlpha=alpha*(mute&&!actors?.82:1)
         if(id===0){
           const flame=actors?.light(slot)
           const side=cos(angle),back=sin(angle)<0
@@ -575,14 +636,6 @@ export class Renderer{
     const summon=arrival*arrival*(3-2*arrival)
     if(g.fight)for(let f of g.fight.fighters){
       if(!f.mon.hp)continue
-      const q=this.at(f)
-      p.globalAlpha=summon
-      if(f===g.target)ring(p,q.x,q.y,21,'#ff5341',7)
-      if(!f.side&&g.fight.buffTime>0)ring(p,q.x,q.y,18,'#fff273',8)
-      if(f.rootTime>0)ring(p,q.x,q.y,15,'#99dc49',4)
-      if(f.guardTime>0)ring(p,q.x,q.y,23,'#62f4eb',6)
-      if(f.markTime>0)ring(p,q.x,q.y,19,'#efa0ff',5)
-      p.globalAlpha=1
       const appear=f.field?1:summon
       const size=f.boss?1.28:f.mon===g.party[0]?1.12:1
       entity(f,f.mon.id,f.angle,f.state,f.time,!!f.boss||evolved(f.mon),size,false,f.move,appear,f.boss)
@@ -593,6 +646,20 @@ export class Renderer{
     }
     if(actors)actors.studio.render(actors.batch)
     for(const draw of shadows)draw()
+    // Put broad spell wakes behind the bodies in group fights. Impact
+    // sparks still land in front, so the recipient stays identifiable.
+    const behind=(e:Effect)=>crowded&&e.kind==='attack'&&!!e.move
+    const drawEffect=(e:Effect)=>{
+      const source=this.at(e.source),target=this.at(e.target)
+      const caster=e.caster?this.at(e.caster):undefined
+      const scale=(caster?.scale??1)*actorScale(e.caster)
+      const important=this.battleView.important(e)
+      const strength=g.watched?(important?1:.4):crowded?(e.move?.86:.74):1
+      effect(p,{...e,source,target,caster,scale,targetScale:target.scale*actorScale(e.victim??e.target)},low,strength)
+      return {target,important}
+    }
+    for(const e of g.effects)if(behind(e))drawEffect(e)
+    if(g.fight)this.battleView.ground(p,summon)
     // Cut the front rail out of the actor layer, exposing the actual
     // textured geometry beneath. Keep nearby shadows off the post caps.
     if(this.scene)for(const span of spans){
@@ -639,26 +706,12 @@ export class Renderer{
     }
     while(k<cast.length)cast[k++].draw()
     if(ride&&!ride.land&&g.flight)paintFlight(p,g,g.flight,ride,this.scene?this.lens:undefined,x,y,dark,amber,low)
-    if(g.fight)for(let f of g.fight.fighters){
-      if(!f.mon.hp)continue
-      const q=this.at(f),u=0,v=0
-      p.save();p.globalAlpha=summon;p.translate(q.x,q.y-(f.boss?94:evolved(f.mon)?62:51)*q.scale)
-      rect(p,'#19152c',u-17,v,34,5)
-      rect(p,'#412f48',u-16,v+1,32,3)
-      rect(p,f.side?'#ff6463':'#73ec87',u-16,v+1,32*f.mon.hp/f.maxHP,3)
-      if(f.guardTime>0)rect(p,'#66f8ec',u-16,v+5,32*f.guardTime/3,1)
-      if(f.markTime>0)rect(p,'#ef93ff',u-16,v-1,32*f.markTime/4,1)
-      if(f===g.target)pointer(p,u,v-12)
-      p.restore()
-    }
     const labels:{x:number,y:number,half:number,e:Effect}[]=[]
     for(const e of g.effects){
       if(e.kind==='step')continue
-      const source=this.at(e.source),target=this.at(e.target)
-      const caster=e.caster?this.at(e.caster):undefined
-      const scale=(caster?.scale??1)*actorScale(e.caster)
-      effect(p,{...e,source,target,caster,scale,targetScale:target.scale*actorScale(e.victim??e.target)},low)
-      if(!e.label)continue
+      if(behind(e))continue
+      const {target,important}=drawEffect(e)
+      if(!e.label||!important||e.kind==='buff')continue
       // Give simultaneous hits separate lanes. Keep the chosen lane as
       // earlier hits fade so the label never snaps back to the center.
       const half=Math.max(11,e.label.length*(e.special?4.7:3.9))
@@ -670,7 +723,7 @@ export class Renderer{
         let cost=Infinity
         for(const row of [0,-19,19,-38])for(const dx of [0,32,-32,58,-58]){
           const u=target.x+dx,v=base+row
-          let score=Math.abs(dx)+Math.abs(row)*1.25
+          let score=Math.abs(dx)+Math.abs(row)*1.25+this.battleView.labelCost(u,v-lift,half)
           if(u-half<x||u+half>x+this.w||v<y+43)score+=500
           if(v<y+80&&(u<x+135||u>x+this.w-135||Math.abs(u-x-this.w/2)<34))score+=90
           for(const l of labels)if(Math.abs(l.x-u)<l.half+half&&Math.abs(l.y-v+lift)<18)score+=130
@@ -680,7 +733,8 @@ export class Renderer{
       }
       labels.push({x:target.x+shift.x,y:Math.max(y+18,base+shift.y-lift),half,e})
     }
-    for(const l of labels)combatText(p,l.e,l.x,l.y,low)
+    if(g.fight)this.battleView.bars(p,summon,g.fight.buffTime>0)
+    for(const l of labels)if(!crowded||!this.battleView.labelCost(l.x,l.y,l.half))combatText(p,l.e,l.x,l.y,low)
     if(g.starter){
       const a=this.startAt(g.selected)
       pointer(p,a.x,a.y-(starters[g.selected].mon.id===1?74:61)+sin(t*4)*2)
@@ -756,7 +810,7 @@ function textRise(e:Effect){
   return 22*(1-(1-e.age/e.life)**3)
 }
 
-function effect(p:Ctx,e:Effect,low:boolean){
+function effect(p:Ctx,e:Effect,low:boolean,strength:number){
   let a=e.age/e.life,x=e.target.x,y=e.target.y-15
   const charge=e.kind==='link'||e.kind==='summon',c=charge?'#6dfaff':e.kind==='heal'?'#72ff90':e.kind==='buff'?'#ffbe3e':e.kind==='dodge'?'#cffaff':e.kind==='bolt'?'#af84ff':colors[e.id]
   if(e.kind==='healArc'||e.kind==='buffArc'){
@@ -771,10 +825,10 @@ function effect(p:Ctx,e:Effect,low:boolean){
     }
     p.globalAlpha=1
   }else if(['attack','bolt','link'].includes(e.kind)){
-    projectile(p,e)
+    p.globalAlpha=strength;projectile(p,e);p.globalAlpha=1
   }else{
     const alpha=Math.min(1,(1-a)*4,e.kind==='summon'?a*6:1)
-    if(e.kind==='damage')impact(p,e,false,low)
+    if(e.kind==='damage')impact(p,e,false,low,strength)
     else if(e.kind==='dodge'){
       const dir=e.source.x>x?1:-1
       for(let i=0;i<3;i++){
@@ -788,7 +842,7 @@ function effect(p:Ctx,e:Effect,low:boolean){
       p.globalAlpha=alpha
       if(!ko)ring(p,x,e.target.y,r,c)
       if(charge)ring(p,x,y+12-a*44,18,c)
-      const n=low?6:14
+      const n=low?6:strength<1?8:14
       for(let i=0;i<n;i++){
         const angle=i*2.4+a*1.7
         const radius=ko?r:scale*(12+i%4*3)
@@ -806,7 +860,7 @@ function effect(p:Ctx,e:Effect,low:boolean){
 function combatText(p:Ctx,e:Effect,x:number,y:number,low:boolean){
   const a=e.age/e.life
   p.globalAlpha=Math.min(1,(1-a)*4)
-  const size=(e.special?20:16)+(low?0:round(4*Math.max(0,1-7*a)))
+  const size=(e.special?17:15)+(low?0:round(2*Math.max(0,1-7*a)))
   p.font=`${size}px "Jersey 10"`;p.lineWidth=3;p.strokeStyle='#211532';p.textAlign='center'
   p.fillStyle=e.kind==='heal'?'#86ffb5':e.kind==='buff'?'#ffcf68':e.kind==='dodge'?'#cffaff':e.special?'#ffe846':'white'
   p.strokeText(e.label!,round(x),round(y));p.fillText(e.label!,round(x),round(y))

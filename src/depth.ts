@@ -39,22 +39,27 @@ export function floor(x:number,y:number){
 }
 export class Lens{
   cx=0;cy=0;cz=0;w=1;h=1
+  pitchSin=tilt;pitchCos=tilt
+  pitch(degrees:number){
+    const radians=degrees*Math.PI/180
+    this.pitchSin=sin(radians);this.pitchCos=cos(radians)
+  }
   focus(x:number,y:number,w:number,h:number){
     this.cx=x;this.cy=y;this.cz=floor(x,y);this.w=w;this.h=h
   }
   project(x:number,y:number,z=floor(x,y)){
     const u=x-this.cx,v=y-this.cy,d=sn*u+cs*v,b=z-this.cz
-    const scale=focal/(focal-tilt*(d+b))
-    return {x:this.w*.5+(cs*u-sn*v)*scale,y:this.h*.5+tilt*(d-b)*scale,scale}
+    const scale=focal/(focal-this.pitchCos*d-this.pitchSin*b)
+    return {x:this.w*.5+(cs*u-sn*v)*scale,y:this.h*.5+(this.pitchSin*d-this.pitchCos*b)*scale,scale}
   }
   unproject(x:number,y:number):Point{
     // Ray/height-field intersection, stepping down from the highest landscape.
-    const u=x-this.w*.5,v=(y-this.h*.5)/tilt
+    const u=x-this.w*.5,v=(y-this.h*.5)/this.pitchSin
     let lo=-52,hi=155,wx=0,wy=0
     for(let i=0;i<15;i++){
       const z=(lo+hi)*.5,b=z-this.cz
-      const f=(focal-2*b*tilt)/(focal+v*tilt)
-      const d=v*f+b
+      const f=(focal-b/this.pitchSin)/(focal+v*this.pitchCos)
+      const d=v*f+b*this.pitchCos/this.pitchSin
       wx=this.cx+cs*u*f+sn*d;wy=this.cy-sn*u*f+cs*d
       if(floor(wx,wy)>z)lo=z
       else hi=z

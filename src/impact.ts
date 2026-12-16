@@ -8,10 +8,10 @@ const {min,max,atan2,PI}=Math
 
 /** One trajectory in two passes. The shadow lands at the same pixel as
  * its shard even when a moving camera changes the projection mid-flight. */
-export function impact(p:Ctx,e:Effect,ground:boolean,low:boolean){
+export function impact(p:Ctx,e:Effect,ground:boolean,low:boolean,strength=1){
   const t=e.age/e.life,id=e.id,pal=palettes[id]
   const heavy=e.move||e.special||id===keeperBolt
-  const size=heavy?1:.66
+  const size=(heavy?1:.66)*Math.sqrt(strength)
   const angle=atan2(e.target.y-e.source.y,e.target.x-e.source.x)
   const wave=1-(1-t)**4,r=(heavy?37:23)*wave
   p.save()
@@ -22,7 +22,7 @@ export function impact(p:Ctx,e:Effect,ground:boolean,low:boolean){
     // Reflected light, then a short-lived mark on the ground plane.
     p.scale(1,.54)
     glow(0,0,26+r,p,pal[3],.65*(1-t)**3)
-    p.globalAlpha=.5*(1-t)
+    p.globalAlpha=strength*.5*(1-t)
     if(id===0||id===5||id===keeperBolt){
       oval(p,'#32152e',0,0,round(r*.6),round(r*.41))
       for(let j=0;j<(heavy?7:4);j++){
@@ -33,7 +33,7 @@ export function impact(p:Ctx,e:Effect,ground:boolean,low:boolean){
       }
     }else if(id===6){
       // A branching corona discharges into the ground in two quick pulses.
-      p.globalAlpha=(1-t)*(.66+.26*cos(t*16))
+      p.globalAlpha=strength*(1-t)*(.66+.26*cos(t*16))
       for(let j=0;j<(heavy?9:5);j++){
         const a=angle+j*2.39,x=r*cos(a),y=r*sin(a)
         const bx=x*.54-y*.14,by=y*.54+x*.14
@@ -45,7 +45,7 @@ export function impact(p:Ctx,e:Effect,ground:boolean,low:boolean){
       }
     }else if(id===8||id===10){
       // A constellation rotates across the footprint, then comes apart.
-      p.globalAlpha=(1-t)**2
+      p.globalAlpha=strength*(1-t)**2
       for(let j=0;j<8;j++){
         const a=angle+j*PI/4+t*1.72,b=a+PI/4
         const reach=r*(j%2?1:.76),end=r*(j%2?.76:1)
@@ -72,7 +72,7 @@ export function impact(p:Ctx,e:Effect,ground:boolean,low:boolean){
     const flash=(1-t/.32)**2
     glow(0,-16,34*size,p,pal[4],flash)
     // Tapered contact flash aligned with the incoming strike.
-    p.globalAlpha=min(1,flash*3)
+    p.globalAlpha=strength*min(1,flash*3)
     for(let i=0;i<6;i++){
       const a=angle+i*PI/3
       const len=(i===0?32:i%2?14:22)*size*(1-flash*.65)
@@ -82,7 +82,7 @@ export function impact(p:Ctx,e:Effect,ground:boolean,low:boolean){
     }
     oval(p,pal[6],0,-16,round(flash*7*size),round(flash*7*size))
   }
-  const count=low?4:(id===8||id===10)&&e.move===2?7:heavy?13:7
+  const count=low||strength<.6?4:(id===8||id===10)&&e.move===2?7:heavy?13:7
   for(let i=0;i<count;i++){
     const u=t*(1+(i%5)*.12)
     if(u>=1)continue
@@ -95,12 +95,12 @@ export function impact(p:Ctx,e:Effect,ground:boolean,low:boolean){
     const alpha=min(1,(1-u)*4)
     if(ground){
       if(!low&&i%2===0){
-        p.globalAlpha=alpha*.28
+        p.globalAlpha=strength*alpha*.28
         rect(p,'#141028',x-1,foot,3,1)
       }
       continue
     }
-    p.globalAlpha=alpha
+    p.globalAlpha=strength*alpha
     const dx=round(3*cos(a+5*u)),dy=round(3*sin(a+5*u))
     if(id===1||id===3){
       // Tumbling petals and pale feathers.

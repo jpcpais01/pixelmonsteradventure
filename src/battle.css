@@ -1,0 +1,23 @@
+/* Match the circle and diamond on the field. The team cue stays readable
+   regardless of whether the two health colours are distinguishable. */
+.battle .fighter{--team:#59efd5;text-align:left;justify-content:start;cursor:pointer;pointer-events:auto}
+.battle .opponents .fighter{--team:#ff8069}
+.battle .fighter:not(.out):after{content:'';position:absolute;left:2px;bottom:2px;background:var(--team);width:6px;height:6px;border:1px solid #08202a;box-shadow:0 0 0 1px #08202a99;border-radius:50%}
+.battle .opponents .fighter:after{border-radius:1px;transform:rotate(45deg)}
+.battle .meter.hp span{background:linear-gradient(#a7fce3,#32c6b7)}
+.battle .fighter[aria-pressed=true]{background:linear-gradient(115deg,#61422e,#183641);border-color:#ffdf91;box-shadow:0 0 0 1px #191824,0 0 0 2px #ffd879,0 0 14px #ffae5366}
+.battle .fighter.paired{border-color:#fff8df;box-shadow:0 0 0 1px #151717d9,0 0 0 2px #fff8dfae}
+.battle:has([aria-pressed=true]) .fighter:not([aria-pressed=true],.paired,.out){opacity:.7}
+.battle:has([aria-pressed=true]) .focused:before{display:none}
+.battle .fighter.out{opacity:.52;cursor:default}
+.battle .fighter .meter-block{flex:1}
+.battle .fighter strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.battle .fighter small{flex:none}
+@container game (max-height:420px) {
+  .battle .fighter:after{scale:.85}
+}
+
+.castingBar .pace{align-self:stretch;border-left:1px solid #e6d9aa52;min-width:49px;color:var(--paper);font-size:14px;padding-left:7px;position:relative}
+.castingBar .pace:after{content:'';position:absolute;inset:-8px -6px -8px 0}
+.castingBar .pace[aria-pressed=true]{color:var(--gold)}
+.mobile .castingBar .pace{font-size:12px;padding-left:4px;min-width:41px}
