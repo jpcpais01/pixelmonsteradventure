@@ -1,6 +1,6 @@
 {
   "name": "wildkin",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -27,7 +27,8 @@
     "test:coast": "node tests/coast.mjs",
     "test:mobile": "node tests/mobile.mjs",
     "test:render-load": "node tests/render-load.mjs",
-    "test:flight": "node tests/flight.mjs"
+    "test:flight": "node tests/flight.mjs",
+    "test:standalone": "node tests/standalone.mjs"
   },
   "devDependencies": {
     "@fontsource/crimson-pro": "^5.3.1",

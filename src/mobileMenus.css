@@ -71,3 +71,27 @@
   .mobile #overlay .panel:has(.atlas){grid-template-columns:1fr 146px;gap:6px 12px}
   .mobile #overlay .legend .coastLink{font-size:12px}
 }
+
+/* The first victory can include a capture, a level and a quest reward.
+   Keep the buttons in view and scroll only unusually long reward lists. */
+@container game (min-width:490px) and (orientation:landscape){
+  .mobile #overlay .panel:has(>div.result){
+    width:min(725px,100%);height:min(322px,100%);padding:14px 18px 18px;
+    display:grid;grid-template-columns:40% minmax(0,1fr);
+    grid-template-rows:auto minmax(0,1fr) auto;gap:8px 18px
+  }
+  .mobile #overlay .panel:has(>div.result) h2{
+    grid-column:1/-1;margin:0 40px 4px;font-size:26px
+  }
+  .mobile #overlay .panel:has(>div.result) .scenic{
+    grid-row:2/4;min-height:0;align-items:center
+  }
+  .mobile #overlay .panel:has(>div.result) [data-actor]{max-height:100%;object-fit:contain}
+  .mobile #overlay .panel>div.result{
+    margin:0;overflow:auto;align-content:safe center;overscroll-behavior:contain
+  }
+  .mobile #overlay .panel>div.result p{margin:4px 0;line-height:1.28}
+  .mobile #overlay .panel>div.result p:first-child{margin:0 0 8px;font-size:19px}
+  .mobile #overlay .panel>div.result+footer{margin:0;gap:8px}
+  .mobile #overlay .panel>div.result+footer button{padding:6px;font-size:16px}
+}

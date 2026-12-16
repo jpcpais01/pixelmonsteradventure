@@ -28,7 +28,7 @@ Progress lives in the current browser's local storage under `wildkin/1`. Changin
 
 ## Mobile display
 
-Install Wildkin from the browser for the most screen space. The app requests fullscreen landscape on launch when installed. In a mobile browser it requests fullscreen on the first tap where supported. Use Settings to exit or re-enter fullscreen. Some browsers keep their own controls visible. If the device stays in portrait, Wildkin rotates the playfield, menus and touch controls together. Turn the phone sideways to play.
+Install Wildkin from the browser for the most screen space. The app requests fullscreen landscape at launch. If Android opens a standalone window with system bars, the game requests fullscreen on the first tap and retries the landscape lock. Use Settings to exit or re-enter fullscreen where the browser supports it. Some browsers keep their own controls visible. If the device stays in portrait, Wildkin rotates the playfield, menus and touch controls together. Turn the phone sideways to play.
 
 ## Play
 
@@ -76,6 +76,7 @@ Run `npm run audio:plan` to see which files are present and what remains. The br
 | Command | Server | Purpose |
 | --- | --- | --- |
 | `npm run test:flight` | Development | Check mounted quest travel, walking fallback, the chase camera, saving and landing, and the 16-direction wing animation. |
+| `npm run test:standalone` | Development | Simulate a standalone install, retry a denied request with Chromium fullscreen and check post-battle controls in six mobile viewports. |
 | `npm run test:mobile` | Production preview | Exercise fullscreen entry and exit, denied orientation lock, rotated steering, map taps and landscape menus. |
 | `npm run test:render-load` | Development | Measure WebGL submission calls and dynamic buffer uploads over 144 moving frames across six areas at 844 × 390. Use `SINGLE=1` to test without multi-draw. |
 | `npm run test:wardrobe` | Development | Verify 10,752 equipped poses, individual pieces, portraits and upgrade details across all classes. |

@@ -25,48 +25,87 @@ export function localPoint(e:Pick<PointerEvent,'clientX'|'clientY'>){
 type AppleRoot=HTMLElement&{webkitRequestFullscreen?:()=>Promise<void>|void}
 type AppleDoc=Document&{webkitFullscreenElement?:Element,webkitExitFullscreen?:()=>Promise<void>|void}
 const root=document.documentElement as AppleRoot,doc=document as AppleDoc
-const installed=matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches ||
+// A standalone Android window can still have both system bars. Only
+// display-mode fullscreen or a Fullscreen API element indicates immersion.
+const immersive=matchMedia('(display-mode: fullscreen)')
+const standalone=matchMedia('(display-mode: standalone)').matches ||
   !!(navigator as Navigator&{standalone?:boolean}).standalone
-export const canExpand=mobile&&!installed&&!!(doc.fullscreenEnabled||root.webkitRequestFullscreen)
+export const canExpand=mobile&&!!(doc.fullscreenEnabled||root.webkitRequestFullscreen)
 export const expanded=()=>!!(doc.fullscreenElement||doc.webkitFullscreenElement)
+let optedOut=false
 async function lockWide(){
   const device=screen.orientation as ScreenOrientation&{lock?:(value:string)=>Promise<void>}
   try{await device?.lock?.('landscape')}catch{/* The rotated layout stays active. */}
 }
-export async function expand(){
-  if(!expanded()&&!installed){
-    if(doc.fullscreenEnabled){
-      try{await root.requestFullscreen({navigationUI:'hide'})}catch{return false}
-    }else if(root.webkitRequestFullscreen){
-      try{await root.webkitRequestFullscreen()}catch{return false}
-    }else return false
-  }
-  await lockWide()
+async function expand(){
+  // Keep the request synchronous with the tap. Waiting for orientation
+  // lock first can consume the browser's transient user activation.
+  try{
+    if(doc.fullscreenEnabled)await root.requestFullscreen({navigationUI:'hide'})
+    else if(root.webkitRequestFullscreen)await root.webkitRequestFullscreen()
+    else return false
+  }catch{return false}
+  void lockWide()
   return true
 }
 export async function toggleDisplay(){
-  if(!expanded())return expand()
+  if(!expanded()){
+    optedOut=false
+    return expand()
+  }
+  optedOut=true
   try{
     if(doc.exitFullscreen)await doc.exitFullscreen()
     else await doc.webkitExitFullscreen?.()
     return true
-  }catch{return false}
+  }catch{optedOut=false;return false}
 }
 export function installDisplay(){
   if(!mobile)return
-  if(installed){void lockWide();return}
-  // A browser needs a trusted gesture. Leave text entry and preference
-  // controls alone, and respect an explicit exit from fullscreen.
-  const first=(e:MouseEvent)=>{
-    if(!e.isTrusted||(e.target as Element)?.closest('input,[data-do="fullscreen"]'))return
-    window.removeEventListener('click',first,true)
-    void expand()
+  // A launch from the home screen may already be immersive. A previous
+  // installation can also keep an older standalone manifest for some time.
+  // Some Android shells report the manifest's fullscreen mode while still
+  // presenting a portrait window. Try element fullscreen in that case too.
+  const needsRequest=()=>canExpand&&!expanded()&&(!immersive.matches||innerHeight>innerWidth)
+  const resume=()=>{
+    if(doc.hidden||optedOut)return
+    if(standalone||immersive.matches||expanded())void lockWide()
+    if(needsRequest())arm()
   }
-  if(canExpand)window.addEventListener('click',first,true)
+  function arm(){
+    window.addEventListener('click',first,true)
+    window.addEventListener('pointerup',release)
+  }
+  function disarm(){
+    window.removeEventListener('click',first,true)
+    window.removeEventListener('pointerup',release)
+  }
+  // Drag steering may finish without a click. Run after the canvas has
+  // resolved the release in its original orientation.
+  function release(e:PointerEvent){
+    if(e.target===document.getElementById('world'))first(e)
+  }
+  let retries=1
+  function first(e:MouseEvent){
+    if(!e.isTrusted||(e.target as Element)?.closest('input,[data-do="fullscreen"]'))return
+    disarm()
+    if(optedOut||!needsRequest())return
+    void expand().then(ok=>{
+      // Avoid retrying on the synthetic click from the same touch.
+      if(!ok&&retries>0){
+        retries--
+        setTimeout(arm,350)
+      }
+    })
+  }
   const changed=()=>{
+    if(expanded()||immersive.matches)disarm()
     const button=document.querySelector<HTMLButtonElement>('[data-do="fullscreen"]')
     if(button)button.textContent=expanded()?'Exit fullscreen':'Fullscreen'
   }
   doc.addEventListener('fullscreenchange',changed)
   doc.addEventListener('webkitfullscreenchange',changed)
+  doc.addEventListener('visibilitychange',resume)
+  window.addEventListener('pageshow',e=>{if(e.persisted)resume()})
+  resume()
 }
