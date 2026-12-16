@@ -2,6 +2,22 @@
 
 A single-player, offline-capable creature RPG in TypeScript. The first map includes Willowbrook, Amberwood, Starfall Ridge, Bloomfen, Mistwater Bend and Sunspire Coast. Nine species each have a second form at level 4.
 
+## Android
+
+**[Download Wildkin.apk](https://github.com/jpcpais01/pixelmonsteradventure/releases/latest/download/Wildkin.apk)** · [Release notes](https://github.com/jpcpais01/pixelmonsteradventure/releases/latest)
+
+Open the APK on an Android phone with a current Android System WebView. Android may ask for permission to install from the browser or file manager. The app includes the game, artwork and audio for offline play. Rotate either way in landscape. Swipe from the edge to reveal system controls. Back closes a menu or backgrounds the game.
+
+Android saves are separate from browser saves. Install a new APK over the existing app to keep progress. Uninstalling or clearing app storage can remove saves.
+
+### Build for Android
+
+Use Node.js 24, JDK 21, the Android SDK with platform 36 and Build Tools 35.0.0, and a configured `ANDROID_HOME`. After `npm ci`, run `npm run android:sync` to bundle the production game into the Capacitor project. Open it with `npx cap open android` or run `cd android && ./gradlew :app:assembleDebug`.
+
+For a signed build, set `WILDKIN_KEYSTORE` to an absolute path to a private PKCS12 keystore with alias `wildkin` and `WILDKIN_KEY_PASSWORD` to its store and key password. Keep these out of Git. Updates require the same signing key and a higher version in `package.json`. Run `npm run android:release` from the repository root. Without signing credentials Gradle produces an unsigned APK.
+
+The signed APK is `android/app/build/outputs/apk/release/app-release.apk`. Use `apksigner verify --verbose` on that file. With Chromium and unzip installed, `npm run test:android` checks the packaged files against `dist` and exercises the game with the Android bridge in headless Chromium. Check fullscreen, touch, backgrounding and audio on a device before distribution to players.
+
 ## Run locally
 
 Use Node.js 24 and npm. From this directory run the following commands.

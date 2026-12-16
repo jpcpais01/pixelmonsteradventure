@@ -1,6 +1,6 @@
 {
   "name": "wildkin",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -28,9 +28,13 @@
     "test:mobile": "node tests/mobile.mjs",
     "test:render-load": "node tests/render-load.mjs",
     "test:flight": "node tests/flight.mjs",
-    "test:standalone": "node tests/standalone.mjs"
+    "test:standalone": "node tests/standalone.mjs",
+    "android:sync": "npm run build && cap sync android",
+    "android:release": "npm run android:sync && cd android && ./gradlew :app:assembleRelease",
+    "test:android": "node tests/android.mjs"
   },
   "devDependencies": {
+    "@capacitor/cli": "8.7.1",
     "@fontsource/crimson-pro": "^5.3.1",
     "@fontsource/jersey-10": "^5.3.1",
     "@fontsource/nunito-sans": "^5.3.1",
@@ -40,5 +44,9 @@
   },
   "engines": {
     "node": "24.x"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.7.1",
+    "@capacitor/core": "8.7.1"
   }
 }

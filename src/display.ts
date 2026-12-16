@@ -1,7 +1,12 @@
 // The playfield is always wide on a touch device, even where an installed
 // web app is denied the orientation API (notably iOS). Canvas and controls
 // use the same local coordinates. No second renderer or page reload.
-export const mobile=matchMedia('(pointer:coarse)').matches ||
+// The Android activity owns rotation and immersive mode. Avoid asking
+// the WebView for a second, gesture-dependent fullscreen session.
+export const nativeAndroid=(window as Window & {
+  Capacitor?:{getPlatform?:()=>string}
+}).Capacitor?.getPlatform?.()==='android'
+export const mobile=nativeAndroid||matchMedia('(pointer:coarse)').matches ||
   (navigator.maxTouchPoints>0&&matchMedia('(hover:none)').matches)
 export const screenBox={width:innerWidth,height:innerHeight,turned:false}
 export function measureDisplay(){
@@ -30,7 +35,7 @@ const root=document.documentElement as AppleRoot,doc=document as AppleDoc
 const immersive=matchMedia('(display-mode: fullscreen)')
 const standalone=matchMedia('(display-mode: standalone)').matches ||
   !!(navigator as Navigator&{standalone?:boolean}).standalone
-export const canExpand=mobile&&!!(doc.fullscreenEnabled||root.webkitRequestFullscreen)
+export const canExpand=mobile&&!nativeAndroid&&!!(doc.fullscreenEnabled||root.webkitRequestFullscreen)
 export const expanded=()=>!!(doc.fullscreenElement||doc.webkitFullscreenElement)
 let optedOut=false
 async function lockWide(){
@@ -61,7 +66,7 @@ export async function toggleDisplay(){
   }catch{optedOut=false;return false}
 }
 export function installDisplay(){
-  if(!mobile)return
+  if(!mobile||nativeAndroid)return
   // A launch from the home screen may already be immersive. A previous
   // installation can also keep an older standalone manifest for some time.
   // Some Android shells report the manifest's fullscreen mode while still

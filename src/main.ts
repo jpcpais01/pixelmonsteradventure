@@ -1,4 +1,4 @@
-import {installDisplay,localPoint,measureDisplay} from './display'
+import {installDisplay,localPoint,measureDisplay,nativeAndroid} from './display'
 import './styles.css'
 import {version} from '../package.json'
 import {FrameClock,simulate} from './clock'
@@ -94,6 +94,7 @@ window.onpagehide=()=>g.persist()
 const clock=new FrameClock()
 document.addEventListener('visibilitychange',()=>{
   clock.reset()
+  if(document.hidden&&nativeAndroid){cancel();g.keys.clear();g.persist()}
   if(document.hidden&&g.fight&&!g.pane)g.paneTo('settings')
   requestFrame()
 })
@@ -123,4 +124,11 @@ function tick(now:number){
 }
 r.paint(0)
 requestFrame()
-if(import.meta.env.PROD&&'serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js')
+// Native assets are updated atomically by the package installer.
+if(nativeAndroid){
+  window.addEventListener('wildkin-back',e=>{
+    if(!g.pane||g.pane==='creation')return
+    e.preventDefault()
+    ui.close()
+  })
+}else if(import.meta.env.PROD&&'serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js')

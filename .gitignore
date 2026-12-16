@@ -11,3 +11,9 @@ test-results/
 
 audio-input/
 src/sounds/*.part
+
+# Android release credentials
+*.keystore
+*.jks
+*.p12
+keystore.properties
