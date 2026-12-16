@@ -1,4 +1,4 @@
-import {pillar,paving,thickets,lightMap} from './landscape'
+import {ruinFooting,pillar,paving,thickets,lightMap} from './landscape'
 import {canvas,random,round,rect,oval,line,sin,cos,type Ctx} from './pixels'
 import {tree} from './trees'
 import {building} from './buildings'
@@ -19,31 +19,40 @@ export function width(y:number){return 48+sin(y/22)*4+max(0,1-abs(y-519)/115)*79
 export function water(x:number,y:number){return abs(x-river(y))<width(y)+4}
 const pathX=(y:number)=>y>0?sin(y/60)*31: -79*(1-Math.exp(y/36))+min(0,y+170)*.22
 const pathY=(x:number)=>sin(x/62)*min(19,abs(x-246)*.13)+8
-function road(x:number,y:number){
+export function road(x:number,y:number){
   return min(abs(y-pathY(x))-26,abs(x-pathX(y))-(y>0?21:15),
     max(-y-88,y-12,abs(x+174)-19),max(-y-132,y-27,abs(x-12)-28),
     Math.hypot(x*.69,y*.92)-55,abs(y-399)-16,abs(x-600+sin(y/58)*37)-15)
 }
-const grass=['#225347','#336a44','#438344','#60973f','#75a841','#91b949','#aec955','#cad966']
-const gold=['#827c39','#9a8b34','#b1a136','#c1af36','#d4ba3b','#e2c243','#efcf4c','#ffe567']
-const pine=['#236950','#297557','#32885b','#40995e','#51a464','#65b266','#77be64','#8bcf70']
+const grass=['#225347','#306447','#467d42','#5a9342','#71a646','#89b847','#a3c64f','#bfd866']
+const meadow=['#275946','#316745','#418544','#5e9e44','#7eb447','#99c54d','#b0d65e','#d1e56a']
+const marsh=['#1b4f48','#235f4e','#307653','#408e59','#529f5b','#68af5c','#81bf62','#a4d36a']
+const gold=['#6c4830','#84572b','#976c2c','#ad862d','#c39a30','#d1ab37','#e8bf42','#f3d254']
+const pine=['#173f43','#215453','#2a6a60','#377e6a','#429772','#5ca97b','#71ba85','#94c88e']
 const sand=['#986242','#ae7649','#bb8752','#cc975d','#d5a567','#e3b478','#ebc083','#f7d097']
 const waterColors=['#195478','#166781','#107b90','#0d9098','#11a7a5','#20bbab','#4bcbb6','#76e1c4']
 function packed(hex:string){let n=parseInt(hex.slice(1),16);return (0xff000000|((n&255)<<16)|(n&0xff00)|n>>16)>>>0}
 function terrain(p:Ctx){
   const rand=random(637)
   const map=p.createImageData(2*W,2*H),pixels=new Uint32Array(map.data.buffer)
-  const palettes=[grass,gold,pine,sand,waterColors].map(r=>r.map(packed))
+  const palettes=[grass,gold,pine,sand,waterColors,meadow,marsh].map(r=>r.map(packed))
   const waves=new Float32Array(W*2),field=new Float32Array(W*2)
   for(let x=-W;x<W;x++){waves[x+W]=pathY(x);field[x+W]=sin(x/23)*.5+cos(x/8)*.5}
   const jitter=Array.from({length:256*256},()=>rand()-.5)
   function noise(x:number,y:number){return jitter[(x&255)+((y&255)<<8)]}
+  // Broad irregular seams between habitats. Small grains sit inside larger
+  // shadow and sun patches, keeping the open ground calm during camera pans.
+  const west=new Float32Array(H*2),north=new Float32Array(W*2)
+  for(let y=-H;y<H;y++)west[y+H]=-420+cos(y/44)*23+sin(y/91)*19
+  for(let x=-W;x<W;x++)north[x+W]=-290+sin(x/36)*18+cos(x/102)*25
   let idx=0
   for(let y=-H;y<H;y++){
     const mid=river(y),r=width(y),px=pathX(y),branch=600-37*sin(y/58),s=cos(y/19)
     for(let x=-W;x<W;x++){
-      const n=noise(x>>2,y>>1)+noise(x>>3,y>>2)+noise(x>>5,y>>4)
-      let k=4+n*2+field[x+W]+s*.6+rand()*.8,biome=x+n*50< -420?1:y+n*34< -290?2:0
+      const u=x+(y>>2),v=y-(x>>3)
+      const n=noise(x>>2,y>>1)*.52+noise(u>>3,v>>2)*.74+noise(u>>5,v>>4)*.84
+      let k=4.2+n*1.52+field[x+W]*.67+s*.58+rand()*.51+noise(u>>6,v>>5)*.81
+      let biome=x+n*32<west[y+H]?1:y+n*25<north[x+W]?2:x>mid?5:y+n*38>251?6:0
       const d=r-abs(x-mid)+n*2
       if(d>0){
         biome=4;k=2.1+n*2+max(0,5-d/5)+noise(x>>4,y)*.8
@@ -70,22 +79,23 @@ function terrain(p:Ctx){
       let w=round(rand()*4+1),v=round(rand()*2+1)
       if(rand()<.15&&dist< -8){
         w+=2
-        oval(p,'#c38958',x,y+1,w,v+1);oval(p,'#e6aa73',x,y,w,v+1)
-        rect(p,'#ffdb98',x-w+2,y-v,w+1)
+        oval(p,'#bc8957',x,y+1,w,v+1);oval(p,'#dcac73',x,y,w,v+1)
+        rect(p,'#efca8a',x-w+2,y-v,w+1)
       }else{
         rect(p,sand[round(rand()*3+1)],x,y,w)
-        rect(p,'#ffda90',x-1,y+1,w+1)
+        rect(p,'#ebc081',x-1,y+1,w+1)
       }
       continue
     }
-    const a=x< -420?gold:y< -290?pine:grass
-    let h=rand()*3+2
+    if(rand()<.53)continue
+    const a=x<west[y+H]?gold:y<north[x+W]?pine:x>river(y)?meadow:y>245?marsh:grass
+    let h=rand()*2+1
     for(let i=0;i<4;i++){
       const u=x+round(rand()*8-4),v=y+round(rand()*4-2)
       const t=round(rand()*h)
-      rect(p,a[1],u,v-t+1,2,t+1)
-      rect(p,a[2],u-1,v-t,1,t)
-      rect(p,a[rand()<.6?6:7],u-1,v-t,1,1+round(rand()))
+      rect(p,a[2],u,v-t+1,2,t+1)
+      rect(p,a[3],u-1,v-t,1,t)
+      rect(p,a[rand()<.6?5:6],u-1,v-t,1,1+round(rand()))
       if(i===2)rect(p,a[7],u-2,v-t-1)
     }
   }
@@ -93,8 +103,8 @@ function terrain(p:Ctx){
   thickets(p,road,water)
   function flowers(x:number,y:number,m:number){
     const tones=[['#f65757','#ffb16b'],['#fff2cb','#ffffff'],['#f8b42c','#ffef56'],['#9568ed','#edb5ff'],['#eb549a','#ffbad0']][m]
-    for(let i=0;i<24;i++){
-      const angle=rand()*6.28,rad=rand()*25,u=x+round(rad*cos(angle)),v=y+round(rad*.44*sin(angle))
+    for(let i=0;i<11;i++){
+      const angle=rand()*6.28,rad=rand()*19,u=x+round(rad*cos(angle)),v=y+round(rad*.44*sin(angle))
       if(water(u,v)||road(u,v)<3)continue
       const h=round(4+rand()*6)
       rect(p,'#498432',u-1,v,5,2);rect(p,'#276436',u,v-h,1,h+1)
@@ -107,7 +117,10 @@ function terrain(p:Ctx){
       rect(p,'#ffca27',u,v-h)
     }
   }
-  for(let i=0;i<440;i++)flowers(round(rand()*2*W-W),round(rand()*2*H-H),i%5)
+  for(let i=0;i<160;i++){
+    const x=round(rand()*2*W-W),y=round(rand()*2*H-H)
+    flowers(x,y,x< -420?i%2*2:y< -290?i%2*2+1:y>245?3:i%5)
+  }
   ;[[-132,-32],[-222,-27],[110,74],[-137,117],[148,-39],[-325,92],[318,-70],[-100,168],[38,-37],[152,132],[88,-42],[-97,-35]].forEach(([x,y],i)=>flowers(x,y,i%5))
   for(let y=-H;y<H;y+=3){
     const mid=river(y),r=width(y)
@@ -216,6 +229,7 @@ export class World{
       if(!water(x,y)&&(abs(x)>870||abs(y)>599))grow(x,y,x< -420?3:y< -290?2:0,1.25)
     }
     for(let [x,y,h] of [[-361,-422,78],[-212,-409,42],[-231,-483,75],[-344,-514,29],[568,-416,90],[660,-414,55],[667,-512,92],[576,-511,38],[-659,397,66],[-597,430,45],[-559,352,28],[451,339,51],[509,329,75],[415,272,32],[770,-271,66]]){
+      ruinFooting(p,x,y)
       add(pillar(x*x+y*y,h,y<0),x,y,36,19,'ruin')
       shadow(x,y-2,34,h*.34)
     }

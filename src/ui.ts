@@ -1,9 +1,8 @@
-import {spans} from './depth'
+import {Minimap} from './minimap'
 import {Game,starters,moves,places} from './game'
 import {Renderer,portrait} from './render'
 import {makeMon,stats,nameOf,species,evolved,xpNeeded,movesFor,type Mon,type Fighter} from './combat'
 import {icon} from './icons'
-import {canvas,rect,oval,line} from './pixels'
 import {zones,W,H} from './world'
 
 const pic=(name:string)=>`<i data-pic="${name}"></i>`
@@ -88,9 +87,11 @@ export class UI{
   toast=document.getElementById('toast')!
   timer=0
   lastZone=-1
+  private mini:Minimap
   private showing:Game['fight']=null
   private updates:((game:Game)=>void)[]=[]
   constructor(public g:Game,public r:Renderer){
+    this.mini=new Minimap(g)
     g.render=()=>this.draw()
     g.notify=text=>{
       clearTimeout(this.timer);this.toast.textContent=text;this.toast.classList.add('visible')
@@ -108,6 +109,7 @@ export class UI{
     const g=this.g
     if(!g.fight||this.showing!==g.fight)this.drawHud()
     if(g.pane){
+      if(!this.modal.childElementCount)this.toast.classList.remove('visible')
       this.modal.className='show'
       this.modal.innerHTML=this.panel()
       drawIcons(this.modal)
@@ -125,9 +127,10 @@ export class UI{
     this.lastZone=g.area
     const wallet=`<span class="money">${pic('coin')}${s.coins}</span>`
     const profile=`<span class="avatar">${face()}</span><span class="meter-block"><span class="row"><strong>Rowan</strong><small>Lv. ${g.level}</small></span>${meter(3-s.wins%3,3,'energy')}</span>`
-    let html=`<div class="profile">${btn('profile',profile,'unit frame')}${wallet}</div>
+    const compass=g.fight||g.starter?'':'<button class="compass" data-do="map" aria-label="Map (M)" title="Map (M)"><span>N</span><i></i></button>'
+    let html=`${compass}<div class="profile">${btn('profile',profile,'unit frame')}${wallet}</div>
     <div class="location"><div><b></b>${zones[g.area]}<b></b></div><span>${pic('sun')}<time></time></span></div>
-    <div class="tools">${tool('bag','bag','Backpack (B)')}${tool('journal','book','Field guide (J)')}${tool('map','map','Map (M)')}${tool('settings','gear','Settings (Esc)')}</div>`
+    <div class="tools">${tool('bag','bag','Backpack (B)')}${tool('journal','book','Field guide (J)')}${compass?'':tool('map','map','Map (M)')}${tool('settings','gear','Settings (Esc)')}</div>`
     if(g.starter){
       for(let i=0;i<3;i++){
         const point=this.r.screen(starters[i]),mon=starters[i].mon
@@ -154,8 +157,9 @@ export class UI{
         else if(s.wins===0)html+='<div class="hint">Tap to move or use WASD</div>'
       }
     }
-    this.hud.className=g.fight?'battle':g.starter?'opening':''
+    this.hud.className=g.fight?'battle':g.starter?'opening':'roaming'
     this.hud.innerHTML=html;drawIcons(this.hud)
+    if(compass)this.mini.attach(this.hud.querySelector('.compass')!)
     if(g.fight){
       this.updates=g.fight.fighters.map((f,i)=>{
         const id=(f.side?'mark':'ally')+i
@@ -172,29 +176,21 @@ export class UI{
       return
     }
     if(this.lastZone!==g.area)return this.draw()
+    if(!g.starter)this.mini.update()
     const mins=(Math.floor(g.save.time*2.5)+540)%1440,h=Math.floor(mins/60)
     const time=this.hud.querySelector('time')!
     const label=(h%12||12)+':'+String(mins%60).padStart(2,'0')+(h>=12?' PM':' AM')
     if(time.textContent!==label)time.textContent=label
   }
   map(){
-    const p=canvas(500,360),g=this.g
-    p.imageSmoothingEnabled=true;p.drawImage(g.world.p.canvas,0,0,500,360)
-    for(const a of spans)rect(p,'#ad7546',(a.x+W-85)/4,(a.y+H-28)/4,43,16)
-    for(let a of g.world.props)p.drawImage(a.img,(a.x+W-a.w/2)/4,(a.y+H-a.h)/4,a.w/4,a.h/4)
-    for(let w of g.wild)if(!w.away){
-      oval(p,'#321f32',(w.x+W)/4,(w.y+H)/4,4,4)
-      oval(p,'#ff815e',(w.x+W)/4,(w.y+H)/4,3,3)
-    }
-    const x=(g.hero.x+W)/4,y=(g.hero.y+H)/4
-    oval(p,'#14223a',x,y,8,8);oval(p,'white',x,y,6,6);oval(p,'#2998ff',x,y,4,4)
-    this.modal.querySelector('.atlas')!.append(p.canvas)
-    p.canvas.onclick=e=>{
+    const atlas=this.mini.full(),g=this.g
+    this.modal.querySelector('.atlas')!.append(atlas)
+    atlas.onclick=e=>{
       if(g.starter||g.fight)return
-      const r=p.canvas.getBoundingClientRect()
+      const r=atlas.getBoundingClientRect()
       // Resolve the pointer while the map still has a layout box.
-      const x=(e.clientX-r.left-p.canvas.clientLeft)/p.canvas.clientWidth
-      const y=(e.clientY-r.top-p.canvas.clientTop)/p.canvas.clientHeight
+      const x=(e.clientX-r.left-atlas.clientLeft)/atlas.clientWidth
+      const y=(e.clientY-r.top-atlas.clientTop)/atlas.clientHeight
       g.paneTo();g.go({x:x*W*2-W,y:y*H*2-H})
     }
   }
@@ -241,7 +237,9 @@ export class UI{
         body+='</div>'
         break
       }
-      case 'map':heading='Willow Vale';body=`<div class="atlas"></div><p>Blue marks your position. Red marks wild creatures.</p>${g.starter?'Choose a companion to start exploring.':g.fight?'':'Tap the map to travel.'}`;break
+      case 'map':heading='Willow Vale';body=`<div class="atlas"></div><div class="legend">
+        <p><span>You</span><span>Wild creatures</span></p>
+        ${g.starter?'Choose a companion to start exploring.':g.fight?'':'Tap the map to travel.'}</div>`;break
       case 'settings':
         heading='Settings'
         body=`<div class="prefs">${[['music','Music',s.music],['ambience','Ambience',s.ambience],['sfx','Sound effects',s.sfx],['closeView','Close camera (Z)',s.close],['low','Reduced effects',s.low]].map(([k,l,v])=>btn(String(k),l+'<span>'+(v?'On':'Off')+'</span>')).join('')}</div>

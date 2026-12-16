@@ -16,14 +16,16 @@ export const places=[
   {x:-76,y:-13,name:'Read signpost',panel:'map'},
   {x:-17,y:380,name:'Read signpost',panel:'map'}
 ]
+// Keep stable pack IDs so earlier saves still suppress the right encounters.
+// [pack, x, y, level, species...] Leave open meadows between territories.
 const habitats=[
-  [-116,129,1,3],[96,154,1,1],[418,-26,1,2],[-355,4,1,0],[4,-245,1,5],
-  [-280,313,2,0,3],[-66,475,2,2,1],[100,318,2,2],[5,585,3,3,2],
-  [516,205,2,1,3],[741,39,2,4,2],[617,-183,2,1],[783,227,3,0,4],
-  [474,436,3,2,5],[770,524,4,1,3,2],
-  [-497,107,2,0,5],[-827,168,3,4,0],[-649,305,3,3,4,0],[-532,487,3,1,5],
-  [-771,538,4,0,5],[-660,-210,3,5,4],[-360,-318,2,5],[-104,-455,3,4,3],
-  [124,-357,3,5,2],[-556,-518,4,4,5],[-788,-391,4,0,3,5],[579,-398,4,4,5,3],[816,-550,5,4,5,1]
+  [0,-116,129,1,3],[2,418,-26,1,2],[3,-355,4,1,0],[4,4,-245,1,5],
+  [5,-280,313,2,0],[6,-66,475,2,2,1],[8,5,585,3,3],
+  [9,516,205,2,1],[11,617,-183,2,1],[12,783,227,3,4],
+  [13,474,436,3,2,5],[14,770,524,4,1,3,2],
+  [15,-497,107,2,0,5],[16,-827,168,3,4],[17,-649,305,3,3,4,0],
+  [18,-532,487,3,1,5],[20,-660,-210,3,5,4],[22,-104,-455,3,4,3],
+  [23,124,-357,3,5],[25,-788,-391,4,0,5],[26,579,-398,4,4,5,3],[27,816,-550,5,4,5,1]
 ]
 export type Wild=Roamer&{mon:Mon,group:number,away:number}
 type Save={party:Mon[],pos:Point,coins:number,potions:number,wins:number,music:boolean,ambience:boolean,sfx:boolean,time:number,close:boolean,low:boolean,loot:number[],defeated:number[]}
@@ -71,13 +73,18 @@ export class Game{
     this.sound.set(this.save.music,this.save.sfx,this.save.ambience)
     this.updateSoundscape()
     this.resetPet()
-    const rand=random(480)
-    habitats.forEach(([x,y,level,...ids],group)=>{
+    const wanderSeed=random(480)
+    habitats.forEach(([group,x,y,level,...ids])=>{
       ids.forEach((id,i)=>{
-        const home=nearby(this.world,{x:x+((i%2)*2-1)*i*25,y:y+i*19})
-        this.wild.push({...home,home,group,mon:makeMon(id,level),angle:1.6,away:this.save.defeated.includes(group)?40:0,timer:1.75+rand()*2,moving:false,distance:0,speed:0,watching:false})
+        const direction=group*2.39+i*2.24
+        const reach=i?51+9*sin(group+i):0
+        const home=nearby(this.world,{x:x+cos(direction)*reach,y:y+sin(direction)*reach})
+        this.wild.push({...home,home,group,mon:makeMon(id,level),angle:1.6,away:this.save.defeated.includes(group)?40:0,timer:1.75+wanderSeed()*2,moving:false,distance:0,speed:0,watching:false})
       })
     })
+    // Original seed position before the first collectible in a v1 world.
+    const rand=random(480)
+    for(let i=0;i<53;i++)rand()
     while(this.loot.length<36){
       const x=rand()*1660-830,y=rand()*1100-550
       if(this.world.walkable(x,y)&&Math.abs(x-river(y))>width(y)+19)this.loot.push({x,y})

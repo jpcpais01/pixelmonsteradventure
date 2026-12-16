@@ -1,3 +1,4 @@
+import {pollinators} from './nature'
 import {heroPortrait} from './heroPortrait'
 import {starterPortrait} from './starterPortraits'
 import {wildPortrait} from './wildPortraits'
@@ -162,7 +163,8 @@ export class Renderer{
     this.blockers.length=0
     if(this.scene){
       const fade=new Set<Prop>()
-      const nearbyWild=g.starter||g.fight?[]:g.wild.filter(w=>!w.away&&dist(w,g.hero)<128)
+      const visibleWild=g.starter||g.fight?[]:g.wild.filter(w=>!w.away&&dist(w,g.hero)<685)
+      const nearbyWild=visibleWild.filter(w=>dist(w,g.hero)<128)
       const members=[g.hero,...(g.fight?.fighters??(g.starter?[]:[g.pet,...nearbyWild]))].map(a=>this.at(a))
       for(let a of g.world.props){
         if(!['tree','cherry','house','ruin'].includes(a.kind))continue
@@ -171,7 +173,14 @@ export class Renderer{
         if(members.some(m=>m.y<base.y-2&&m.y>base.y-a.h*base.scale-15&&Math.abs(m.x-base.x)<a.w*base.scale*.48))fade.add(a)
         else this.blockers.push({x:base.x,y:base.y,w:a.w*.46*base.scale,h:a.h*base.scale})
       }
-      this.scene.draw(this.lens,fade,g.save.low?this.w:this.width,g.save.low?this.h:this.height,t,g.save.low)
+      const actors:Point[]=[g.hero]
+      if(g.fight){
+        for(const fighter of g.fight.fighters)if(fighter.mon.hp)actors.push(fighter)
+      }else if(!g.starter){
+        const pet={x:g.pet.x,y:g.pet.y,mon:g.party[0]}
+        actors.push(pet,...visibleWild)
+      }
+      this.scene.draw(this.lens,fade,g.save.low?this.w:this.width,g.save.low?this.h:this.height,t,g.save.low,actors)
     }
     p.translate(-x+shake*sin(t*70),-y+shake*cos(t*90))
     if(!this.scene)p.drawImage(g.world.p.canvas,-W,-H)
@@ -218,9 +227,12 @@ export class Renderer{
         for(const a of g.path){
           const count=dist(a,prev)/15
           for(let j=1;j<count;j++){
-            const q=this.at({x:prev.x+(a.x-prev.x)*j/count,y:prev.y+(a.y-prev.y)*j/count})
-            rect(p,'#fffbdd',q.x,q.y,2,2)
+            // Anchor trail lights to the destination so they stay planted.
+            const q=this.at({x:a.x+(prev.x-a.x)*j/count,y:a.y+(prev.y-a.y)*j/count})
+            p.globalAlpha=.72*Math.min(1,count-j)
+            p.fillStyle='#fffbdd';p.fillRect(q.x-1,q.y-1,2,2)
           }
+          p.globalAlpha=1
           prev=a
         }
       }
@@ -276,6 +288,7 @@ export class Renderer{
         p.restore()
         if(id===0)glow(x-11,y-13,19,p,'#ff7024',.24)
         sprite(p,id,x,y,scale,angle,time,state,evo,false,move)
+        if(!starter)this.scene?.grass.foreground(p,actor,x,y)
         p.globalAlpha=1
       }})
     }
@@ -390,6 +403,7 @@ export class Renderer{
     const dark=Math.max(0,Math.min(1,(Math.abs(day-12)-4)/3))
     if(dark){p.globalAlpha=dark*.42;rect(p,'#100d49',x,y,this.w,this.h);p.globalAlpha=1}
     if(!g.save.low){
+      if(!g.fight)pollinators(p,t,dark,inView,a=>this.at(a),obscured)
       // Soft drifting chimney smoke, petals and airborne pollen.
       for(let i=0;i<8;i++){
         const age=(i*1.7+t*.7)%4

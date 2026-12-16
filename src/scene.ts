@@ -1,7 +1,8 @@
+import {Grass} from './grass'
 import {pads,stream,waterShader} from './water'
 import {finishSurface,filterDetail,riverbanks,wildflowers} from './materials'
 import type {Quad} from './mesh'
-import {type World,type Prop,W,H,river,width} from './world'
+import {type World,type Prop,type Point,W,H,river,width} from './world'
 import {canvas,rect} from './pixels'
 import {cs,sn,focal,elevation,spans,type Lens} from './depth'
 import * as forest from './trees'
@@ -78,6 +79,9 @@ const quadIndex=[0,1,2,0,2,3]
  * after upload. The 2D layer above this canvas contains animated actors and FX. */
 export class Scene{
   surface=document.createElement('canvas')
+  grass!:Grass
+  private patchesIndex!:WebGLBuffer
+  private nextGrass=0
   gl:WebGLRenderingContext
   program:WebGLProgram
   sections:Section[]=[]
@@ -138,7 +142,7 @@ export class Scene{
     gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL)
     gl.clearColor(.36,.52,.52,1)
     gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
-    this.build(world)
+    this.build(world,compile)
     this.surface.id='terrain'
     document.body.prepend(this.surface)
   }
@@ -161,7 +165,7 @@ export class Scene{
     this.textures.set(img,tex)
     return tex
   }
-  build(world:World){
+  build(world:World,compile:(fragment:string)=>WebGLProgram){
     const gl=this.gl,data:number[]=[]
     let prop:Prop|undefined
     let detailing=false
@@ -182,6 +186,8 @@ export class Scene{
       rect(ground,'#0b1c34',W+a.x-77,H+a.y-20,167,73)
       ground.globalAlpha=1
     }
+    this.grass=new Grass(gl,world,ground,compile)
+    gl.bindBuffer(gl.ARRAY_BUFFER,this.buffer)
     const section=emit(ground.canvas,'ground')
     const grid=12,nx=250,ny=200
     const v=new Float32Array((nx+1)*(ny+1)*6)
@@ -210,7 +216,8 @@ export class Scene{
       }
     }
     gl.bufferData(gl.ARRAY_BUFFER,v,gl.STATIC_DRAW)
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer())
+    this.patchesIndex=gl.createBuffer()!
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,this.patchesIndex)
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW)
     let ox=0,oy=0,oz=0,scale=1
     const quad:Quad=(img,corners,uv=[0,0,img.width,img.height],shade=1)=>{
@@ -233,6 +240,7 @@ export class Scene{
     for(const a of world.props){
       if(a.kind==='rail')continue
       prop=a;ox=a.x;oy=a.y;oz=elevation(ox,oy);scale=a.w/a.img.width
+      if(a.kind==='ruin'){structures.pillar(a.x*a.x+a.y*a.y,a.img.height-18,a.y<0,quad);continue}
       if(a.kind==='house'){houses.architecture(a.x===11?1:a.x===-174?0:2,quad);continue}
       if(a.kind==='fence'){structures.railing((a.w-9)/27,quad);continue}
       if((a.kind==='tree'||a.kind==='cherry')&&'canopy' in forest){
@@ -313,16 +321,24 @@ export class Scene{
     return changed
   }
 
-  draw(l:Lens,fade:Set<Prop>,width:number,height:number,time:number,low:boolean){
+  draw(l:Lens,fade:Set<Prop>,width:number,height:number,time:number,low:boolean,actors:readonly Point[]=[]){
     const changed=this.advanceFade(fade,time)
     const camera=this.drawn
     const sameSize=this.surface.width===width&&this.surface.height===height
     // Keep the last frame once camera easing has settled below a small
     // fraction of a physical pixel. Any accumulated drift invalidates it.
     const eps=.025*l.w/width
-    if(!changed&&sameSize&&camera.w===l.w&&camera.h===l.h&&
-       Math.abs(camera.x-l.cx)<eps&&Math.abs(camera.y-l.cy)<eps&&Math.abs(camera.z-l.cz)<eps){
-      if(!low&&time>=this.nextWave)this.waves(time)
+    const stationary=!changed&&sameSize&&camera.w===l.w&&camera.h===l.h&&
+       Math.abs(camera.x-l.cx)<eps&&Math.abs(camera.y-l.cy)<eps&&Math.abs(camera.z-l.cz)<eps
+    if(stationary&&this.grass.cached){
+      if(time>=this.nextGrass){
+        this.grass.draw(l,time,actors,low,true)
+        this.nextGrass=time+(low ? .055 : .022)
+      }
+      if(!low&&time>=this.nextWave){
+        this.bind(this.propBuffer)
+        this.waves(time)
+      }
       return
     }
     camera.x=l.cx;camera.y=l.cy;camera.z=l.cz;camera.w=l.w;camera.h=l.h
@@ -341,6 +357,7 @@ export class Scene{
     gl.uniform2f(this.groundSize,l.w,l.h)
     gl.uniform2f(this.sharpness,Math.max(1,width/l.w*.8),Math.max(1,height/l.h*.6))
     this.bind(this.buffer)
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,this.patchesIndex)
     const translucent=this.translucent
     translucent.length=0
     const draw=(s:Section)=>{
@@ -380,12 +397,15 @@ export class Scene{
         gl.colorMask(true,true,true,true)
         gl.depthFunc(gl.EQUAL)
         const t=this.fading.get(s.prop!)!
-        gl.uniform1f(this.alpha,1-.80*t*t*(3-2*t))
+        const range=s.prop?.kind==='ruin' ? .47 : .80
+        gl.uniform1f(this.alpha,1-range*t*t*(3-2*t))
         draw(s)
         gl.depthFunc(gl.LEQUAL)
       }
       gl.disable(gl.BLEND)
     }
     this.waves(time)
+    this.grass.draw(l,time,actors,low,stationary)
+    this.nextGrass=time+(low ? .055 : .022)
   }
 }

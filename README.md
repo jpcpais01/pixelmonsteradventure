@@ -32,12 +32,14 @@ Progress lives in the current browser's local storage under `wildkin/1`. Changin
 - Tap a creature or press E nearby. Choose up to two extra allies before a fight. Your companions fight as a group. Tap a foe or its card to ask your allies to focus fire and aim your spells. Tap an ally card to inspect your party.
 - Each species has a basic attack and two abilities. In the field guide you can see their effects and recharge times. A teal ring means a fighter is guarded, a green ring indicates roots and a violet ring marks a vulnerability.
 - Use 1 for Mend, 2 for Rally, 3 for Bolt and 4 for Link. A link always succeeds when the target has 30% health or less. Repeated links earn coins.
-- Visit the inn to heal for free. Buy berry potions at the market. Open the map and tap to travel.
+- Visit the inn to heal for free. Buy berry potions at the market. The upper-left minimap shows your heading, planned route and nearby creatures. Tap it to open the full map, then tap a destination to travel.
 - B opens the backpack, C your companions, J the field guide, M the map, L the device instructions and Esc settings. Toggle the close exploration camera with Z or in settings. Reduced effects lowers terrain resolution and caps the animation rate.
 
 ## Graphics and audio
 
 The game draws its pixel art in code. The layered renderer uses a WebGL height field, buildings, foliage and bridges, with Canvas 2D for actors and effects. The river shader uses depth-dependent absorption, underwater detail, displaced reflections, surface highlights and projected shadows. It approximates water volume. Canvas-only mode provides a flat map when WebGL is unavailable.
+
+There are 37 wild creatures in 22 groups. Grounded grass clumps in each biome respond to nearby feet and spring back after contact. The scene batches visible blades and caches still terrain. Carved pillars use layered stone geometry with inset crystals.
 
 Sprite frames are generated on demand and cached. The character and creature rigs use nine facing views with mirrored side angles for 16 headings. Walk cycles have 16 frames. Grounded strides follow distance travelled, and flying companions continue their wingbeats while hovering. Combat uses a fixed 60 Hz simulation, interpolated positions, and 16-direction art for all 18 techniques. Portraits use their own artwork. Fonts are bundled locally through Fontsource.
 
@@ -61,6 +63,7 @@ Run `npm run audio:plan` to see which files are present and what remains. The br
 | `npm run test:art` | Development | Check all spawn routes and 20,224 rendered direction samples. Set `SHEET` to a PNG path for the sprite sheet. |
 | `npm run icons` | Development | Rebuild the install icons from the Link artwork before building. |
 | `node scripts/field-guide.mjs` | Development | Draw the 4K portrait and sprite reference sheet. |
+| `npm run test:meadow` | Development | Check grass recovery for all four actor groups, placement, WebGL errors and population. |
 | `npm run test:motion` | Development | Check the companion on straight paths and turns across five refresh rates, including bridge and collision tests. |
 | `npm run test:play` | Production preview | Recruit a companion, reload offline, cross the river and test touch controls. |
 | `npm run test:audio` | Production preview with all 40 MP3s | Decode the full bank offline and check scene changes, combat and mute controls. |

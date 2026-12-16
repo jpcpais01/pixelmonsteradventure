@@ -1,3 +1,4 @@
+export {pillar} from './pillars'
 import type {Quad} from './mesh'
 import {canvas,random,round,rect as b,oval as o,line as l,type Ctx} from './pixels'
 import {wood,iron,slate,moss,brass,shade,bolt,band,ivy,tufts} from './props'

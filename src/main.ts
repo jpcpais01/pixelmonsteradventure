@@ -91,7 +91,7 @@ function tick(now:number){
   if(g.pane||!dt)return
   simulate(dt,g)
   r.paint(dt)
-  if(now>hud){ui.update();hud=now+(g.fight?120:500)}
+  if(now>hud){ui.update();hud=now+(g.fight?100:g.hero.moving?40:280)}
 }
 r.paint(0)
 requestAnimationFrame(tick)

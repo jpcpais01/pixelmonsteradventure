@@ -1,6 +1,8 @@
 import {canvas,random,rect,round,oval,line} from './pixels'
 import type {Quad} from './mesh'
 import {river,width} from './world'
+import {blooms} from './nature'
+import {elevation} from './depth'
 import {stone} from './props'
 
 // A half-pixel lip along sun-facing planes, recessed seams below them.
@@ -169,11 +171,14 @@ export function wildflowers(q:Quad){
       rect(p,'#ffb63c',u+w,v-h,2,2)
     }
   }
-  const scatter=(x:number,y:number,n:number,k:number)=>{
-    const ground=(x:number,y:number)=>[x,y,0] as [number,number,number]
-    q(p.canvas,[[x-n,y-3,17],[x+n,y-3,17],ground(x+n,y),ground(x-n,y)],[96*k,0,96,44])
-  }
-  for(const [x,y,n,k] of [[-262,-26,20,1],[-231,-27,15,4],[-109,-27,15,2],[126,-26,19,1],[87,-30,20,4],[-205,85,19,1],[-128,97,18,3],[-122,104,11,1],[146,92,17,2],[346,-54,23,0],[102,153,16,3]]){
-    scatter(x,y,n,k)
+  for(const {x,y,size:n,color:k} of blooms()){
+    // Two rooted planes on different depth lines instead of a flat decal.
+    // The roots follow the slope at both ends of a colony.
+    for(let j=0;j<2;j++){
+      const left=x-n+j*n,right=left+n,v=y+3*j
+      const a=elevation(left,v)-1,b=elevation(right,v)-1
+      const h=7+n*.54
+      q(p.canvas,[[left,v-3,a+h],[right,v-3,b+h],[right,v,b],[left,v,a]],[96*k+48*j,0,48,44],j?.97:.91)
+    }
   }
 }

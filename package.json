@@ -10,6 +10,7 @@
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "icons": "node scripts/icons.mjs",
     "test:art": "node tests/art.mjs",
+    "test:meadow": "node tests/meadow.mjs",
     "test:motion": "node tests/motion.mjs",
     "test:play": "node tests/play.mjs",
     "audio:plan": "node scripts/elevenlabs.mjs plan",
