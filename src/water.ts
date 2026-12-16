@@ -1,3 +1,4 @@
+import {H} from './bounds'
 import {skyShader} from './lighting'
 import {canvas,random,rect,round,oval,line} from './pixels'
 import {river,width,type World} from './world'
@@ -7,12 +8,12 @@ import type {Quad} from './mesh'
 // Two 512px-wide strips. The first is a plan view of the stream bed and
 // stores local water depth in alpha. The second captures the reflected bank.
 export function stream(world:World){
-  const p=canvas(1024,1440),s=random(427)
-  const pixels=p.createImageData(512,1440)
-  for(let y=-720;y<720;y++){
+  const p=canvas(1024,2*H),s=random(427)
+  const pixels=p.createImageData(512,2*H)
+  for(let y=-H;y<H;y++){
     const c=river(y),r=width(y)
     for(let x=Math.floor(c-r-14);x<=c+r+14;x++){
-      const i=((y+720)*512+x)*4
+      const i=((y+H)*512+x)*4
       const breadth=(x-c)/r,d=Math.max(.035,1-breadth*breadth)
       const shoal=3*Math.sin(x*.15+Math.sin(y*.08)*3)+2*Math.cos(y*.12+x*.04)
       const rock=10*Math.sin(x*.28+y*.1)+15*Math.sin(shoal)+6*s()
@@ -24,22 +25,22 @@ export function stream(world:World){
   }
   p.putImageData(pixels,0,0)
   // Cobbles beneath the surface catch the shallow turquoise light.
-  for(let j=0;j<3200;j++){
-    const y=s()*1440-720,x=river(y)+(s()<.5?-1:1)*width(y)*(.39+.6*s())
+  for(let j=0;j<5700;j++){
+    const y=s()*2*H-H,x=river(y)+(s()<.5?-1:1)*width(y)*(.39+.6*s())
     const r=round(1+s()*3)
     const base=round(55+s()*110)
     p.globalCompositeOperation='source-atop'
-    oval(p,'#28444d',x+2,y+721,r+1,r)
-    oval(p,'rgb('+base+','+(base+37)+','+(base+33)+')',x,y+720,r+1,r)
-    rect(p,'#cef4c3',x-r,y+720-r,1+r)
+    oval(p,'#28444d',x+2,y+H+1,r+1,r)
+    oval(p,'rgb('+base+','+(base+37)+','+(base+33)+')',x,y+H,r+1,r)
+    rect(p,'#cef4c3',x-r,y+H-r,1+r)
   }
   p.globalCompositeOperation='source-over'
-  rect(p,'#467d9a',512,0,512,1440)
-  p.save();p.beginPath();p.rect(512,0,512,1440);p.clip()
+  rect(p,'#467d9a',512,0,512,2*H)
+  p.save();p.beginPath();p.rect(512,0,512,2*H);p.clip()
   for(let prop of world.props){
     if(prop.x< -90||prop.x>590||prop.kind==='rail')continue
     p.save()
-    p.translate(512+prop.x,720+prop.y)
+    p.translate(512+prop.x,H+prop.y)
     p.transform(1,0,-.32,-.87,0,0)
     p.drawImage(prop.img,-prop.w/2,-prop.h,prop.w,prop.h)
     p.restore()
@@ -85,8 +86,8 @@ export function pads(q:Quad){
       oval(p,'#f8cb38',x,13,3,2)
     }
   }
-  for(let j=0;j<32;j++){
-    const y=round(s()*1350)-670
+  for(let j=0;j<56;j++){
+    const y=round(s()*(2*H-90))-H+45
     if(spans.some(a=>Math.abs(a.y-y)<53))continue
     const x=river(y)+(s()<.5?-1:1)*width(y)*(.27+.27*s())
     for(let i=0;i<3;i++){
@@ -105,10 +106,10 @@ varying float haze;
 uniform sampler2D atlas;
 uniform float time;
 vec3 ripple(vec2 p){
- return texture2D(atlas,(vec2(904.,0.)+clamp(fract(p/120.)*120.,.5,119.5))/vec2(1024.,1440.)).rgb;
+ return texture2D(atlas,(vec2(904.,0.)+clamp(fract(p/120.)*120.,.5,119.5))/vec2(1024.,${2*H}.)).rgb;
 }
 vec4 bed(vec2 p){
- return texture2D(atlas,(p+vec2(.5,720.5))/vec2(1024.,1440.));
+ return texture2D(atlas,(p+vec2(.5,${H}.5))/vec2(1024.,${2*H}.));
 }
 void main(){
  vec2 pos=uv;

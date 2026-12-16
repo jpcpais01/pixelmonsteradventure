@@ -63,7 +63,7 @@ try{
   await check('turned-map')
   // Hit a point on the east bridge. Local x increases towards screen bottom.
   const box=await page.locator('.atlas canvas').boundingBox()
-  await page.touchscreen.tap(box.x+box.width*.496,box.y+box.height*1370/2900)
+  await page.touchscreen.tap(box.x+box.width*.496,box.y+box.height*2450/3980)
   await page.waitForFunction(()=>JSON.parse(localStorage['wildkin/1']).pos.x>50)
   await tap('settings')
   await tap('fullscreen')

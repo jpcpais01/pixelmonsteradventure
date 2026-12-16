@@ -59,7 +59,7 @@ try{
       check(!g.pane&&g.flight===f,'input interruption')
       const width=r.view.width
       let previous=0,frames=0
-      while(g.flight&&frames++<hz*12){
+      while(g.flight&&frames++<hz*16){
         g.update(1/hz)
         if(!g.flight)break
         const a=f.sample()

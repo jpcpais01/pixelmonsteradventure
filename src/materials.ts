@@ -1,3 +1,4 @@
+import {H,atBridge} from './bounds'
 import {canvas,random,rect,round,oval,line} from './pixels'
 import type {Quad} from './mesh'
 import {river,width} from './world'
@@ -85,7 +86,7 @@ export function riverbanks(q:Quad){
     for(let i=0;i<14;i++)rect(p,i%2?'#8ae6ce':'#4dbaac',u+round(s()*54),round(66+s()*7),round(s()*9))
   }
   for(const d of [-1,1]){
-    for(let y=-720;y<720;y+=32){
+    for(let y=-H;y<H;y+=32){
       const edge=(a:number)=>river(a)+d*width(a)
       const uv=round(7*s())*64
       for(let i=0;i<4;i++){
@@ -131,15 +132,15 @@ export function riverbanks(q:Quad){
     }
     sod.putImageData(cooler,0,48*level)
   }
-  for(const d of [-1,1])for(let y=-720;y<720;y+=6){
-    if(Math.abs(y-6)<31||Math.abs(y-399)<31)continue
+  for(const d of [-1,1])for(let y=-H;y<H;y+=6){
+    if(atBridge(y,31))continue
     const x=river(y)+d*width(y),b=river(y+6)+d*width(y+6)
     const key=cover(x,y,river(y))
-    const row=round(4*(((key>>>4)&15)+.76*(key>>>12))/15)
+    const row=round(4*(((key>>>4)&15)+((key>>>16)&15)+.76*(((key>>>12)&15)+(key>>>24)))/15)
     // Keep the outer edge clear of the level field at low points.
     const h=(v:number)=>1.3+.89*Math.sin(v*.23)
     q(sod.canvas,[[x+d*17,y,h(y)],[b+d*17,y+6,h(y+6)],[b-d*4,y+6,h(y+6)-2],[x-d*4,y,h(y)-2]],
-       [((y+720)/6%16)*16,row*48,16,48],d===1?.93:1)
+       [((y+H)/6%16)*16,row*48,16,48],d===1?.93:1)
   }
 
   // Irregular ledges stand proud of the bank. Part of each stone lies

@@ -1,6 +1,6 @@
 # Wildkin · Willow Vale
 
-A single-player, offline-capable creature RPG in TypeScript. The first map includes Willowbrook, Amberwood, Starfall Ridge, Bloomfen, Mistwater Bend and Sunspire Coast. Nine species each have a second form at level 4.
+A single-player, offline-capable creature RPG in TypeScript. The roads from Willowbrook run west to Copperwood, through Cinder Pass and Rimepine Heights, south to Reedwater and Iris Fields, and east to Sunspire Coast. Nine species each have a second form at level 4.
 
 ## Android
 
@@ -50,10 +50,11 @@ Install Wildkin from the browser for the most screen space. The app requests ful
 
 - Create a Warrior, Mage or Archer. Choose your name, hairstyle, hair color and skin tone, then pick your first companion. An older save gets a one-time class selection and keeps its party, wallet, wins and world progress. Each existing win contributes 100 keeper XP.
 - Tap a destination, drag to steer or use WASD or the arrow keys. Shift turns a keyboard heading clockwise by 22.5 degrees. The minimap shows your heading, planned route and nearby creatures. Open it for map travel.
-- Recruit Gale in **The Silent Bell** with the Link spell. Gale and its evolved form, Zephyr, have the **Flight** travel skill. Select a distant story or beacon objective in the tracker or quest log to summon your bird. It can travel from any party slot. Your regular leader returns after touchdown. Trips under 410 world units, ordinary map taps and quests without a healthy carrier use walking. Reloading in flight restores the last departure point.
+- Recruit Gale in **The Silent Bell** with the Link spell. Gale and its evolved form, Zephyr, have the **Flight** travel skill. Select a distant story or beacon objective in the tracker or quest log to summon your bird. It can travel from any party slot. Your regular leader returns after touchdown. Trips under 700 world units, ordinary map taps and quests without a healthy carrier use walking. Reloading in flight restores the last departure point.
 - Take either road east from Bloomfen to **Sunspire Coast**, or open the map and select **Sunspire Coast → Travel to target**. The windmill offers free rest. Catch Sparkfoot (Lightning), Reefling (Tide) and Aster (Celestial) in the fields, along the coast and on the high ground. They evolve into Stormjack, Atollus and Solstice.
 - In **The Last Light**, win the three guardian encounters in any order and visit the lighthouse to restore its beam. You earn an Epic cape for your class, 360 coins and 500 keeper XP. Watch for an answering signal offshore. Beacon progress is independent of the main story. Press Q to see the main quest at any time during exploration.
-- Follow **Five Notes Home** through 16 quests and five bosses. The right-hand tracker travels to the next encounter. Tap the scroll or press Q for an illustrated quest page with the story, objective and rewards. Open Chapters to revisit each completed quest and its outcome. Defeating or linking creatures in a winning encounter counts toward the current objective.
+- Follow **Five Notes Home** through 16 quests and five bosses. The right-hand tracker travels to the next encounter. Tap the scroll or press Q for an illustrated quest page with the story, objective and rewards. Open Chapters to revisit each completed quest and its outcome. The campaign takes 59 victories. Each gold marker counts once per chapter, regardless of pack size or whether you link a creature. Clear the patrols before challenging a boss.
+- Visit the ten stone compasses on the outer roads for coin rewards. Their stars turn mint on the map when discovered. Four lodges offer free rest along the route.
 - Tap a creature or press E nearby. Choose up to two extra companions, select an opponent and equip up to three keeper spells. Tap an equipped spell to free a slot. The keeper remembers your choices, moves to a flank and casts automatically. Esc pauses. There are no combat inputs after you press Auto battle.
 - Mend restores health, Rally boosts power and speed, and Bolt targets a vulnerable opponent. Link recruits your selected foe at 30% health. Linking a species you own gives 25 coins. Unequip Link to fight without catching.
 - Each species has a basic attack and two abilities. In the field guide you can see their effects and recharge times. A teal ring indicates guard, green indicates roots and violet marks vulnerability.
@@ -98,6 +99,7 @@ Run `npm run audio:plan` to see which files are present and what remains. The br
 | `npm run test:wardrobe` | Development | Verify 10,752 equipped poses, individual pieces, portraits and upgrade details across all classes. |
 | `npm run test:lighting` | Development | Check shadows, night illumination, clock transitions and a switch to the flat map. Set `SHOTS` to a screenshot directory. |
 | `npm run test:dialogs` | Development | Check 161 menu layouts, all 16 main quest illustrations and archive navigation. Set `ART` to a PNG path to save the chapter art sheet. |
+| `npm run test:expansion` | Development | Check routes to every pack, lodge and compass, survey rewards and long-distance movement. |
 | `npm run test:coast` | Development | Travel to every landmark, recruit three species in battle, restore the lighthouse, reload progress and check responsive layouts. |
 | `npm run test:effects` | Development | Exercise all 27 techniques, Bolt and Link across 16 directions, with ground contacts and reduced effects. |
 | `npm run test:art` | Development | Check all spawn routes and 33,792 rendered direction samples. Set `SHEET` to a PNG path for the sprite sheet. |

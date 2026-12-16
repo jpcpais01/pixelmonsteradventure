@@ -1,3 +1,4 @@
+import {crossings} from './bounds'
 import {coastCliff,shore} from './coast'
 import {river,width,type Point} from './world'
 const {abs,min,max,sin,cos}=Math
@@ -5,22 +6,29 @@ const smooth=(n:number)=>{const a=min(1,max(0,n));return a*a*(3-2*a)}
 export const tilt=Math.SQRT1_2
 export const yaw=-14*Math.PI/180
 export const cs=cos(yaw),sn=sin(yaw),focal=940
-export const spans=[{x:246,y:7},{x:Math.round(river(399)),y:399}]
+export const spans=crossings.map(y=>({x:y===7?246:Math.round(river(y)),y}))
 export function elevation(x:number,y:number){
   const bank=abs(x-river(y))-width(y)
   const flatTown=smooth((max(abs(x)*.7,abs(y))-168)/120)
+  // Stagger the two highland shelves. A gentler bend below each shelf
+  // lets the foothills interleave with the mixed stands on the slopes.
+  const north=-y+39*sin(x/172)+18*sin(x/86+y/164)
+  const west=-x-48*sin((y+310)/186)+19*cos(y/87+x/175)
   const h=flatTown*(13*sin(x/86+y/139)+12*cos(y/56)+5*sin(x/48-y/34)
-    +smooth((-y-235)/75)*38+smooth((-y-415)/72)*42
-    +smooth((-x-360)/52)*26)
+    +smooth((north-232)/106)*38+smooth((north-405)/102)*42
+    +smooth((west-339)/96)*26
+    +smooth((west-1010)/230)*(20+15*cos(y/138)+12*sin(x/86))
+    +smooth((y-680+53*sin(x/199))/170)*(25+13*cos(x/109)))
+
   if(x>840){
     const cliff=coastCliff(y)
     const land=smooth((shore(y)-x)/(58-31*cliff))
     const hills=15+11*sin(x/94+y/105)+8*cos(y/67)+34*smooth((-y-237)/160)
     const coast=-12+land*(12+hills*(1-smooth((x-1400)/200))+(6+23*cliff)*smooth((x-1415)/155))
-    return h+(coast-h)*smooth((x-840)/185)
+    return h+(coast-h)*smooth((x-840)/(215+37*sin(y/118)))
   }
-  // Smooth approaches to both crossings, with a lowered river bed.
-  return (h*smooth((bank-10)/96))-30*smooth((9-bank)/13)-16*smooth(-bank/32)
+  // Smooth approaches to the crossings, with a lowered river bed.
+  return (min(145,h)*smooth((bank-10)/96))-30*smooth((9-bank)/13)-16*smooth(-bank/32)
 }
 export function floor(x:number,y:number){
   for(const a of spans){

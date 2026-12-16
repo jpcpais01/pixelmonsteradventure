@@ -1,4 +1,4 @@
-import {W,E} from './bounds'
+import {W,E,H} from './bounds'
 import {canvas} from './pixels'
 import type {World,Point} from './world'
 import {elevation,floor} from './depth'
@@ -6,7 +6,7 @@ import {elevation,floor} from './depth'
 // Slant of the key light in world units per unit of height. The painted
 // roof, foliage and character highlights all face the same fixed sky.
 export const sun={x:.52,y:.69}
-const width=3072,height=1536,cx=(E-W)/2
+const width=4096,height=2*H+96,cx=(E-W)/2
 const limit=(n:number)=>Math.max(0,Math.min(1,n))
 const ramp=(n:number)=>{const a=limit(n);return a*a*(3-2*a)}
 export function daylight(seconds:number){
@@ -128,7 +128,7 @@ export class Skylight{
   private y=0
   set(night:number,amber:number,hero?:Point){
     // Avoid invalidating the cached terrain for sub-pixel color changes.
-    const x=hero?.x??-2000,y=hero?.y??0
+    const x=hero?.x??-4000,y=hero?.y??0
     if(Math.abs(this.night-night)+Math.abs(this.amber-amber)<.003&&(!night||this.x===x&&this.y===y))return false
     this.x=x;this.y=y
     const z=floor(x,y)+20

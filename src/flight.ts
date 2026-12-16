@@ -2,7 +2,7 @@ import type {Mon} from './combat'
 import type {Point,World} from './world'
 
 const {sin,cos,hypot,PI}=Math
-export const flightRange=410
+export const flightRange=700
 const smooth=(value:number)=>{
   const t=Math.max(0,Math.min(1,value))
   return t*t*(3-2*t)
@@ -47,7 +47,7 @@ export class Flight{
     this.span=hypot(this.dx,this.dy)
     this.heading=Math.atan2(this.dy,this.dx)
     this.bend=Math.min(this.span*.084,104)*(this.dy>0?-1:1)
-    this.duration=this.depart+this.settle+1.62+this.span/455
+    this.duration=this.depart+this.settle+1.62+this.span/385
   }
   sample(age=this.age){
     const time=age-this.depart,remaining=this.duration-age-this.settle

@@ -12,23 +12,62 @@ export function clear(world:World,a:Point,b:Point){
   return true
 }
 const point=(i:number)=>({x:(i%cols-west)*cell,y:(Math.floor(i/cols)-north)*cell})
+// Reuse a single indexed heap across synchronous route requests. Only
+// visited cells are initialized, even for short taps on a very large map.
+const size=cols*rows
+const prev=new Int32Array(size),cost=new Int32Array(size),rank=new Int32Array(size)
+const heap=new Int32Array(size),slot=new Int32Array(size),stamp=new Uint32Array(size)
+let search=0,length=0
+function offer(id:number){
+  let i=slot[id]||++length
+  while(i>1&&rank[heap[i>>1]]>rank[id]){
+    heap[i]=heap[i>>1];slot[heap[i]]=i;i>>=1
+  }
+  heap[i]=id;slot[id]=i
+}
+function take(){
+  const id=heap[1],tail=heap[length--]
+  slot[id]=-1
+  if(length){
+    let i=1
+    while(i*2<=length){
+      let j=i*2
+      if(j<length&&rank[heap[j+1]]<rank[heap[j]])j++
+      if(rank[heap[j]]>=rank[tail])break
+      heap[i]=heap[j];slot[heap[i]]=i;i=j
+    }
+    heap[i]=tail;slot[tail]=i
+  }
+  return id
+}
+const steps=[cols,-cols,1,-1,cols-1,cols+1,1-cols,-1-cols]
 export function route(world:World,from:Point,to:Point){
   if(clear(world,from,to))return [to]
   const path:Point[]=[]
-  const start=index(from.x,from.y),prev=new Int32Array(cols*rows)
-  const q=new Int32Array(prev.length)
-  let best=start,score=dist(from,to),last=1
-  prev.fill(-1);prev[start]=start;q[0]=start
-  for(let i=0;i<last;i++){
-    const a=q[i],p=point(a),d=dist(p,to)
+  // Target a reachable bank for taps on the river or beyond the shore.
+  let goal=to
+  if(!world.walkable(to.x,to.y)){
+    const near=nearby(world,to)
+    if(dist(near,to)<250)goal=near
+  }
+  const start=index(from.x,from.y)
+  let best=start,score=dist(from,goal)
+  length=0;search++
+  stamp[start]=search;slot[start]=0;rank[start]=cost[start]=0;offer(start)
+  while(length){
+    const a=take(),p=a===start?from:point(a),d=dist(p,goal)
     if(d<score){best=a;score=d}
-    if(d<5)break
-    for(const delta of [cols,-cols,1,-1,cols-1,cols+1,1-cols,-1-cols]){
-      const next=a+delta
-      if(prev[next]!==-1)continue
-      const pt=point(next)
-      if(Math.abs(pt.x-p.x)>cell||!world.walkable(pt.x,pt.y)||!clear(world,p,pt))continue
-      q[last++]=next;prev[next]=a
+    if(d<=6&&clear(world,p,goal))break
+    for(let i=0;i<8;i++){
+      const n=a+steps[i],g=cost[a]+(i<4?10:14)
+      if(n<0||n>=size||stamp[n]===search&&(slot[n]<0||cost[n]<=g))continue
+      const pt=point(n)
+      if(Math.abs(pt.x-p.x)>cell*1.6||!world.walkable(pt.x,pt.y)||!clear(world,p,pt))continue
+      // Octile distance stays consistent with the diagonal movement cost.
+      const x=Math.abs(pt.x-goal.x),y=Math.abs(pt.y-goal.y)
+      rank[n]=g+Math.floor((10*Math.max(x,y)+4*Math.min(x,y))/cell)
+      if(stamp[n]!==search){slot[n]=0;stamp[n]=search}
+      prev[n]=a;cost[n]=g;offer(n)
     }
   }
   while(best!==start){path.push(point(best));best=prev[best]}
@@ -42,7 +81,7 @@ export function route(world:World,from:Point,to:Point){
     result.push(cursor)
     path.length=n
   }
-  if(score<9&&clear(world,cursor,to))result.push(to)
+  if(score<9&&clear(world,cursor,goal))result.push(goal)
   return result
 }
 export function nearby(world:World,at:Point){

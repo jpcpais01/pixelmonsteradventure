@@ -19,7 +19,7 @@ import {Game,starters,places} from './game'
 import {Renderer,portrait} from './render'
 import {makeMon,stats,nameOf,travelSkill,species,evolved,xpNeeded,movesFor,type Mon,type Fighter} from './combat'
 import {icon} from './icons'
-import {zones,W,H,mapWidth} from './world'
+import {W,H,mapWidth} from './world'
 
 const pic=(name:string)=>`<i data-pic="${name}"></i>`
 const face=(m?:Mon)=>`<i data-pic="face${m?m.id+(evolved(m)?10:0):-1}" role="img" aria-label="${m?nameOf(m):'Keeper'}"></i>`
@@ -142,7 +142,7 @@ export class UI{
   modal=document.getElementById('overlay')!
   toast=document.getElementById('toast')!
   timer=0
-  lastZone=-1
+  lastZone=''
   private chapter?:number
   private mini:Minimap
   private showing:Game['fight']=null
@@ -235,13 +235,13 @@ export class UI{
         <strong>${g.flight.destination}</strong><div><i></i></div></div>`
       return
     }
-    this.lastZone=g.area
+    this.lastZone=g.areaName
     const wallet=`<span class="money">${pic('coin')}${s.coins}</span>`
     const xp=progressOf(s.xp)
     const profile=`<span class="avatar">${face()}</span><span class="meter-block"><span class="row"><strong>${s.character.name}</strong><small>Lv. ${g.level}</small></span>${meter(xp.current,xp.needed,'energy')}</span>`
     const compass=g.fight||g.starter?'':'<button class="compass" data-do="map" aria-label="Map (M)" title="Map (M)"><span>N</span><i></i></button>'
     let html=`${compass}<div class="profile">${btn('profile',profile,'unit frame')}${wallet}</div>
-    <div class="location"><div><b></b>${zones[g.area]}<b></b></div><span>${pic('sun')}<time></time></span></div>
+    <div class="location"><div><b></b>${g.areaName}<b></b></div><span>${pic('sun')}<time></time></span></div>
     <div class="tools">${tool('bag','bag','Backpack (B)')}${tool('journal','book','Field guide (J)')}${compass?'':tool('map','map','Map (M)')}${tool('settings','gear','Settings (Esc)')}</div>`
     if(g.starter){
       for(let i=0;i<3;i++){
@@ -292,7 +292,7 @@ export class UI{
       for(const update of this.updates)update(g)
       return
     }
-    if(this.lastZone!==g.area)return this.draw()
+    if(this.lastZone!==g.areaName)return this.draw()
     if(!g.starter)this.mini.update()
     const mins=(Math.floor(g.save.time*2.5)+540)%1440,h=Math.floor(mins/60)
     const time=this.hud.querySelector('time')!
@@ -389,7 +389,7 @@ export class UI{
         break
       }
       case 'map':heading='Willow Vale & Sunspire';body=`<div class="atlas"></div><div class="legend">
-        <p><span>You</span><span>Wild creatures</span></p>
+        <p><span>You</span><span>Wild creatures</span><span class="questKey">Quest</span><span class="survey">Compasses · ${g.surveyCount}/10</span></p>
         ${g.starter?'Choose a companion to start exploring.':g.fight?'':'Tap the map to travel.'}${g.fight||g.starter?'':btn('coast','Sunspire Coast · '+(s.lights===15?'Restored':signalCount(s.lights)+'/3')+'  ›','coastLink')}</div>`;break
       case 'settings':
         heading='Settings'

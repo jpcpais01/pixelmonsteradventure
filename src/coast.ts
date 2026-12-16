@@ -1,9 +1,11 @@
+import {coastal,coastEnd} from './biome'
+import {W,H as half,E as right} from './bounds'
 import {flowerSheet,roomToGrow} from './landscape'
 import {canvas,random,rect,oval,line,round,type Ctx} from './pixels'
 import type {Quad} from './mesh'
 
 const {sin,cos,min,max,abs,sqrt,floor}=Math
-const left=840,right=1900,half=720
+const left=840
 const clamp=(v:number)=>min(1,max(0,v))
 const smooth=(t:number)=>{t=clamp(t);return t*t*(3-2*t)}
 function curve(a:number,b:number,c:number,d:number,t:number){
@@ -14,12 +16,13 @@ function curve(a:number,b:number,c:number,d:number,t:number){
 // spray and surf. Even the fine rock edge is a continuous line.
 const cape=[1736,1630,1600,1695,1655,1604,1670,1802,1742,1594,1564,1640,1660,1565,1625,1740,1697,1580,1625]
 export function shore(y:number){
-  const u=max(0,min(18,(y+half)/80)),j=min(17,floor(u))
-  return curve(cape[max(0,j-1)],cape[j],cape[j+1],cape[min(18,j+2)],u-j)
+  const u=max(0,min(18,(y+720)/80)),j=min(17,floor(u))
+  const extension=max(0,abs(y)-720)
+  return min(1,extension/110)*(58*sin(extension/59)-81*sin(extension/126))+curve(cape[max(0,j-1)],cape[j],cape[j+1],cape[min(18,j+2)],u-j)
     +sin(y*.036)*9+sin(y*.083)*5+sin(y*.173)*1.8
 }
 export function coastCliff(y:number){
-  const bay=min(abs(y+570)/92,abs(y+320)/67,abs(y-42)/128,abs(y-322)/74,abs(y-626)/88)
+  const bay=min(abs(y+995)/86,abs(y-975)/125,abs(y+570)/92,abs(y+320)/67,abs(y-42)/128,abs(y-322)/74,abs(y-626)/88)
   return smooth((bay-.27)*1.3+.10*sin(y*.099)+.07*sin(y*.027))
 }
 
@@ -36,7 +39,25 @@ const trails:Stop[][]=[
   [[1189,259,22],[1264,265,16],[1340,332,17],[1460,367,24],[1460,341,19]],
   [[1458,362,14],[1438,285,15],[1396,217,14],[1422,127,15],[1387,65,16],[1375,-12,18]]
 ]
-const stride=(right-left)/4+1
+// The old post roads join the four bridge decks dead level. Curve the
+// approach on dry land so the bank, road texture and map line up.
+const outer:Stop[][]=[
+  [[-920,399,16],[-782,364,15],[-610,398,18],[-426,452,16],[-241,380,14],[-71,359,16],[104,399,16],[370,399,16],[537,365,16],[695,418,16],[838,399,16]],
+  [[-766,12,24],[-940,-5,23],[-1120,-68,21],[-1360,-20,22],[-1580,78,26],[-1790,14,16],[-1890,-206,14],[-1720,-357,14],[-1520,-482,16],[-1320,-427,17],[-1120,-68,17]],
+  [[-1520,-482,17],[-1600,-660,16],[-1810,-846,21],[-1690,-1035,16],[-1410,-1042,17],[-1160,-875,14],[-849,-926,19],[-575,-810,15],[-238,-872,19]],
+  [[-1580,78,18],[-1590,280,18],[-1410,429,22],[-1110,407,15],[-920,399,16]],
+  [[-1590,280,14],[-1850,491,18],[-1780,741,15],[-1510,898,16],[-1320,1046,16],[-1030,900,20],[-774,1000,14],[-418,895,20],[0,933,16],[130,930,16],[380,930,16],[630,996,16],[850,930,14],[1120,847,19],[1340,956,18],[1500,889,15],[1475,637,14],[1460,367,16]],
+  [[-1410,429,15],[-1283,648,13],[-1030,900,18]],
+  [[-177,-612,16],[-214,-735,17],[-238,-872,21],[-79,-878,15],[112,-868,16],[386,-868,16],[585,-931,20],[846,-826,15],[1110,-984,22],[1406,-862,16],[1460,-453,15]],
+  [[-418,895,16],[-632,703,15],[-610,398,16]],
+  [[-12,590,21],[-20,723,16],[0,933,20],[27,1115,14]],
+  [[615,570,15],[533,724,15],[630,996,20]],
+  [[580,-586,16],[657,-746,15],[585,-931,18],[485,-1086,14]],
+  [[-238,-872,15],[-363,-1068,16],[-588,-1122,19]],
+  [[-849,-926,15],[-930,-652,14],[-726,-471,17]],
+  [[1110,-984,15],[995,-733,17],[1080,-269,14]]
+]
+const stride=(right+W)/4+1
 let distances:Float32Array|undefined
 function roadField(){
   const data=new Float32Array(stride*(half/2+1)).fill(96)
@@ -44,17 +65,17 @@ function roadField(){
   // Sampling stays inexpensive even for a million terrain texels.
   function span(x:number,y:number,r:number,u:number,v:number,h:number){
     const dx=u-x,dy=v-y,len=dx*dx+dy*dy||1
-    const a=max(0,floor((min(x,u)-left-127)/4))
-    const b=min(stride-1,floor((max(x,u)-left+127)/4))
+    const a=max(0,floor((min(x,u)+W-127)/4))
+    const b=min(stride-1,floor((max(x,u)+W+127)/4))
     const c=max(0,floor((min(y,v)+half-127)/4))
     const d=min(half/2,floor((max(y,v)+half+127)/4))
     for(let j=c;j<=d;j++)for(let i=a;i<=b;i++){
-      const tx=left+i*4-x,ty=j*4-half-y,t=clamp((tx*dx+ty*dy)/len)
+      const tx=-W+i*4-x,ty=j*4-half-y,t=clamp((tx*dx+ty*dy)/len)
       const px=tx-t*dx,py=ty-t*dy,k=i+j*stride
       data[k]=min(data[k],sqrt(px*px+py*py)-r-t*(h-r))
     }
   }
-  for(const trail of trails){
+  for(const trail of [...trails,...outer]){
     let [x,y,r]=trail[0]
     for(let j=1;j<trail.length;j++){
       const a=trail[max(0,j-2)],b=trail[j-1],c=trail[j],d=trail[min(trail.length-1,j+1)]
@@ -70,7 +91,7 @@ function roadField(){
 }
 export function coastRoad(x:number,y:number){
   const a=distances??(distances=roadField())
-  const u=max(0,min(stride-1,(x-left)*.25)),v=max(0,min(half/2,(y+half)*.25))
+  const u=max(0,min(stride-1,(x+W)*.25)),v=max(0,min(half/2,(y+half)*.25))
   return sample(a,u,v)
 }
 function sample(a:Float32Array,u:number,v:number){
@@ -80,6 +101,7 @@ function sample(a:Float32Array,u:number,v:number){
 }
 
 const farms=[
+  [1150,1010,140,68,-.18],[1335,748,121,80,.22],[1144,-784,110,70,-.25],[1421,-1038,140,70,.18],
   [1190,-146,113,88,-.22],[1279,120,115,90,.32],[1062,459,141,100,-.20],
   [1375,495,137,84,.34],[1257,-478,148,72,.25],[1551,185,69,67,-.29]
 ]
@@ -165,7 +187,7 @@ function base(p:Ctx){
           (stratum*1.35+seam+(joint===0?-2:joint<3 ? .8 : 0))*cliff
         pixels[pos++]=rock[level(face)]
       }else{
-        const road=sample(roads,i*.25,row)+fine*4.8+r()*1.8
+        const road=sample(roads,(x+W)*.25,row)+fine*4.8+r()*1.8
         if(road<0){
           const k=level(5.1+fine*1.5+r()*.75-max(0,3.8+road*.65))
           pixels[pos++]=dust[k]
@@ -227,7 +249,7 @@ function limestone(p:Ctx,r:Dice,x:number,y:number,w:number,h:number){
 function surf(p:Ctx){
   const r=random(46137)
   for(let i=0;i<6000;i++){
-    const y=round(r()*1440)-half,u=shore(y)
+    const y=round(r()*2*half)-half,u=shore(y)
     const x=round(u+r()*(right-u))
     const d=x-u
     const t=round(r()*4+min(11,d*.061))
@@ -240,7 +262,7 @@ function surf(p:Ctx){
   }
   // Pools just offshore have visible submerged skerries and a band of foam.
   for(let j=0;j<104;j++){
-    const y=round(r()*1440)-half,x=round(shore(y)+17+r()*92)
+    const y=round(r()*2*half)-half,x=round(shore(y)+17+r()*92)
     for(let i=0;i<9;i++){
       const radius=round(1+r()*5),u=x+round(r()*41-20),v=y+round(r()*25-12)
       if(u>1846||u<shore(v)+5)continue
@@ -259,7 +281,7 @@ function surf(p:Ctx){
     }
   }
   for(let j=0;j<420;j++){
-    const y=round(r()*1440)-half,cliff=coastCliff(y)
+    const y=round(r()*2*half)-half,cliff=coastCliff(y)
     const x=round(shore(y)),d=r()
     const size=round((.44+cliff*.72)*(r()*17+6))
     const u=round(x-4-size*.55+d*14)
@@ -283,7 +305,7 @@ function trailsAndMeadow(p:Ctx){
   const r=random(5716)
   // Seed the wheel ruts with shell grit, flat stones and grass at the verge.
   for(let i=0;i<21200;i++){
-    const x=left+round(r()*940),y=round(r()*1440)-half
+    const x=left+round(r()*940),y=round(r()*2*half)-half
     const inland=shore(y)-x
     if(inland<4)continue
     const dist=coastRoad(x,y)
@@ -374,7 +396,7 @@ function colonies(){
     }
   }
   for(let i=0;i<94;i++){
-    const x=round(932+r()*752),y=round(r()*1440-half)
+    const x=round(932+r()*752),y=round(r()*2*half-half)
     if(!safe(x,y,22)||lavender(x,y)>.2)continue
     drift(x,y,shore(y)-x<131?(r()<.7?1:4):[0,1,2,2,5][floor(r()*5)])
   }
@@ -404,11 +426,15 @@ export function paintCoast(p:Ctx){
     layer.globalAlpha=1
   }
   // Composite over the existing east meadow. Only the overlap is translucent.
-  const blend=layer.createLinearGradient(left,0,980,0)
-  blend.addColorStop(0,'#0000');blend.addColorStop(.24,'#0002')
-  blend.addColorStop(.74,'#000d');blend.addColorStop(1,'#000')
+  const w=(coastEnd-left)/4,h=half/2
+  const mask=canvas(w,h),pixels=mask.createImageData(w,h)
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++)
+    pixels.data[(j*w+i)*4+3]=round(255*coastal(left+i*4+2,j*4-half+2))
+  mask.putImageData(pixels,0,0)
   layer.globalCompositeOperation='destination-in'
-  layer.fillStyle=blend;layer.fillRect(left,-half,width,half*2)
+  layer.beginPath();layer.rect(left,-half,coastEnd-left,half*2);layer.clip()
+  layer.imageSmoothingEnabled=true
+  layer.drawImage(mask.canvas,left,-half,coastEnd-left,half*2)
   p.drawImage(layer.canvas,left,-half)
 }
 

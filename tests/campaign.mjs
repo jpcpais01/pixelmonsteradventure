@@ -13,7 +13,7 @@ try{
     const run=await page.evaluate(async job=>{
       const {Game,saveKey,places}=await import('/src/game.ts')
       const {defaultCharacter}=await import('/src/progression.ts')
-      const {active,quests}=await import('/src/quests.ts')
+      const {active,quests,bossReady,needed}=await import('/src/quests.ts')
       const {random}=await import('/src/pixels.ts')
       const {equipBest}=await import('/src/gear.ts')
       const {stats}=await import('/src/combat.ts')
@@ -40,7 +40,7 @@ try{
           equipBest(g.save.gear)
           continue
         }
-        if(g.save.wins>45||losses>5)fail('Campaign stalled')
+        if(g.save.wins>=quests.reduce((n,q)=>n+q.target,0)||losses>5)fail('Campaign stalled')
         if(g.save.wins===4&&g.save.spells.includes('bolt')){
           g.equipSpell('bolt')
           g.equipSpell('buff')
@@ -52,10 +52,10 @@ try{
         for(const [i,m] of g.party.entries())if(m.hp<stats(m).hp*.4&&g.save.potions)g.usePotion(i)
         g.trackQuest()
         travel('encounter')
-        if(!q.groups.includes(g.group[0].group))fail('Wrong group')
+        if(!needed(g.save.quests,g.group[0].group))fail('Wrong group')
         g.team=g.party.slice(0,3).map((_,i)=>i)
         g.start()
-        if(q.boss){
+        if(bossReady(g.save.quests)){
           const boss=g.fight.fighters.find(f=>f.boss)
           if(!boss||boss.boss!==q.boss||boss.maxHP<=stats(boss.mon).hp)fail('Missing boss')
           bosses.add(boss.boss)
@@ -89,6 +89,7 @@ try{
     console.log(run)
     assert.equal(run.quests,run.total)
     assert.equal(run.bosses,5)
+    assert.equal(run.wins,59)
     assert.ok(run.level>=60)
     assert.equal(run.gear,8)
     assert.ok(run.links>=run.wins-1)

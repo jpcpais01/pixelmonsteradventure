@@ -102,6 +102,7 @@ export class Scene{
   surface=document.createElement('canvas')
   lighting:Skylight
   grass!:Grass
+  private indexBytes=2
   private patchesIndex!:WebGLBuffer
   private nextGrass=0
   private multi:WEBGL_multi_draw|null
@@ -245,18 +246,22 @@ export class Scene{
       }
       return section
     }
-    const ground=canvas(mapWidth,H*2)
-    ground.drawImage(world.p.canvas,0,0)
-    ground.globalAlpha=.73;ground.drawImage(world.light,0,0);ground.globalAlpha=1
+    const ground=world.p
+    ground.save();ground.resetTransform()
     this.grass=new Grass(gl,world,ground,compile)
     gl.bindBuffer(gl.ARRAY_BUFFER,this.buffer)
+    ground.restore()
     const section=emit(ground.canvas,'ground')
-    const grid=12,nx=320,ny=200
+    // Keep twelve-unit terrain cells on modern GPUs, with a 16-bit
+    // fallback that stays inside WebGL 1's 65535 vertex limit.
+    const wide=!!gl.getExtension('OES_element_index_uint')
+    this.indexBytes=wide?4:2
+    const grid=wide?12:18,nx=wide?420:280,ny=wide?300:200
     const v=new Float32Array((nx+1)*(ny+1)*6)
-    const indices=new Uint16Array(nx*ny*6)
+    const indices=wide?new Uint32Array(nx*ny*6):new Uint16Array(nx*ny*6)
     const mirror=(u:number,limit:number)=>u>limit?2*limit-u:u< -limit?-2*limit-u:u
     for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){
-      const x=(i-125)*grid,y=(j-ny/2)*grid
+      const x=(i-nx/2)*grid+(E-W)/2,y=(j-ny/2)*grid
       const u=x>E?E:x< -W?-2*W-x:x,w=mirror(y,H),z=elevation(u,w)
       const slope=(elevation(u+5,w+5)-z)/15
       const edge=Math.max(-x-W,Math.abs(y)-H,0)
@@ -265,7 +270,7 @@ export class Scene{
     }
     // Indexed patches share vertices. Reject off-screen patches before drawing.
     for(let y=0;y<ny;y+=10)for(let x=0;x<nx;x+=10){
-      const patch={...bounds(),start:section.count*2,count:600}
+      const patch={...bounds(),start:section.count*this.indexBytes,count:600}
       for(let j=y;j<=y+10;j++)for(let i=x;i<=x+10;i++){
         const k=(j*(nx+1)+i)*6
         include(patch,v[k],v[k+1],v[k+2])
@@ -389,7 +394,7 @@ export class Scene{
     prop=undefined
     this.water=emit(water,'water')
     this.sections.pop()
-    for(let y=-720;y<720;y+=6){
+    for(let y=-H;y<H;y+=6){
       for(const i of quadIndex){
         const b=i<2?y:y+6,u=river(b)+(i===1||i===2?1:-1)*(width(b)+5)
         include(this.water,u,b,-14)
@@ -511,11 +516,12 @@ export class Scene{
     let n=0
     for(const patch of this.patches){
       if(!this.visible(patch))continue
-      if(n&&starts[n-1]+counts[n-1]*2===patch.start)counts[n-1]+=patch.count
+      if(n&&starts[n-1]+counts[n-1]*this.indexBytes===patch.start)counts[n-1]+=patch.count
       else {starts[n]=patch.start;counts[n++]=patch.count}
     }
-    if(multi&&n>1)multi.multiDrawElementsWEBGL(gl.TRIANGLES,counts,0,gl.UNSIGNED_SHORT,starts,0,n)
-    else for(let j=0;j<n;j++)gl.drawElements(gl.TRIANGLES,counts[j],gl.UNSIGNED_SHORT,starts[j])
+    const indexType=this.indexBytes===4?gl.UNSIGNED_INT:gl.UNSIGNED_SHORT
+    if(multi&&n>1)multi.multiDrawElementsWEBGL(gl.TRIANGLES,counts,0,indexType,starts,0,n)
+    else for(let j=0;j<n;j++)gl.drawElements(gl.TRIANGLES,counts[j],indexType,starts[j])
     gl.useProgram(this.program)
     gl.uniform1f(this.house,0)
     gl.uniform3f(this.focus,l.cx,l.cy,l.cz)

@@ -1,6 +1,6 @@
 {
   "name": "wildkin",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -19,6 +19,7 @@
     "test:volume": "node tests/volume.mjs",
     "test:audio": "node tests/soundbank.mjs",
     "audio:remaster": "node scripts/elevenlabs.mjs remaster",
+    "test:expansion": "node tests/expansion.mjs",
     "test:campaign": "node tests/campaign.mjs",
     "test:dialogs": "node tests/dialogs.mjs",
     "test:effects": "node tests/effects.mjs",

@@ -1,7 +1,7 @@
 import {nameOf} from './combat'
 import {signals,nextSignal,signalCount,prize,coastPacks} from './coastStory'
 import {type Game,lighthouseDoor} from './game'
-import {active,campaign,quests,ready} from './quests'
+import {active,campaign,quests,ready,bossReady} from './quests'
 import {itemName,qualities,slots} from './gear'
 import {dist,zones} from './world'
 import './quests.css'
@@ -11,7 +11,8 @@ const needle='<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"
 const check='<svg width="17" height="17" viewBox="0 0 16 16" aria-hidden="true"><path d="m2 8 4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>'
 
 export function tracker(g:Game):string{
-  if(g.area===5&&g.save.lights!==15&&!g.questReady){
+  const state=g.save.quests,q=active(state)
+  if(g.area===5&&g.save.lights!==15&&!g.questReady&&!g.wild.some(w=>w.home.x>900&&q?.groups.includes(w.group))){
     const lit=g.save.lights,node=signals[nextSignal(lit)]
     return `<div class="qTracker frame" role="group" aria-label="Sunspire Coast">
       <button class="qScroll" data-do="coast" title="Beacon quest" aria-label="Open beacon quest">${pic('scroll')}</button>
@@ -20,17 +21,16 @@ export function tracker(g:Game):string{
         <span class="qGoal">${node?.name??'Lighthouse'}</span><small>${signalCount(lit)}/3</small>
       </button></div>`
   }
-  const state=g.save.quests,q=active(state)
   if(!q)return `<button class="qTracker frame qEnd" data-do="quests" title="Quest log">${pic('scroll')} Quest log ${check}</button>`
   const done=ready(state)
-  const label=done?'Read the outcome and claim rewards':'Travel to the quest target in '+zones[q.region]
+  const label=done?'Read the outcome and claim rewards':'Travel to '+g.questPlace
   const count=state.progress+'/'+q.target
   return `<div class="qTracker frame ${done?'qDone':''}" role="group" aria-label="Current quest">
     <button class="qScroll" data-do="quests" title="Quest log (Q)" aria-label="Open quest log">${pic('scroll')}</button>
     <button class="qTrack" data-do="trackQuest" aria-label="${q.title}. ${label}. ${count}" title="${label}">
       <strong>${done?'Claim rewards':q.title}</strong>
       <span class="qMark">${done?check:needle}</span>
-      <span class="qGoal">${done?'Quest complete':q.objective}</span><small>${count}</small>
+      <span class="qGoal">${done?'Quest complete':bossReady(state)?'Face '+q.boss:q.objective}</span><small>${count}</small>
     </button>
   </div>`
 }
@@ -55,7 +55,9 @@ export function questPanel(g:Game,archive=false,reading?:number):string{
   const q=quests[i],epilogue=!history&&!current
   const {slot,tier}=q,reward=itemName(g.save.character.job,slot,tier)
   const label=history?'Completed chapter':epilogue?'Epilogue':done?'Quest complete':q.boss?'Boss quest':'Story quest'
-  const objective=q.boss?'Defeat '+q.boss:!i?'Defeat or link with Gale':q.objective
+  const objective=bossReady(state)?'Defeat '+q.boss:!i?'Defeat or link with Gale':q.objective
+  const destination=done?zones[q.region]:g.questPlace
+  const detail=done||!i||bossReady(state)?destination:destination+' · '+(q.boss?'Patrols before '+q.boss:'Win at each marked site')
   return `<section class="panel frame questLog" role="dialog" aria-modal="true" aria-label="${q.title}">${close}
     <div class="qBanner">
       <div class="qArt" data-chapter="${i}"></div>
@@ -69,7 +71,7 @@ export function questPanel(g:Game,archive=false,reading?:number):string{
       ${history||epilogue?`<footer><small>${campaign}</small><button class="primary" data-do="${history?'quests':'close'}">
         ${history?current?'Current quest':'Epilogue':'Explore'}</button></footer>`:
       `<div class="qObjective ${done?'qDone':''}"><span class="qSigil">${done?check:needle}</span><div>
-        <strong>${done?'Quest complete':objective}</strong><small>${zones[q.region]}</small></div>
+        <strong>${done?'Quest complete':objective}</strong><small>${detail}</small></div>
         <b>${state.progress} <span>/</span> ${q.target}</b>
         <span class="qProgress" style="width:${100*state.progress/q.target}%"></span></div>
       <footer>

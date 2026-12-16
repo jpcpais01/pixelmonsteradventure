@@ -1,11 +1,12 @@
 import {market} from './market'
-import {cover,variation,species,blendRamp} from './biome'
+import {cover,variation,species,flora,blendRamp,coastal,coastEnd} from './biome'
 import {ruinFooting,pillar,paving,thickets,lightMap} from './landscape'
 import {canvas,random,round,rect,oval,sin,cos,type Ctx} from './pixels'
 import {tree} from './trees'
 import {building} from './buildings'
 import {deck,fence,lamp,shrub,sign,stone} from './props'
-import {W,H,mapWidth,limits,E} from './bounds'
+import {lodges,circles,outlyingPacks} from './outlands'
+import {W,H,mapWidth,limits,E,crossings,atBridge} from './bounds'
 import {shore,paintCoast,coastRoad,coastCliff,lavender} from './coast'
 import {mill,spire,signals} from './coastStory'
 import {towerStamp} from './sunspire'
@@ -27,12 +28,13 @@ export function water(x:number,y:number){return x>1500?x>=shore(y):abs(x-river(y
 const pathX=(y:number)=>y>0?sin(y/60)*31: -79*(1-Math.exp(y/36))+min(0,y+170)*.22
 const pathY=(x:number)=>sin(x/62)*min(19,abs(x-246)*.13)+8
 export function road(x:number,y:number){
-  return x>=840?coastRoad(x,y):oldRoad(x,y)
+  return x>=840?coastRoad(x,y):min(oldRoad(x,y),coastRoad(x,y))
 }
 function oldRoad(x:number,y:number){
+  if(x< -930||x>840||abs(y)>607)return 96
   return min(abs(y-pathY(x))-26,abs(x-pathX(y))-(y>0?21:15),
     max(-y-88,y-12,abs(x+174)-19),max(-y-132,y-27,abs(x-12)-28),
-    Math.hypot(x*.69,y*.92)-55,abs(y-399)-16,abs(x-600+sin(y/58)*37)-15)
+    Math.hypot(x*.69,y*.92)-55,abs(x-600+sin(y/58)*37)-15)
 }
 const grass=['#225347','#306447','#467d42','#5a9342','#71a646','#89b847','#a3c64f','#bfd866']
 const meadow=['#275946','#316745','#418544','#5e9e44','#7eb447','#99c54d','#b0d65e','#d1e56a']
@@ -44,32 +46,45 @@ const waterColors=['#195478','#166781','#107b90','#0d9098','#11a7a5','#20bbab','
 function packed(hex:string){let n=parseInt(hex.slice(1),16);return (0xff000000|((n&255)<<16)|(n&0xff00)|n>>16)>>>0}
 function terrain(p:Ctx){
   const rand=random(637)
-  const map=p.createImageData(2*W,2*H),pixels=new Uint32Array(map.data.buffer)
-  const palettes=[grass,gold,pine,sand,waterColors,meadow,marsh].map(r=>r.map(packed))
-  const ground=[grass,gold,pine,meadow,marsh]
+  const inland=W+coastEnd
+  const map=p.createImageData(inland,2*H),pixels=new Uint32Array(map.data.buffer)
+  const palettes=[grass,gold,pine,sand,waterColors].map(r=>r.map(packed))
+  // Cool silver grass on the high moors, rust-coloured bracken in the
+  // western valleys and young reeds by the southern water meadows.
+  const ranges=[
+    ['#313c51','#385369','#496e7a','#5e8891','#77a3a0','#99c3b4','#bedbc6','#e4eee0'],
+    ['#673638','#7c3d32','#9c5030','#ba682d','#cc7c34','#de9840','#edba59','#f6d684'],
+    ['#164646','#1f5952','#24766a','#358c69','#50a871','#7dbd70','#a4ce71','#c6dc86']
+  ]
+  const ground=[grass,gold,pine,meadow,marsh,...ranges]
   const ramps=ground.map(r=>r.map(packed))
-  const colors=new Uint32Array(65536*8)
-  const waves=new Float32Array(W*2),field=new Float32Array(W*2)
-  for(let x=-W;x<W;x++){waves[x+W]=pathY(x);field[x+W]=sin(x/23)*.5+cos(x/8)*.5}
+  const colors:number[]=[],indices=new Map<number,number>()
+  const waves=new Float32Array(inland),field=new Float32Array(inland)
+  for(let x=-W;x<coastEnd;x++){waves[x+W]=pathY(x);field[x+W]=sin(x/23)*.5+cos(x/8)*.5}
   const jitter=Array.from({length:256*256},()=>rand()-.5)
   function noise(x:number,y:number){return jitter[(x&255)+((y&255)<<8)]}
   // Sample climate once per four-unit tile, then scatter its edges with
   // the same fine grain used by the grass blades. Only the terrain colour
   // changes here. Shorelines, paths and source texture resolution stay put.
-  const stride=W/2,fieldMap=new Uint16Array(stride*H/2)
+  const stride=inland/4,fieldMap=new Uint16Array(stride*H/2)
   let cell=0
   for(let y=2-H;y<H;y+=4){
     const mid=river(y)
-    for(let x=2-W;x<W;x+=4){
+    for(let x=2-W;x<coastEnd;x+=4){
       const key=cover(x,y,mid)
-      fieldMap[cell++]=key
-      if(!colors[8*key])blendRamp(key,ramps,colors)
+      let index=indices.get(key)
+      if(index===undefined){
+        index=indices.size
+        indices.set(key,index)
+        colors.push(...blendRamp(key,ramps))
+      }
+      fieldMap[cell++]=index
     }
   }
   let idx=0
   for(let y=-H;y<H;y++){
     const mid=river(y),r=width(y),px=pathX(y),branch=600-37*sin(y/58),s=cos(y/19)
-    for(let x=-W;x<W;x++){
+    for(let x=-W;x<coastEnd;x++){
       const u=x+(y>>2),v=y-(x>>3)
       const n=noise(x>>2,y>>1)*.52+noise(u>>3,v>>2)*.74+noise(u>>5,v>>4)*.84
       let k=4.2+n*1.52+field[x+W]*.67+s*.58+rand()*.51+noise(u>>6,v>>5)*.81
@@ -80,9 +95,9 @@ function terrain(p:Ctx){
       }else if(d>-6){
         biome=2;k=d> -2?1:3+n
       }else{
-        const q=min(abs(y-waves[x+W])-26,abs(x-px)-(y>0?21:15),abs(y-399)-16,abs(x-branch)-15,
+        const q=x< -930||x>840||abs(y)>607?96:min(abs(y-waves[x+W])-26,abs(x-px)-(y>0?21:15),abs(x-branch)-15,
           x> -225&&x<105&&y> -120&&y<80?min(max(-y-88,y-12,abs(x+174)-19),max(-y-132,y-27,abs(x-12)-28),Math.sqrt(x*x*.476+y*y*.846)-55):200)
-        const edge=q+n*6+rand()*2
+        const edge=min(q,coastRoad(x,y))+n*6+rand()*2
         if(edge<0){biome=3;k=4.8+n*1.6+rand()*.9-max(0,4+edge*.55)}
         else if(edge<5) k-=2
       }
@@ -98,8 +113,8 @@ function terrain(p:Ctx){
   p.putImageData(map,0,0)
   p.translate(W,H)
   // Clumps of blades rise above the low-frequency grass texture.
-  for(let j=0;j<32000;j++){
-    const x=round(rand()*2*W-W),y=round(rand()*2*H-H)
+  for(let j=0;j<79500;j++){
+    const x=round(rand()*inland-W),y=round(rand()*2*H-H)
     if(water(x,y))continue
     let dist=road(x,y)
     if(dist< -1){
@@ -149,7 +164,6 @@ function terrain(p:Ctx){
 export type Prop=Point&{img:HTMLCanvasElement,w:number,h:number,kind:string,species?:number}
 export class World{
   p=canvas(mapWidth,2*H)
-  light=lightMap()
   props:Prop[]=[]
   blockers:Prop[]=[]
   solid=new Uint8Array(mapWidth*2*H)
@@ -161,7 +175,7 @@ export class World{
       for(let j=max(-H,round(y));j<min(H,y+h);j++)
         this.solid.fill(1,(j+H)*mapWidth+max(0,W+round(x)),(j+H)*mapWidth+min(mapWidth,W+round(x+w)))
     }
-    for(let y=-H;y<H;y++)if(abs(y-6)>19&&abs(y-399)>19)solid(river(y)-width(y)-7,y,width(y)*2+14,1)
+    for(let y=-H;y<H;y++)if(!atBridge(y,19))solid(river(y)-width(y)-7,y,width(y)*2+14,1)
     for(let y=-H;y<H;y++){
       const x=round(shore(y)-11-coastCliff(y)*12)
       solid(x,y,E-x,1)
@@ -186,7 +200,8 @@ export class World{
     rail(476,80,4);rail(-581,360,5);rail(-155,358,5);rail(-739,-22,3)
     add(sign(),-76,-21,14,12,'sign');add(sign(),-17,376,13,12,'sign')
     add(lamp(),163,-17,9,9,'lamp');add(lamp(),333,40,9,9,'lamp');add(lamp(),-308,-17,9,9,'lamp')
-    for(let [x,y] of [[161,7],[round(river(399))-85,399]]){
+    for(const y of crossings){
+      const x=y===7?161:round(river(y))-85
       this.props.push({x:x+85,y:y+37,w:171,h:26,img:fence(6,true),kind:'rail'})
       for(let j=y-18;j<=y+18;j++)this.solid.fill(0,(j+H)*mapWidth+W+x,(j+H)*mapWidth+W+x+170)
     }
@@ -199,7 +214,7 @@ export class World{
       add(img,x,y,28*scale,23*scale,k===1?'cherry':'tree',scale)
       this.props[this.props.length-1].species=k
     }
-    const habitat=(x:number,y:number)=>species(cover(x,y,river(y)),variation(x,y))
+    const habitat=(x:number,y:number)=>flora(cover(x,y,river(y)),variation(x,y))
     const canopy=(x:number,y:number,blossom=false)=>{
       const family=habitat(x,y)
       if(family===1)return 3
@@ -215,14 +230,14 @@ export class World{
     }
     const bush=(x:number,y:number)=>{
       const family=habitat(x,y)
-      const tint=x>925?3:family===1?1:family===2||family===4?2:0
+      const tint=coastal(x,y)>variation(y,x)?3:family===1?1:family===2||family===4?2:0
       const form=Math.floor(s()*6)
       add(bushes[tint][form],x,y,28,13,'bush',.72+s()*.46)
     }
     for(let [x,y] of [[-274,-40],[-235,-34],[-102,-39],[100,-43],[160,-51],[-295,110],[-236,145],[-324,89],[109,178]])bush(x,y)
     for(let i=0;i<520;i++){
-      const x=round(s()*2*W-W),y=round(s()*2*H-H)
-      if(abs(x)<386&&y> -260&&y<240||oldRoad(x,y)<34||abs(x-river(y))<width(y)+15)continue
+      const x=round(s()*2000-1000),y=round(s()*1440-720)
+      if(abs(x)<386&&y> -260&&y<240||road(x,y)<34||abs(x-river(y))<width(y)+15)continue
       if(this.props.some(a=>abs(a.x-x)<(a.kind==='house'?136:52)&&abs(a.y-y)<50))continue
       if(i<265){
         // Keep the original blossom roll, including which sites consume it.
@@ -237,7 +252,7 @@ export class World{
       const r=round(7+s()*13);add(stone(y*y,r),x,y,r*1.4,r*.61)
     }
     for(let i=0;i<120;i++){
-      const x=round(s()*2*W-W),y=round(s()*2*H-H)
+      const x=round(s()*2000-1000),y=round(s()*1440-720)
       if(abs(x)<385&&abs(y)<222)continue
       if(!water(x,y)&&(abs(x)>870||abs(y)>599))grow(x,y,canopy(x,y),1.25)
     }
@@ -254,9 +269,52 @@ export class World{
       const x=round(944+s()*751),y=round(s()*1412-706)
       if(x>shore(y)-74||road(x,y)<35||lavender(x,y)>.26)continue
       if(this.props.some(a=>abs(a.x-x)<(a.kind==='windmill'||a.kind==='lighthouse'?138:56)&&abs(a.y-y)<(a.kind==='windmill'||a.kind==='lighthouse'?185:60)))continue
-      if(i<123)grow(x,y,y< -398?2:s()<.18?1:0,.68+s()*.38)
+      if(i<123)grow(x,y,canopy(x,y,s()<.18),.68+s()*.38)
       else if(i<238)bush(x,y)
       else add(stone(i,round(10+s()*13)),x,y,19,13)
+    }
+    for(const a of lodges){
+      house(2,a.x,a.y)
+      rail(a.x-112,a.y+29,2);rail(a.x+105,a.y+28,2)
+      add(lamp(),a.x+57,a.y+26,9,9,'lamp')
+      grow(a.x-120,a.y-18,a.y<0?2:1,1.15)
+    }
+    // Post-road observatories. The open ends of the paired colonnades
+    // leave a clear route to the compass rose and the guardian beyond.
+    for(const [x,y,height] of circles){
+      const cool=y< -650,color=cool?'#a6f5f3':y>650?'#fff1c1':'#ffd38a'
+      p.save();p.translate(x,y)
+      for(let j=0;j<40;j++){
+        const a=j*Math.PI/20,u=round(cos(a)*48),v=round(sin(a)*48)
+        oval(p,'#49384389',u,v,5,5)
+        oval(p,cool?'#91a7a5':'#c49265',u,v-1,4,4)
+        rect(p,color,u-2,v-4,4,1)
+      }
+      for(let j=0;j<8;j++){
+        p.rotate(Math.PI/4)
+        p.beginPath();p.moveTo(-7,-8);p.lineTo(0,j%2?-26:-41);p.lineTo(7,-8);p.lineTo(0,0)
+        p.fillStyle='#59424c';p.fill()
+        p.beginPath();p.moveTo(-6,-8);p.lineTo(0,j%2?-24:-38);p.lineTo(0,-3);p.fillStyle=color;p.fill()
+      }
+      oval(p,'#43354c',0,0,9,9);oval(p,color,0,0,6,6)
+      p.restore()
+      for(const sign of [-1,1])for(const side of [-1,1]){
+        const u=x+sign*64,v=y+side*42,h=side<0?height:round(height*.43)
+        ruinFooting(p,u,v)
+        add(pillar(u*u+v*v,h,v<0),u,v,36,19,'ruin')
+      }
+    }
+    for(const y of crossings.slice(2))for(const d of [-1,1])add(lamp(),round(river(y))+d*94,y-29,9,9,'lamp')
+    const open=(x:number,y:number)=>!this.props.some(a=>abs(a.x-x)<(a.kind==='house'?139:49)&&abs(a.y-y)<(a.kind==='house'?122:47))
+    for(let i=0;i<1740;i++){
+      const x=round(s()*(W+1680)-W),y=round(s()*H*2-H)
+      if(x> -960&&abs(y)<680||x>shore(y)-74||abs(x-river(y))<width(y)+19||
+         road(x,y)<27||x>900&&lavender(x,y)>.2||circles.some(([u,v])=>abs(u-x)<105&&abs(v-y)<100)||
+         outlyingPacks.some(([,u,v])=>abs(u-x)<58&&abs(v-y)<55)||!open(x,y))continue
+      const family=canopy(x,y,variation(y,x)<(habitat(x,y)===4?.42:.14))
+      if(i<800)grow(x,y,family,.72+s()*.5)
+      else if(i<1360)bush(x,y)
+      else add(stone(i,round(10+s()*18),family===2),x,y,21,12)
     }
     // Small shoots form broken drifts in tree shade and beside boulders.
     // These are soft, knee-high branches that players can walk through.
@@ -272,11 +330,13 @@ export class World{
         if(!this.walkable(x,y)||road(x,y)<16||abs(x-river(y))<width(y)+22||
           x>900&&(x>shore(y)-49||lavender(x,y)>.18))continue
         const family=habitat(x,y)
-        const tint=x>925?3:family===1?1:family===2||family===4?2:0
+        const tint=coastal(x,y)>variation(y,x)?3:family===1?1:family===2||family===4?2:0
         const img=bushes[tint][Math.floor(r()*6)],size=(.34+r()*.26)*(1-j*.16)
         fringe.push({x,y,w:round(img.width*size),h:round(img.height*size),img,kind:'bush'})
       }
     }
+    // Bake static light into the same canvas used for WebGL and fallback.
+    lightMap(p)
     this.props.push(...fringe)
     this.props.sort((a,b)=>a.y-b.y)
     this.blockers=this.props.filter(a=>['tree','cherry','house','ruin','stall','signal','lighthouse','windmill'].includes(a.kind))

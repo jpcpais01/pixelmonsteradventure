@@ -1,6 +1,7 @@
 import {blooms} from './nature'
-import {road,water} from './world'
-import {mapWidth} from './bounds'
+import {flora,cover,variation} from './biome'
+import {road,water,river} from './world'
+import {W,H} from './bounds'
 import {canvas,random,round,rect,oval,line,cos,sin,type Ctx} from './pixels'
 const {abs,max,min}=Math
 
@@ -94,8 +95,8 @@ export function paving(p:Ctx,road:(x:number,y:number)=>number,water:(x:number,y:
   }
 
   // Traces of older paving along the verges. Avoid busy marks at crossings.
-  for(let j=0;j<3900;j++){
-    const x=round(r()*1880-940),y=round(r()*1330-665)
+  for(let j=0;j<9400;j++){
+    const x=round(r()*(W+870)-W),y=round(r()*2*H-H)
     const d=road(x,y)
     if(d>2||d< -11||water(x,y))continue
     if(abs(x+66)<240&&y> -135&&y<55||abs(x+662)<24&&y<20)continue
@@ -248,9 +249,9 @@ export function thickets(p:Ctx,road:(x:number,y:number)=>number,water:(x:number,
     }
   }
   p.save()
-  for(let j=0;j<560;j++){
-    const x=round(r()*1880-990),y=round(r()*1440-720)
-    const autumn=x< -440,north=y< -300
+  for(let j=0;j<1410;j++){
+    const x=round(r()*(W+870)-W),y=round(r()*2*H-H)
+    const kind=flora(cover(x,y,river(y)),variation(x,y)),autumn=kind===1,north=kind===2
     if(water(x,y)||road(x,y)<(autumn?-6:13))continue
     p.globalAlpha=.57+r()*.33
     if(autumn){
@@ -261,7 +262,7 @@ export function thickets(p:Ctx,road:(x:number,y:number)=>number,water:(x:number,
         leaf(x+d,y+round(r()*11+d*.28),r()<.52?amber:ochre,round(2+r()*4))
       }
     }else{
-      const pal=north||y>265?mint:lime
+      const pal=north||kind===4?mint:lime
       const angle=r()*6.28,count=round(2+r()*5),fern=pal===mint&&r()<.55
       for(let i=0;i<count;i++){
         const d=i*(4+r()*4)
@@ -344,12 +345,11 @@ export function pillar(seed:number,h:number,crystal=false){
   return p.canvas
 }
 
-// Precompute speckled light so the renderer only composites one layer per frame.
-export function lightMap(){
-  const p=canvas(mapWidth,1440),s=random(72464)
-  p.translate(1000,720)
-  for(let n=0;n<230;n++){
-    const x=s()*2000-1000,y=s()*1440-720
+export function lightMap(p:Ctx){
+  const s=random(72464)
+  p.save();p.globalAlpha=.73
+  for(let n=0;n<550;n++){
+    const x=s()*(W+1000)-W,y=s()*2*H-H
     const r=28+s()*85
     const grad=p.createRadialGradient(x,y,0,x,y,r)
     grad.addColorStop(0,'#0e18455e');grad.addColorStop(1,'#0d255100')
@@ -367,6 +367,5 @@ export function lightMap(){
       for(let j=0;j<6;j++)rect(p,'#ffe294',u+s()*8,v+s()*4,2+s()*3,1+s()*2)
     }
   }
-  p.globalAlpha=1
-  return p.canvas
+  p.restore()
 }

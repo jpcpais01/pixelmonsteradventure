@@ -1,3 +1,4 @@
+import {lodges,outlyingPacks,caches,circles,district} from './outlands'
 import {Flight,flightRange,landing} from './flight'
 import {signals,nextSignal,coastPacks,coastLoot,spire,mill,prize} from './coastStory'
 import {cs,sn,tilt,spans} from './depth'
@@ -5,7 +6,7 @@ import {Follow,wander,type Roamer} from './motion'
 import {Keeper,loadSpells,moves,slots,type Spell} from './keeper'
 import {defaultCharacter,loadCharacter,levelOf,perks,bonuses,type Character} from './progression'
 import {newGear,gearPower,loadGear,awardGear,type Gear} from './gear'
-import {newQuests,loadQuests,active,ready,onVictory,claim,type QuestState} from './quests'
+import {newQuests,loadQuests,active,ready,needed,bossReady,onVictory,claim,type QuestState} from './quests'
 import {keyboardHeading} from './direction'
 import { Battle,travelSkill,makeMon,stats,nameOf,awardXP,evolved,type Mon,type CombatEvent,type Fighter } from './combat'
 import { Sound } from './audio'
@@ -22,23 +23,24 @@ export const places=[
   {x:-76,y:-13,name:'Read signpost',panel:'map'},
   lighthouseDoor,
   {x:mill.x,y:mill.y+19,name:'Rest at the windmill',panel:'inn'},
+  ...lodges.map(a=>({x:a.x,y:a.y+15,name:'Rest at '+a.name,panel:'inn'})),
   {x:-17,y:380,name:'Read signpost',panel:'map'}
 ]
 // Keep stable pack IDs so earlier saves still suppress the right encounters.
 // [pack, x, y, level, species...] Leave open meadows between territories.
 const habitats=[
   [0,-116,129,1,3],[2,418,-26,1,2],[3,-355,4,1,0],[4,4,-245,1,5],
-  [5,-280,313,2,0],[6,-66,475,2,2,1],[8,5,585,3,3],
+  [5,-280,313,2,0],[6,-66,475,2,2,1],[8,27,1100,3,3],
   [9,516,205,2,1],[11,617,-183,2,1],[12,783,227,3,4],
-  [13,474,436,3,2,5],[14,770,524,4,1,3,2],
-  [15,-497,107,2,0,5],[16,-827,168,3,4],[17,-649,305,3,3,4,0],
+  [13,474,436,3,2,5],[14,630,996,4,1,3,2],
+  [15,-497,107,2,0,5],[16,-827,168,3,4],[17,-1780,741,3,3,4,0],
   [18,-532,487,3,1,5],[20,-660,-210,3,5,4],[22,-104,-455,3,4,3],
-  [23,124,-357,3,5],[25,-788,-391,4,0,5],[26,579,-398,4,4,5,3],[27,816,-550,5,4,5,1],
-  ...coastPacks
+  [23,124,-357,3,5],[25,-1810,-846,4,0,5],[26,579,-398,4,4,5,3],[27,485,-1086,5,4,5,1],
+  ...coastPacks,...outlyingPacks
 ]
 export type Wild=Roamer&{mon:Mon,group:number,away:number}
 type Save={
-  lights:number,created:boolean,character:Character,xp:number,gear:Gear,quests:QuestState,spells:Spell[],
+  survey:number,lights:number,created:boolean,character:Character,xp:number,gear:Gear,quests:QuestState,spells:Spell[],
   support:number[],party:Mon[],pos:Point,coins:number,potions:number,wins:number,music:boolean,ambience:boolean,sfx:boolean,time:number,close:boolean,low:boolean,loot:number[],defeated:number[]}
 export type Effect={kind:string,caster?:Point,victim?:Fighter,scale?:number,targetScale?:number,source:Point,target:Point,age:number,life:number,id:number,label?:string,special?:boolean,move?:0|1|2}
 export const saveKey='wildkin/1'
@@ -50,7 +52,7 @@ export class Game{
   hero={x:0,y:0,angle:Math.PI/2,moving:false,distance:0}
   pet={...this.hero}
   save:Save={
-    lights:0,created:false,character:defaultCharacter(),xp:0,gear:newGear(),quests:newQuests(),spells:loadSpells(null),
+    survey:0,lights:0,created:false,character:defaultCharacter(),xp:0,gear:newGear(),quests:newQuests(),spells:loadSpells(null),
     support:[],party:[],pos:{x:0,y:0},coins:60,potions:3,wins:0,music:true,ambience:true,sfx:true,time:0,close:false,low:false,loot:[],defeated:[]}
   keys=new Set<string>()
   path:Point[]=[]
@@ -84,6 +86,7 @@ export class Game{
       const data=JSON.parse(localStorage.getItem(saveKey)||'null')
       if(data?.party?.length||data?.created){
         this.save={...this.save,...data,ambience:data.ambience??data.sfx??true,
+          survey:Number.isInteger(data.survey)?data.survey&((1<<circles.length)-1):0,
           lights:(Number.isInteger(data.lights)&&data.lights>=0&&data.lights<=7)||data.lights===15?data.lights:0,
           character:loadCharacter(data.character),created:!!data.created,
           support:Array.isArray(data.support)?data.support.slice(0,2):[],
@@ -111,7 +114,7 @@ export class Game{
       const x=rand()*1660-830,y=rand()*1100-550
       if(this.world.walkable(x,y)&&Math.abs(x-river(y))>width(y)+19)this.loot.push({x,y})
     }
-    for(const [x,y] of coastLoot)this.loot.push(nearby(this.world,{x,y}))
+    for(const [x,y] of [...coastLoot,...caches])this.loot.push(nearby(this.world,{x,y}))
   }
   private nextSoundscape=0
   private updateSoundscape(){
@@ -141,16 +144,20 @@ export class Game{
   }
   boss(w:Wild){
     const q=active(this.save.quests)
-    return q?.boss&&!ready(this.save.quests)&&q.groups.includes(w.group)&&
+    return q?.boss&&bossReady(this.save.quests)&&q.groups.at(-1)===w.group&&
       this.wild.find(a=>a.group===w.group)===w?q.boss:undefined
   }
   get questReady(){return ready(this.save.quests)}
   get questTarget(){
     const q=active(this.save.quests)
     if(!q||this.questReady)return
-    const targets=this.wild.filter(w=>q.groups.includes(w.group)&&(!q.boss||this.boss(w)))
+    const targets=this.wild.filter(w=>needed(this.save.quests,w.group)&&(!bossReady(this.save.quests)||this.boss(w)))
     const score=(w:Wild)=>dist(this.hero,w)+(w.away?5000:0)
     return targets.sort((a,b)=>score(a)-score(b))[0]
+  }
+  get questPlace(){
+    const t=this.questTarget
+    return t?district(t.home.x,t.home.y)||zones[zone(t.home.x,t.home.y)]:''
   }
   get signalTarget(){
     const node=signals[nextSignal(this.save.lights)]
@@ -181,9 +188,9 @@ export class Game{
     if(!q||this.questReady)return this.paneTo('quests')
     const target=this.questTarget
     if(!target)return
-    // A repeat hunt can start immediately when every relevant pack is resting.
+    // The party may have met a patrol just before accepting the chapter.
     if(target.away)for(const w of this.wild)if(w.group===target.group)w.away=0
-    this.travel(target,zones[q.region])
+    this.travel(target,this.questPlace)
   }
   private grantXP(xp:number){
     const old=this.level
@@ -218,6 +225,8 @@ export class Game{
     if(node)for(const w of this.wild)if(w.group===node.group)w.away=0
     this.travel(target,node?.name??'Lighthouse')
   }
+  get areaName(){return district(this.hero.x,this.hero.y)||zones[this.area]}
+  get surveyCount(){return circles.filter((_,i)=>this.save.survey&(1<<i)).length}
   get area(){return zone(this.hero.x,this.hero.y)}
   persist(){
     if(this.flight||this.fight||!this.save.created)return
@@ -313,12 +322,12 @@ export class Game{
   }
   foeLevel(w:Wild){
     const base=w.mon.level,q=active(this.save.quests)
-    if(!q||this.questReady||!q.groups.includes(w.group))return base
+    if(!q||this.questReady||!needed(this.save.quests,w.group))return base
     // A region has a fixed difficulty floor. Later story packs keep up
     // with an experienced party while still allowing players to outlevel them.
     const partyLevel=this.team.reduce((sum,i)=>sum+this.party[i].level,0)/this.team.length
-    const factor=this.boss(w)?1.05:q.boss?.85:.68
-    return Math.max(base,Math.min(2+this.save.quests.index,Math.round(partyLevel*factor)))
+    const factor=this.boss(w)?1.05:bossReady(this.save.quests)?.94:.82
+    return Math.max(base,Math.min(3+this.save.quests.index,Math.round(partyLevel*factor)))
   }
   start(){
     if(this.pane!=='encounter'||this.fight)return
@@ -398,7 +407,7 @@ export class Game{
     if(win){
       this.save.wins++
       const quest=this.save.quests,wasReady=ready(quest)
-      onVictory(quest,this.group[0].group,this.group.length)
+      const advanced=onVictory(quest,this.group[0].group,this.group.length)
       const level=this.grantXP(100)
       const xp=this.group.reduce((sum,w)=>sum+42+w.mon.level*8,0)
       let gained=0
@@ -409,6 +418,10 @@ export class Game{
         this.sound.play('beacon')
         rewards.push(signals[signal].name+' beacon lit')
         if(this.save.lights===7)rewards.push('Return to the lighthouse')
+      }
+      if(advanced&&!ready(quest)){
+        const q=active(quest)!
+        rewards.push(bossReady(quest)?q.boss+' has appeared':q.title+' · '+quest.progress+'/'+q.target+' patrols')
       }
       if(level)rewards.push(level)
       if(!wasReady&&ready(quest))rewards.push('Quest complete · '+active(quest)?.title)
@@ -562,6 +575,18 @@ export class Game{
       if(w===this.pending){w.moving=false;w.speed=0;continue}
       wander(w,hero,w.mon.id,this.world,dt,this.time)
       if(!this.tracking&&w.mon.level>=3&&d<38*38&&this.time>this.grace)return this.interact(w)
+    }
+    for(let i=0;i<circles.length;i++){
+      if(this.save.survey&(1<<i))continue
+      const [x,y]=circles[i]
+      if((x-hero.x)**2+(y-hero.y)**2>55*55)continue
+      this.save.survey|=1<<i
+      const complete=this.surveyCount===circles.length
+      const coins=complete?300:40
+      this.save.coins+=coins
+      this.fx('summon',{x,y},{x,y},.8,3);this.sound.play('beacon')
+      this.notify('Stone compass '+this.surveyCount+'/'+circles.length+' · +'+coins+' coins')
+      this.persist();this.render()
     }
     this.loot.forEach((a,i)=>{
       if(!this.save.loot.includes(i)&&dist(a,hero)<17){

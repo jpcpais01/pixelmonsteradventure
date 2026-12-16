@@ -98,7 +98,7 @@ try{
  await click('map')
  const map=page.locator('.atlas canvas')
  const box=await map.boundingBox()
- await page.mouse.click(box.x+box.width*(1380/2900),box.y+box.height*.504)
+ await page.mouse.click(box.x+box.width*(2460/3980),box.y+box.height*.504)
  await page.waitForFunction(()=>document.querySelector('.location div')?.innerText.includes('Bloomfen'),{},{timeout:30000})
  console.log('Crossed east bridge')
  await snap('Bloomfen')

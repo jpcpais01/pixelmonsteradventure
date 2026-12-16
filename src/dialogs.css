@@ -254,7 +254,7 @@
 .t6{color:#ffdc79}.t7{color:#7df3db}.t8{color:#dcc1ff}
 .legend .coastLink{display:block;color:var(--gold);font-size:14px;margin:12px auto 0;padding:7px 16px}
 @container game (min-height:511px){
-  .panel:has(.atlas){max-width:min(94cqw,calc(166cqh - 360px),768px);width:100%}
+  .panel:has(.atlas){max-width:min(94cqw,calc(150cqh - 325px),1036px);width:100%}
 }
 @container game (max-height:510px) and (orientation:landscape){
   .panel:has(.atlas){max-width:min(98cqw,calc(168cqh + 162px))}
@@ -265,3 +265,7 @@
   .panel .roster:has(button:nth-child(7)){flex-wrap:wrap}
   .panel .roster:has(button:nth-child(7)) button{flex:0 1 calc(20% - 5px)}
 }
+
+.legend .questKey::before{background:#ffdf72;border-radius:1px;transform:rotate(45deg);box-shadow:0 0 0 2px #684529}
+.legend .survey::before{content:'✦';color:#ffe8b8;width:11px;height:auto;line-height:1;font-size:16px;background:none;box-shadow:none}
+.legend p{flex-wrap:wrap}

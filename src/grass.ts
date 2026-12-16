@@ -1,7 +1,7 @@
 import {shore,lavender} from './coast'
 import {skyShader} from './lighting'
 import {canvas,random,rect,oval,type Ctx} from './pixels'
-import {cover,turf} from './biome'
+import {cover,turf,coastal,variation} from './biome'
 import {H,W,mapWidth,road,river,width,type World,type Point} from './world'
 import {cs,sn,focal,elevation,tilt,type Lens} from './depth'
 
@@ -16,6 +16,9 @@ const palettes=[
   '36462d 526631 72832d 929c31 afb538 cad152 e6e36b f8f4ad',
   '48452e 6e602d 917c2c ae942e c5ac36 e2c44b f5df69 fdf3a3',
   '1a4436 285d40 3b7546 588f50 7fac55 9bc760 c5da7d eef5b5',
+  '1a4042 2b565b 417174 609388 7ea99b a6c9ac cbe0c3 f4f6db',
+  '5c352b 81442c 9f552e ba6c2f d5893a eaa64d f9cb6b fff3ac',
+  '16403a 1a5d4e 257b5b 3f9661 60b071 89c77b bfe78b f2fcb2',
 ].map(p=>p.split(' ').map(c=>'#'+c))
 
 // One sprig has a dark folded side, a broad face and a narrow lit edge.
@@ -107,7 +110,7 @@ function scatter(world:World,ground:Ctx){
     const l=ambient[i+1]*.76+ambient[i]*.24
     const light=min(1.13,max(.58,.42+l*.004))*(.9+s()*.17)
     const phase=s()*Math.PI*2
-    const biome=x>936?(s()<.55?4:7):turf(cover(x,y,river(y)),s())
+    const biome=coastal(x,y)>variation(x,y)?(s()<.55?4:7):turf(cover(x,y,river(y)),s())
     // Pockets of related forms follow the local changes in moisture.
     const variant=variantAt(x,y,s())
     const uvX=pitch*variant,uvY=rows*biome
@@ -135,15 +138,15 @@ function scatter(world:World,ground:Ctx){
       plant(round(x+u),round(y+v+u*lean+bend),tall*(1-r*r*.65)*(.56+s()*.65))
     }
   }
-  for(let i=0;i<750;i++){
-    const x=s()*1800-900,y=s()*1240-620
+  for(let i=0;i<1820;i++){
+    const x=s()*(W+800)-W+100,y=s()*(2*H-200)-H+100
     const field=abs(x)>350||y>180||y< -160
     const tall=field&&s()<.48
     const r=tall?36+s()*37:16+s()*30
     cluster(x,y,r,r*.61,tall?round(r*r*.017):round(r*r*.011),tall ? .96 : .61)
   }
-  for(let i=0;i<2500;i++)plant(round(s()*1800-900),round(s()*1240-620),s()*.4)
-  for(let i=0;i<246;i++)cluster(907+s()*748,s()*1220-610,48,29,25,.75)
+  for(let i=0;i<6100;i++)plant(round(s()*(W+800)-W+100),round(s()*(2*H-200)-H+100),s()*.4)
+  for(let i=0;i<445;i++)cluster(907+s()*748,s()*(2*H-200)-H+100,48,29,25,.75)
   for(const [x,y,rx,ry,n] of [[-198,65,41,12,17],[-89,63,38,19,21],
     [76,61,23,20,19],[109,113,36,22,25],[160,73,22,25,11],
     [-65,132,34,36,41],[54,167,43,33,45],[-112,-38,30,12,15],

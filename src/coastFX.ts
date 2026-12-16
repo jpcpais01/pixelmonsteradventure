@@ -1,3 +1,4 @@
+import {H} from './bounds'
 import type {Game} from './game'
 import type {Prop} from './world'
 import {elevation,type Lens} from './depth'
@@ -34,7 +35,7 @@ function cutter(){
 }
 let ship:HTMLCanvasElement|undefined
 const r=random(32008)
-const crests=Array.from({length:470},()=>{const y=r()*1440-720
+const crests=Array.from({length:835},()=>{const y=r()*2*H-H
   return {x:shore(y)+r()*353+6,y,a:r()*6.28,s:.5+r(),width:4+r()*15}})
 export function coastalAir(p:Ctx,g:Game,lens:Lens|undefined,left:number,top:number,time:number,night:number,low:boolean,flat?:Prop){
   const project=(x:number,y:number,z:number)=>{

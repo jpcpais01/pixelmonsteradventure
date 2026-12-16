@@ -1,6 +1,7 @@
+import {W,H,atBridge} from './bounds'
 import {canvas,random,rect,round,oval,line,glow,sin,cos,type Ctx} from './pixels'
 import {water,road,river,type Point,type Prop} from './world'
-import {species,cover,variation} from './biome'
+import {flora,cover,variation} from './biome'
 import {elevation,floor} from './depth'
 import {sun} from './lighting'
 
@@ -17,10 +18,10 @@ export function blooms(){
   // exposed rock, cliff lips and the centres of open clearings readable.
   const rng=random(24911)
   const families=[[0,1,2,4],[0,2,1],[1,3],[4,3,1,2],[3,1,4]]
-  for(let i=0;i<195;i++){
-    const x=round(rng()*1840-920),y=round(rng()*1250-625)
+  for(let i=0;i<460;i++){
+    const x=round(rng()*(W+780)-W+100),y=round(rng()*(H-100)*2-H+100)
     if(Math.abs(x)<308&&Math.abs(y)<180||road(x,y)<22||water(x,y))continue
-    const region=species(cover(x,y,river(y)),variation(x>>5,y>>5))
+    const region=flora(cover(x,y,river(y)),variation(x>>5,y>>5))
     const family=families[region]
     const hue=family[Math.floor(rng()*family.length)]
     for(let n=0;n<3;n++){
@@ -273,9 +274,9 @@ function air(p:Ctx,t:number,dark:number,near:Visible,at:Project,covered:Hidden){
       p.drawImage(vapour(),q.x-r,q.y-r*.72,r*2,r*1.44)
     }
   }
-  for(let i=0;i<15;i++){
+  for(let i=0;i<34;i++){
     const y=275+i*27
-    if(abs(y-399)<44)continue
+    if(atBridge(y,44))continue
     const pos={x:river(y)+sin(i*71+t*.2)*30,y:y+sin(t*.3+i)*8}
     if(!near(pos,95))continue
     const q=at(pos,21+5*cos(i+t*.42))

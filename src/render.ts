@@ -1,3 +1,5 @@
+import {circles} from './outlands'
+import {needed} from './quests'
 import {paintFlight,flightAltitude} from './ride'
 import {measureDisplay,screenBox} from './display'
 import {coastalAir} from './coastFX'
@@ -284,8 +286,8 @@ export class Renderer{
     }
     if(!this.scene&&x+this.w>70&&x<455){
       for(let i=0;i<270;i++){
-        const a=((i*43+t*8)%1440)-720,b=river(a)+sin(i*87.3)*(width(a)-5)
-        if(Math.abs(a-7)<38||Math.abs(a-399)<38)continue
+        const a=((i*43+t*8)%(2*H))-H,b=river(a)+sin(i*87.3)*(width(a)-5)
+        if(spans.some(b=>Math.abs(a-b.y)<38))continue
         const u=b,v=a
         if(v<y||v>y+this.h)continue
         const n=sin(i*61+t*2)
@@ -334,7 +336,6 @@ export class Renderer{
         }
       }
     }
-    if(!this.scene){p.globalAlpha=.75;p.drawImage(g.world.light,-W,-H);p.globalAlpha=1}
     if(!low)for(const e of g.effects)if(e.kind==='step'){
       const foot=this.at(e.target),u=e.age/e.life
       const dust=road(e.target.x,e.target.y)<0||e.id===4
@@ -461,11 +462,35 @@ export class Renderer{
       const appear=ride?Math.max(0,1-ride.spread*2):1
       if(appear)entity(pet,g.party[0].id,pet.angle,pet.moving?'walk':'idle',t,evolved(g.party[0]),1.12*appear,false,0,appear)
     }
+    if(!g.starter&&!g.fight&&!ride){
+      for(const [i,[u,v]] of circles.entries()){
+        if(Math.abs(h.x-u)>620||Math.abs(h.y-v)>545)continue
+        const at=this.at({x:u,y:v}),lit=g.save.survey&(1<<i)
+        const color=lit?'#85ffdb':'#ffce61'
+        glow(at.x,at.y,at.scale*(18+3*sin(t*3)),p,color,.54)
+        for(let j=0;j<7;j++){
+          const a=t*.8+j*2.4,f=(t*.42+j/7)%1
+          const x=at.x+cos(a)*at.scale*17,y=at.y+(sin(a)*6-f*28)*at.scale
+          p.globalAlpha=sin(f*Math.PI);rect(p,color,x,y,1,2)
+        }
+        p.globalAlpha=1
+      }
+    }
     if(!g.starter&&!g.fight)for(let a of g.wild){
       if(a.away||!inView(a,85))continue
       const alpha=visibility(a,dist(a,h)>128&&obscured(this.at(a)))
       if(!alpha)continue
       const boss=g.boss(a)
+      if(!ride&&!boss&&needed(g.save.quests,a.group)&&g.wild.find(w=>w.group===a.group)===a){
+        const q=this.at(a),u=round(q.x),v=round(q.y-60*q.scale+sin(3*t)*2)
+        glow(u,v,13,p,'#ffd56d',.5)
+        for(let j=-7;j<=7;j++){
+          const w=round((7-Math.abs(j))*.76)
+          rect(p,'#503126',u-w-1,v+j,w*2+3)
+          rect(p,'#ffda6f',u-w,v+j,w*2+1)
+          if(w>=3)rect(p,'#fffada',u-w+2,v+j,w*2-3)
+        }
+      }
       entity(a,a.mon.id,a.angle,a.moving?'walk':'idle',t+a.group,!!boss||evolved(a.mon),boss?1.28:1,false,0,alpha,boss)
     }
     if(g.fight)for(let f of g.fight.fighters){

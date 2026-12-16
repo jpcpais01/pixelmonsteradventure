@@ -81,7 +81,7 @@ try{
   const atlas=page.locator('.atlas canvas')
   await page.waitForTimeout(360)
   const box=await atlas.boundingBox()
-  await page.mouse.click(box.x+box.width*2190/2900,box.y+box.height*984/1440)
+  await page.mouse.click(box.x+box.width*3270/3980,box.y+box.height*1560/2592)
   assert.ok(await page.evaluate(()=>Math.abs(window.coast.g.destination.x-1190)<18))
   await page.evaluate(()=>{
     const {g,r}=window.coast

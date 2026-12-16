@@ -1,3 +1,6 @@
+import {cover,blendRamp,coastal,coastEnd} from './biome'
+import {circles} from './outlands'
+import {needed} from './quests'
 import {screenBox} from './display'
 import {shore,lavender} from './coast'
 import {signals} from './coastStory'
@@ -17,8 +20,14 @@ function colors(values:number[]){
   return values.map(c=>0xff000000|((c&255)<<16)|(c&0xff00)|c>>16)
 }
 const meadow=colors([0x6a924f,0x82aa51,0x97b956,0xa9c660,0xb7d270,0xc6d775])
+const silver=colors([0x375364,0x446a7a,0x5b8589,0x78a6a0,0x92b7b2,0xabcdc1])
+const reed=colors([0x245d53,0x387d62,0x489c68,0x62ae6f,0x89c371,0xb5ce7e])
+const rust=colors([0x864432,0xa04d2c,0xae602a,0xc57836,0xd78c3a,0xdbac6b])
 const ridge=colors([0x457760,0x548460,0x619c71,0x79aa75,0x88b782,0x9ec68c])
 const autumn=colors([0x936633,0xb87c39,0xce953f,0xdda545,0xe8b84d,0xf6c868])
+const fen=colors([0x66904a,0x7eaa49,0x92be4d,0xaed15c,0xc0d977,0xd5e486])
+const marsh=colors([0x2e704e,0x418955,0x5ca45e,0x74b869,0x90c874,0xb7d578])
+const habitats=[meadow,autumn,ridge,fen,marsh,silver,rust,reed]
 const water=colors([0xa3ead2,0x5bcfbc,0x39b6b8,0x259ba8,0x20839e,0x166f95])
 const coast=colors([0x748747,0x90a349,0xaab357,0xbcc961,0xdcdc80,0xffe6a8])
 const trail=colors([0x99713e,0xca9554,0xe2af69,0xf3cb83,0xffdd94])
@@ -92,14 +101,23 @@ function house(p:Ctx,x:number,y:number,market:boolean){
 
 function chart(world:World){
   const p=canvas(cols,rows),map=p.createImageData(cols,rows),data=new Uint32Array(map.data.buffer)
-  const rand=random(8472)
+  const rand=random(8472),tints=new Map<number,number[]>()
   for(let j=0;j<rows;j++){
     const y=j*scale-H,mid=river(y),r=width(y)
     for(let i=0;i<cols;i++){
       const x=i*scale-W,bank=r-abs(x-mid)
       const n=sin((i+j)/9)+sin(i/6-j/8)+cos(j/5)+2*rand()-1
-      const palette=x+n*9>900?coast:x+n*8< -420?autumn:y+n*9< -290?ridge:meadow
-      let c=palette[min(5,max(0,round(2.5+n*.93)))]
+      const key=x>=coastEnd?0:cover(x,y,mid)
+      let palette=tints.get(key)
+      if(!palette){
+        palette=blendRamp(key,habitats)
+        tints.set(key,palette)
+      }
+      const tone=min(5,max(0,round(2.5+n*.68)))
+      const t=round(coastal(x,y)*256)
+      const a=palette[tone],b=coast[tone]
+      let c=0xff000000|((((a&0xff00ff)*(256-t)+(b&0xff00ff)*t)>>>8)&0xff00ff)|
+        ((((a&0xff00)*(256-t)+(b&0xff00)*t)>>>8)&0xff00)
       if(x>1500&&x>shore(y)-14)c=x<shore(y)?coast[5]:water[min(5,max(0,round((x-shore(y))/23+n*.32)))]
       else if(x>900&&lavender(x,y)>.4&&sin((x+y*2)*.22)>-.3)c=0xffbc8b9b
       else if(bank>=0)c=water[min(5,max(0,round(bank/8+n*.4)))]
@@ -128,7 +146,7 @@ function chart(world:World){
   }
   for(const a of world.props){
     const x=mx(a.x),y=my(a.y)
-    const leaves=a.kind==='cherry'?blossom:a.x< -420?maple:a.y< -290?spruce:wood
+    const leaves=a.kind==='cherry'?blossom:a.species===2?spruce:a.species===3?maple:wood
     switch(a.kind){
       case 'tree':case 'cherry': tree(p,x,y,max(6,round(a.w/16)),leaves);break
       case 'bush':if(a.w<34)break;oval(p,leaves[1],x,y-1,4,3);oval(p,leaves[4],x-1,y-2,3,2);break
@@ -175,6 +193,12 @@ function hero(p:Ctx,x:number,y:number,angle:number,small:boolean){
   p.restore()
 }
 
+const labels:[string,number,number][]=[
+  ['Cinder Pass',-1570,-724],['Rimepine Heights',-212,-1130],['Starwatch Head',1280,-671],
+  ['Copperwood',-1500,-168],['Amberwood',-598,-316],['Starfall Ridge',-78,-538],
+  ['Willowbrook',-88,213],['Bloomfen',620,132],['Sunspire Coast',1275,62],
+  ['Foxglove Orchards',-1460,652],['Reedwater',-165,788],['Iris Fields',630,1128],['Heron Downs',1280,662]
+]
 export class Minimap{
   private layer?:HTMLCanvasElement
   private mini=canvas(size,size)
@@ -194,6 +218,17 @@ export class Minimap{
     const top=full?0:min(rows-size+14,max(-14,my(h.y)-size/2))
     if(!full)rect(p,'#253445',0,0,size,size)
     p.drawImage(this.layer??=chart(g.world),-left,-top)
+    if(full){
+      p.save()
+      p.textAlign='center';p.lineJoin='round';p.lineWidth=5
+      p.font='600 23px "Crimson Pro",serif'
+      p.fillStyle='#ffefc8';p.strokeStyle='#142332d6'
+      for(const [name,x,y] of labels){
+        p.strokeText(name,mx(x),my(y))
+        p.fillText(name,mx(x),my(y))
+      }
+      p.restore()
+    }
     if(!full&&g.path.length){
       p.beginPath();p.moveTo(mx(h.x)-left,my(h.y)-top)
       for(const to of g.path)p.lineTo(mx(to.x)-left,my(to.y)-top)
@@ -212,6 +247,19 @@ export class Minimap{
       oval(p,'#f7362e',x,y,small?3:2,small?3:2)
     }
     p.setLineDash([])
+    for(const [i,[u,v]] of circles.entries()){
+      const x=mx(u)-left,y=my(v)-top
+      if(x< -12||x>p.canvas.width+12||y< -12||y>p.canvas.height+12)continue
+      const found=g.save.survey&(1<<i)
+      const tone=found?'#74ffcf':'#f8e3b2'
+      oval(p,'#1a2a3e',x,y,10,10)
+      oval(p,tone,x,y,8,8);oval(p,'#233c48',x,y,7,7)
+      for(let j=-10;j<=10;j++){
+        const w=max(0,round(3-abs(j)*.34))
+        rect(p,tone,x-w,y+j,w*2+1)
+        rect(p,tone,x+j,y-w,1,w*2+1)
+      }
+    }
     signals.forEach((s,i)=>{
       const x=mx(s.x)-left,y=my(s.y)-top
       if(x< -10||x>p.canvas.width+10||y< -10||y>p.canvas.height+10)return
@@ -223,6 +271,20 @@ export class Minimap{
         if(w>=2)rect(p,lit?s.color:'#374158',x-w+2,y+j,w*2-3)
       }
     })
+    if(!g.starter&&!g.fight){
+      const seen=new Set<number>()
+      for(const a of g.wild){
+        if(!needed(g.save.quests,a.group)||seen.has(a.group))continue
+        seen.add(a.group)
+        const x=mx(a.x)-left,y=my(a.y)-top
+        if(!full&&(x< -12||y< -12||x>size+12||y>size+12))continue
+        p.save();p.translate(x,y);p.rotate(Math.PI/4)
+        for(const [w,c] of [[11,'#443128'],[9,'#ffde72'],[6,'#48291b']] as const)
+          rect(p,c,-w,-w,w*2,w*2)
+        rect(p,'#ffffbe',-3,-3,6,6)
+        p.restore()
+      }
+    }
     hero(p,mx(h.x)-left,my(h.y)-top,h.angle,small)
   }
 }
