@@ -159,14 +159,15 @@ export function keeper(r:Rig,c:Character=defaultCharacter(),gear?:Gear,root:Bone
     const spell=cast?castPose(c.job,m.skill,min(15.999,m.time*40)):gestureAtRest
     const sway=sin(phase),push=cos(phase)
     const body=run?runningBody(phase):undefined
-    const wind=run?.91:ride?1:.18+.1*sway+.52*spell.energy
+    const seat=ride?m.travel?.mount??1:0
+    const wind=run?.91:ride?seat:.18+.1*sway+.52*spell.energy
     waist.dy=(body?body.lift:ride?.32*push:0)-spell.bend
     waist.dx=body?body.shift:.16*sway
     waist.ry=body?.pelvis??0
     // Hips carry the leading leg forward. Counter-rotate the shoulders
     // above the belt, with a much smaller residual motion at eye level.
     chest.ry=spell.turn*.103+(body?body.shoulders-body.pelvis:.045*push)
-    chest.rx=(body?body.lean:ride?.31:.024*sway)+spell.lean*.078-.32*m.hit
+    chest.rx=(body?body.lean:ride?(.31-(m.travel?.pitch??0)*.83)*seat:.024*sway)+spell.lean*.078-.32*m.hit
     chest.rz=(body?body.bank+.155*m.bank:.021*push)-.04*spell.energy
     chest.sy=body?1+.011*cos(2*phase-1.74):1+.018*sway
     head.rx=body?-.139-chest.rx*.75+.016*sin(2*phase-.85):-.207-chest.rx*.78-.025*sway-.08*m.hit
@@ -187,7 +188,7 @@ export function keeper(r:Rig,c:Character=defaultCharacter(),gear?:Gear,root:Bone
     for(const {s,thigh,shin,ankle,foot,arm,forearm,hand} of limbs){
       if(ride){
         thigh.dy=thigh.ry=ankle.rx=foot.rz=0
-        thigh.rx=-1.08;thigh.rz=s*.91;shin.rx=1.21
+        thigh.rx=-1.08*seat;thigh.rz=s*(.08+.83*seat);shin.rx=1.21*seat
         foot.rx=.12;foot.ry=.16*s
       }else{
         const target=body?runningLeg((phase/TAU+(s<0?.5:0))%1,s,body):{
@@ -235,13 +236,13 @@ export function keeper(r:Rig,c:Character=defaultCharacter(),gear?:Gear,root:Bone
       const angle=atan2(forward+2,11.3-reach)
       const flex=acos(min(.995,hypot(forward+2,11.3-reach)/12.1))
       // Elbows lead the return stroke and trail the hand during a cast.
-      arm.rx=ride?-.67:-angle+flex+.04*s*push
+      arm.rx=ride?-.67*seat:-angle+flex+.04*s*push
       // Transfer the outward swing to yaw as the arm passes horizontal.
       // Keep the hand clear of the cheek on the overhead Rally gesture.
       const outward=spread*.096+.12
       arm.rz=s*(ride?.32:outward*cos(angle))
       arm.ry=cast?s*outward*sin(angle):0
-      forearm.rx=ride?-.57:-2*flex
+      forearm.rx=ride?-.57*seat:-2*flex
       hand.rx=.07*cos(phase+.2)+spell.energy*.21
       hand.rz=-arm.rz*.52
     }

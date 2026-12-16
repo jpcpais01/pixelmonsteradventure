@@ -100,6 +100,15 @@ function wing(body:Bone,s:number,aster:boolean,evo:boolean,travel:boolean){
       wrist.sx=hypot(wx,wy)/24.5
       fan.ry=-s*.12*recover
       fan.rx=.12*cos(q)
+      const fold=m.travel?.fold??0
+      // Sweep the elbows back before folding the primaries along the flank.
+      arm.ry=s*fold*1.14
+      arm.rz=arm.rz*(1-fold)+s*.26*fold
+      arm.rx=-.18*fold
+      wrist.ry+=s*.44*fold
+      wrist.rz=wrist.rz*(1-fold)-s*.41*fold
+      wrist.sx=wrist.sx*(1-.38*fold)
+      fan.ry-=s*.29*fold
     }
   }
   return (m:Motion)=>{
@@ -323,6 +332,15 @@ function feet(body:Bone,s:number,aster:boolean,travel:boolean){
     foot.tube('57303a',toe,[toe[0]*.91,-3.28,toe[2]+.16],.59,0,6)
   }
   return (m:Motion)=>{
+    if(travel&&m.travel){
+      const {extension,crouch,remaining}=m.travel
+      const lift=1-extension
+      const reach=remaining>0?Math.min(1,remaining*3)*extension:0
+      hock.rx=.92*lift-.58*reach+.71*crouch+.1*lift*sin(m.phase+s*.4)
+      foot.rx=.43*lift+.36*reach-1.18*crouch
+      hock.dy=-extension*(1.9-1.6*crouch)
+      return
+    }
     const tucked=travel||m.state==='walk'
     hock.rx=(tucked?.97:.41)+.13*sin(m.phase+s*.39)-.176*m.a.kick
     foot.rx=(tucked?.36:.18)-.21*cos(m.phase+s*.67)-.14*m.a.kick
@@ -402,6 +420,13 @@ function bird(r:Rig,evo:boolean,aster:boolean,travel:boolean,link?:(seat:Bone)=>
     body.dx=a.sway+sin(q-.38)*(travel?0:.67)
     body.rx=lean+.045*cos(q-.41)+a.bow*.031-.13*hit
     body.rz=sin(q-.72)*(moving?.1:travel?.016:.044)+a.bank*.043+.19*hit
+    if(travel&&m.travel){
+      const {extension,crouch,pitch}=m.travel
+      body.dy=bob*(1-extension)-extension*7.6-2.25*crouch
+      body.rx=body.rx*(1-extension)+pitch
+      body.rz*=1-extension
+      body.dz+=crouch*1.65
+    }
     neck.rx=(moving?.17:.032)+a.bow*.041
     neck.dy=-bob*.39
     head.ry=(.059*sin(q+.38)-.038*a.bank)*(moving?.51:1)

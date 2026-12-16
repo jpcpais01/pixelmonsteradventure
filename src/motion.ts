@@ -167,7 +167,7 @@ export class Follow {
   }
 }
 
-const pace=[43,29,32,41,26,21,56,22,37],turnRate=[5.7,3.8,4.7,3.5,4.2,2.7,6.1,3.8,2.9]
+const pace=[43,29,32,41,26,21,56,22,37,48,31],turnRate=[5.7,3.8,4.7,3.5,4.2,2.7,6.1,3.8,2.9,4.2,3.1]
 export function wander(w:Roamer,hero:Point,id:number,world:World,dt:number,time:number){
   const d=dist(w,hero)
   w.watching=d<(w.watching?82:68)

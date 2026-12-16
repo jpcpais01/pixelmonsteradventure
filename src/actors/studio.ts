@@ -2,6 +2,7 @@ import {Rig,motion,maxBones,type State,type Motion,type Transition} from './rig'
 import {palette,meshVertex,meshFragment,screenVertex,resolveFragment} from './ink'
 
 export interface Look {
+  travel?:Motion['travel']
   grounded?:boolean
   bank?:number
   transition?:Transition
@@ -164,7 +165,9 @@ export class Studio {
     for(let i=0;i<batch.length;i++){
       const {id,model,time,state,evo,skill}=batch[i]
       const matrices=this.joints[i]??=new Float32Array(maxBones*16)
-      model.rig.update(motion(id,evo,state,time,skill,batch[i].bank),matrices,batch[i].transition)
+      const pose=motion(id,evo,state,time,skill,batch[i].bank)
+      pose.travel=batch[i].travel
+      model.rig.update(pose,matrices,batch[i].transition)
       this.boxes[i]=project(model.bounds,matrices,batch[i])
     }
     gl.enable(gl.DEPTH_TEST)

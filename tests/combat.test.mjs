@@ -129,7 +129,7 @@ test('each starter can win a first solo encounter with a capture window', () => 
   }
 })
 
-test('all 27 techniques are used, telegraphed on time, and respect their independent cooldowns', () => {
+test('all 33 techniques are used, telegraphed on time, and respect their independent cooldowns', () => {
   const names = new Set()
   for (const [id, info] of species.entries()) {
     const kit = movesFor(id)
@@ -140,14 +140,14 @@ test('all 27 techniques are used, telegraphed on time, and respect their indepen
       assert.ok(move.description && move.cooldown > 0 && move.power > 0 && move.reach > 0)
     }
   }
-  assert.equal(names.size, 27)
+  assert.equal(names.size, species.length*3)
   const used = new Set()
   for (let trial = 0; trial < 8; trial++) {
     const previous = new Map()
     const telegraphs = new Map()
     let tick = 0
     const party = ids => ids.map((id, i) => spawn(id, id < 3 ? -65 : 65, (i - 1) * 65))
-    const sim = new Battle(party([0,1,2]), party(trial % 2 ? [6,7,8] : [3,4,5]), open, e => {
+    const sim = new Battle(party([0,1,2]), party(trial >= 6 ? [9,10,5] : trial % 2 ? [6,7,8] : [3,4,5]), open, e => {
       const id = e.source.mon.id
       const kit = movesFor(id)
       assert.equal(e.special, !!e.move)
@@ -374,4 +374,38 @@ test('Celestial Choir keeps its remaining stars in flight after a Link', () => {
   const damage = events.filter(e => e.kind === 'damage')
   assert.deepEqual(damage.map(e => e.target), attacks.slice(1).map(e => e.target))
   assert.deepEqual(events.filter(e => e.kind === 'heal').map(e => e.amount), [4,4])
+})
+
+test('Crown Rush closes the distance and pins the target', () => {
+  const sim = new Battle([spawn(9,-65)], [spawn(5,65)], open, undefined, 1, steady)
+  const [hart, foe] = sim.fighters
+  sim.update(.93)
+  assert.equal(hart.move,1)
+  assert.ok(hart.x > -35 && foe.x - hart.x < 50 && foe.rootTime > .9)
+})
+
+test('Grove Bell restores nearby allies without reaching across the arena', () => {
+  const sim = new Battle([spawn(9,-40),spawn(5,-48,42),spawn(5,-265)], [spawn(5,40)], open, undefined, 1, steady)
+  const [hart,near,far] = sim.fighters
+  near.mon.hp = far.mon.hp = 60
+  near.rootTime = far.rootTime = 2
+  sim.update(1.09)
+  assert.equal(hart.move,2)
+  assert.equal(near.mon.hp,60+Math.round(.08*near.maxHP))
+  assert.equal(far.mon.hp,60)
+})
+
+test('Mirror Shoal echoes from the marked target to clustered opponents only once', () => {
+  const events = []
+  const sim = new Battle([spawn(10,-60)], [spawn(5,60),spawn(5,60,55),spawn(5,60,250)], open, e=>{
+    if(!e.source.side && e.kind==='attack')events.push(e)
+  },1,steady)
+  const [ray,first,near,far] = sim.fighters
+  first.markTime = first.rootTime = near.rootTime = far.rootTime = 3
+  sim.update(1.42)
+  assert.equal(ray.move,2)
+  assert.equal(events.length,3)
+  assert.ok(events.slice(1).every(e=>e.origin===first))
+  assert.ok(first.mon.hp<near.mon.hp && near.mon.hp<near.maxHP)
+  assert.equal(far.mon.hp,far.maxHP)
 })

@@ -44,7 +44,7 @@ export function paintFlight(p:Ctx,g:Game,f:Flight,a:FlightPose,lens:Lens|undefin
   const bearing=lens?Math.atan2(tilt*(sn*dx+cs*dy),cs*dx-sn*dy):a.angle
   const model=actorCast()
   const forward=model?bearing:Math.round(bearing*8/PI)*PI/8
-  const rider=model&&a.mount>.97?g.save.character:undefined
+  const rider=model&&a.mount>0?g.save.character:undefined
   const kit=rider?g.save.gear:undefined
   const scale=evo?1.64:1.55
   const tone={night:dark*.61,shade:0,warmth:amber*.55}
@@ -58,12 +58,13 @@ export function paintFlight(p:Ctx,g:Game,f:Flight,a:FlightPose,lens:Lens|undefin
   if(!lens)pos.y=Math.max(y+86,a.y-94*a.height)
   const foot=project(a.x,a.y,ground)
   const beat=a.cycle*tau
-  const bob=low?0:1.9*sin(beat-.87)+a.speed*2*sin(a.time*3)
+  const bob=low?0:(1-a.extension)*(1.9*sin(beat-.87)+a.speed*2*sin(a.time*3))
   // Stay extended for a longer glide through the middle of each stroke.
   const cycle=a.cycle-a.speed*.75*sin(beat)/tau
-  const size=scale*(.18+.82*a.spread)
-  const side=(a.time<a.remaining?-1:1)*(1-a.mount)*24
+  const size=scale*(.76+.24*a.spread)
+  const side=model?a.offset*size*sin(bearing):(a.time<a.remaining?-1:1)*(1-a.mount)*24
   const offset=side*a.spread
+  const sideY=model?-a.offset*size*cos(bearing)*.454*a.spread:0
   const bank=low?0:a.speed*(.075*sin(a.progress*tau)+Math.sign(f.bend)*.065)
   const launch=a.time<0
   const phase=launch?f.age:f.duration-f.age
@@ -76,11 +77,11 @@ export function paintFlight(p:Ctx,g:Game,f:Flight,a:FlightPose,lens:Lens|undefin
     const sx=a.x+sun.x*cast,sy=a.y+sun.y*cast
     const shade=project(sx,sy,Math.max(-12,floor(sx,sy)))
     p.save()
-    p.translate(shade.x+offset*shade.scale,shade.y)
+    p.translate(shade.x+offset*shade.scale,shade.y+sideY*shade.scale)
     p.scale(shade.scale,shade.scale*(model?1:.67))
     p.globalAlpha=a.spread*(.4-.17*a.height)*(1-.45*dark)
     if(model){
-      const bird=model.instance({id:3,evo,skill:0,angle:bearing,time:cycle,state:'wings',tint:tone},rider,kit)
+      const bird=model.instance({id:3,evo,skill:0,angle:bearing,time:cycle,state:'wings',tint:tone,travel:a},rider,kit)
       model.studio.render([bird])
       model.studio.draw(p,0,0,0,size,true)
     }else sprite(p,3,0,19*size,size,bearing,cycle,'wings',evo,true)
@@ -142,7 +143,7 @@ export function paintFlight(p:Ctx,g:Game,f:Flight,a:FlightPose,lens:Lens|undefin
     }
     p.restore()
   }
-  p.translate(offset,bob*a.mount)
+  p.translate(offset,bob*a.mount+sideY)
   p.rotate(bank)
   const fx=cos(forward),fy=sin(forward)
   const hx=fx*size*16,hy=(-10+fy*10)*size
@@ -159,8 +160,8 @@ export function paintFlight(p:Ctx,g:Game,f:Flight,a:FlightPose,lens:Lens|undefin
   }
   if(a.mount>0&&!rider){
     const hop=sin(PI*a.mount)
-    const u=-offset*(1-a.mount)-fx*(model?1.7*size:4)*a.mount
-    const v=a.mount*(model?-26.73*size+15.68-fy*.77*size:-25*size+17-fy*4)-hop*13
+    const u=-offset*(1-a.mount)-fx*4*a.mount
+    const v=a.mount*(-25*size+17-fy*4)-hop*13
     sprite(p,-1,u,v,1.15,bearing,f.age,a.mount>.42?'ride':'idle',false,false,0,g.save.character,g.save.gear,tone)
   }
   if(!model&&a.spread&&fy>=-.25){

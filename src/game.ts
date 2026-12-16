@@ -10,10 +10,10 @@ import {defaultCharacter,loadCharacter,levelOf,perks,bonuses,type Character} fro
 import {newGear,gearPower,loadGear,awardGear,type Gear} from './gear'
 import {newQuests,loadQuests,active,ready,needed,bossReady,onVictory,claim,type QuestState} from './quests'
 import {keyboardHeading} from './direction'
-import { Battle,travelSkill,makeMon,stats,nameOf,awardXP,evolved,type Mon,type Spawn,type CombatEvent,type Fighter } from './combat'
+import { Battle,keeperBolt,travelSkill,makeMon,stats,nameOf,awardXP,evolved,type Mon,type Spawn,type CombatEvent,type Fighter } from './combat'
 import { Sound } from './audio'
 import { World,dist,zone,zones,river,width,type Point } from './world'
-import { clear,route,nearby,findClearing } from './navigation'
+import { clear,clearTrail,route,nearby,findClearing } from './navigation'
 import { sin,cos,random } from './pixels'
 export const starters=[1,0,2].map((id,i)=>({x:(i-1)*74,y:i===1?66:54,mon:makeMon(id)}))
 export const lighthouseDoor={x:spire.x,y:spire.y+19,name:'Visit the lighthouse',panel:'coast'}
@@ -43,7 +43,7 @@ const habitats=[
 export type Wild=Roamer&{mon:Mon,group:number,away:number}
 type Save={
   survey:number,lights:number,created:boolean,character:Character,xp:number,gear:Gear,quests:QuestState,spells:Spell[],
-  support:number[],party:Mon[],pos:Point,coins:number,potions:number,wins:number,music:boolean,ambience:boolean,sfx:boolean,time:number,close:boolean,low:boolean,loot:number[],defeated:number[]}
+  mountId?:number,support:number[],party:Mon[],pos:Point,coins:number,potions:number,wins:number,music:boolean,ambience:boolean,sfx:boolean,time:number,close:boolean,low:boolean,loot:number[],defeated:number[]}
 export type Effect={kind:string,caster?:Point,victim?:Fighter,scale?:number,targetScale?:number,source:Point,target:Point,age:number,life:number,id:number,label?:string,special?:boolean,move?:0|1|2}
 export const saveKey='wildkin/1'
 export class Game{
@@ -167,9 +167,24 @@ export class Game{
     const node=signals[nextSignal(this.save.lights)]
     return node?this.wild.find(w=>w.group===node.group)!:lighthouseDoor
   }
-  get flyer(){return this.party.find(m=>m.hp>0&&travelSkill(m)==='Flight')}
+  get mounts(){return this.party.filter(m=>travelSkill(m))}
+  get mount(){
+    const available=this.mounts.filter(m=>m.hp>0)
+    return available.find(m=>m.id===this.save.mountId)??available.find(m=>travelSkill(m)==='Flight')??available[0]
+  }
+  selectMount(id:number){
+    if(this.fight||this.flight||!this.mounts.some(m=>m.id===id&&m.hp))return
+    this.save.mountId=id
+    this.persist();this.sound.play('tap');this.render()
+  }
   carrier(target?:Point){
-    if(target&&dist(this.hero,target)>=flightRange)return this.flyer
+    if(target&&dist(this.hero,target)>=flightRange)return this.mount
+  }
+  private ride(mount:Mon,end:Point,target:Point,label:string,waypoint=false){
+    const path=travelSkill(mount)==='Gallop'?route(this.world,this.hero,end,clearTrail):undefined
+    if(path&&(!path.length||dist(path.at(-1)!,end)>.1))return false
+    this.depart(new Flight(this.hero,end,target,mount,label,waypoint,path))
+    return true
   }
   private depart(flight:Flight){
     this.persist()
@@ -181,7 +196,7 @@ export class Game{
   private travel(target:Point,destination:string){
     const mount=this.carrier(target)
     const end=mount&&landing(this.world,this.hero,target,'group' in target)
-    if(mount&&end)return this.depart(new Flight(this.hero,end,target,mount,destination))
+    if(mount&&end&&this.ride(mount,end,target,destination))return
     this.paneTo()
     this.go(target,true)
     this.tracking=!!this.pending
@@ -338,13 +353,13 @@ export class Game{
   go(to:Point,action=false){
     if(this.flight)return
     if(!action&&!this.starter&&!this.fight&&dist(this.hero,to)>=mapFlightRange){
-      const mount=this.flyer
+      const mount=this.mount
       // Snap water and scenery taps to land. Never use the spawn-point
       // fallback here, even if a tap lies beyond the eastern shoreline.
       const end=mount&&findClearing(this.world,to,500)
       if(mount&&end&&dist(this.hero,end)>=mapFlightRange){
         const label=district(end.x,end.y)||zones[zone(end.x,end.y)]
-        return this.depart(new Flight(this.hero,end,end,mount,label,true))
+        if(this.ride(mount,end,end,label,true))return
       }
     }
     // Changing destination mid-run should preserve the current stride.
@@ -456,7 +471,7 @@ export class Game{
       if(kind==='attack')this.sound.strike(source.mon.id,e.move,pan(e.origin??source),duration,!!e.origin)
     }else{
       const text=kind==='damage'?(critical?'Crit! ':'')+amount:kind==='dodge'?'Dodge':kind==='heal'?'+'+amount:kind==='buff'?(e.move===2?'Guard':'Power up'):''
-      this.fx(kind,e.bolt?this.hero:e.origin??source,target,.72,kind==='ko'?target.mon.id:e.bolt?9:source.mon.id,text,critical,e.move,target)
+      this.fx(kind,e.bolt?this.hero:e.origin??source,target,.72,kind==='ko'?target.mon.id:e.bolt?keeperBolt:source.mon.id,text,critical,e.move,target)
       if(kind==='damage'){this.shake=Math.max(this.shake,critical?.15:e.move||e.bolt?.09:0);this.sound.play('hit',0,pan(target))}
     }
   }
@@ -528,7 +543,15 @@ export class Game{
     const pose=f.sample()
     const {x,y,angle,remaining}=pose
     Object.assign(this.hero,{x,y,angle})
-    if(Math.floor(old.cycle+.2)<Math.floor(pose.cycle+.2))this.sound.wing(pose.speed)
+    if(pose.land){
+      if(Math.floor(old.cycle*2)<Math.floor(pose.cycle*2)){
+        this.sound.play('step')
+        if(!this.save.low){
+          const hoof={x:x-14*cos(angle),y:y-14*sin(angle)}
+          this.fx('step',this.hero,hoof,.32,this.area)
+        }
+      }
+    }else if(pose.fold<.5&&Math.floor(old.cycle+.2)<Math.floor(pose.cycle+.2))this.sound.wing(pose.speed)
     if(old.remaining>0&&remaining<=0){
       this.resetPet()
       // Let the leader alight on the open flank, facing the encounter.

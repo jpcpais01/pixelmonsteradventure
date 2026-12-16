@@ -61,7 +61,7 @@ const ember = palette('481d2e 812738 c43820 ed5016 ff9839 fff3a2')
 const jade = palette('132b31 214345 1b7261 2e9771 67cc7e d6ed94')
 const tide = palette('101f43 243970 29599d 2b8fab 6ecbea e0fffb')
 
-const strideDistances = [stride,53,56,60,52,36,36,56,27,64]
+const strideDistances = [stride,53,56,60,52,36,36,56,27,64,48,67]
 // Sample the articulated run once for the 16-frame sprite fallback.
 const runFrames=Array.from({length:16},(_,i)=>{
   const t=i/16,body=runningBody(t*2*Math.PI),leg=solveLeg(runningLeg(t,1,body))
@@ -2103,7 +2103,7 @@ export function flatSprite(ctx:CanvasRenderingContext2D,id:number,x:number,y:num
   else if(state==='crest')frame=0
   else if(state==='ride')frame=Math.floor(time*8)&7
   else if(state==='idle'){
-    const tick=time*(id===3?18:id===4?26:id===8?16:8)
+    const tick=time*(id===3?18:id===4?26:id===8?16:id===10?12:8)
     const period=id===3?64:id===4?96:id===8?64:32
     frame=Math.floor(tick)%period===11 ? 16 : Math.floor(tick)&15
   } else if(state==='walk'){

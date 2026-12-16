@@ -1,3 +1,4 @@
+import {keeperBolt} from './combat'
 import type {Effect} from './game'
 import {inks} from './attackArt'
 import {cos,glow,line,oval,rect,round,sin,type Ctx} from './pixels'
@@ -9,7 +10,7 @@ const {min,max,atan2,PI}=Math
  * its shard even when a moving camera changes the projection mid-flight. */
 export function impact(p:Ctx,e:Effect,ground:boolean,low:boolean){
   const t=e.age/e.life,id=e.id,pal=palettes[id]
-  const heavy=e.move||e.special||id===9
+  const heavy=e.move||e.special||id===keeperBolt
   const size=heavy?1:.66
   const angle=atan2(e.target.y-e.source.y,e.target.x-e.source.x)
   const wave=1-(1-t)**4,r=(heavy?37:23)*wave
@@ -22,7 +23,7 @@ export function impact(p:Ctx,e:Effect,ground:boolean,low:boolean){
     p.scale(1,.54)
     glow(0,0,26+r,p,pal[3],.65*(1-t)**3)
     p.globalAlpha=.5*(1-t)
-    if(id===0||id===5||id===9){
+    if(id===0||id===5||id===keeperBolt){
       oval(p,'#32152e',0,0,round(r*.6),round(r*.41))
       for(let j=0;j<(heavy?7:4);j++){
         const a=angle+j*2.4,x=r*cos(a),y=r*sin(a)
@@ -42,7 +43,7 @@ export function impact(p:Ctx,e:Effect,ground:boolean,low:boolean){
         line(p,pal[6],bx,by,x,y)
         if(j%2)line(p,pal[8],bx,by,x*.82-y*.33,y*.82+x*.33)
       }
-    }else if(id===8){
+    }else if(id===8||id===10){
       // A constellation rotates across the footprint, then comes apart.
       p.globalAlpha=(1-t)**2
       for(let j=0;j<8;j++){
@@ -81,7 +82,7 @@ export function impact(p:Ctx,e:Effect,ground:boolean,low:boolean){
     }
     oval(p,pal[6],0,-16,round(flash*7*size),round(flash*7*size))
   }
-  const count=low?4:id===8&&e.move===2?7:heavy?13:7
+  const count=low?4:(id===8||id===10)&&e.move===2?7:heavy?13:7
   for(let i=0;i<count;i++){
     const u=t*(1+(i%5)*.12)
     if(u>=1)continue
@@ -122,7 +123,7 @@ export function impact(p:Ctx,e:Effect,ground:boolean,low:boolean){
       line(p,pal[k-1],x-dx,y-dy,x+dx,y+dy,3)
       line(p,pal[k],x-dx,y-dy,x+dx,y+dy,2)
       rect(p,pal[k+2],x+dx,y+dy,2)
-    }else if(id===8){
+    }else if(id===8||id===10){
       const h=1+round(3*sin(PI*u))
       rect(p,pal[i%2?8:10],x-1,y-h,2,h*2+1)
       rect(p,pal[6],x-h,y,2*h+1)

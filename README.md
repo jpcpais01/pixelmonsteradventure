@@ -1,6 +1,6 @@
 # Wildlands · Willow Vale
 
-A single-player, offline-capable creature RPG in TypeScript. The roads from Willowbrook run west to Copperwood, through Cinder Pass and Rimepine Heights, south to Reedwater and Iris Fields, and east to Sunspire Coast. Nine species each have a second form at level 4.
+A single-player, offline-capable creature RPG in TypeScript. The roads from Willowbrook run west to Copperwood, through Cinder Pass and Rimepine Heights, south to Reedwater and Iris Fields, and east to Sunspire Coast. Eleven species each have a second form at level 4.
 
 ## Android
 
@@ -68,7 +68,9 @@ Install Wildlands from the browser for the most screen space. The app requests f
 
 - Create a Warrior, Mage or Archer. Choose your name, hairstyle, hair color and skin tone, then pick your first companion. An older save gets a one-time class selection and keeps its party, wallet, wins and world progress. Each existing win contributes 100 keeper XP.
 - Tap a destination, drag to steer or use WASD or the arrow keys. Shift turns a keyboard heading clockwise by 22.5 degrees. The minimap shows your heading, planned route and nearby creatures. Open it for map travel.
-- Recruit Gale in **The Silent Bell** with the Link spell. Gale and its evolved form, Zephyr, have the **Flight** travel skill. Select a distant story or beacon objective in the tracker or quest log to summon your bird. It can travel from any party slot. Your regular leader returns after touchdown. Tap a waypoint at least 500 world units away to fly there. Taps on obstacles or water select nearby land. Free flights return you to exploration. Story and beacon flights start at 700 units and interact with the target on arrival. Shorter trips and trips without a healthy carrier use walking. Reloading in flight restores the last departure point.
+- Open the map with **M** or tap the minimap. Under **Travel mount**, pick a healthy companion from anywhere in your collection. The choice is saved separately from the battle team. If the chosen mount is down, a healthy mount can fill in until it recovers.
+- Recruit Gale in **The Silent Bell** for **Flight**. Find Rillhart southwest of Willowbrook for **Gallop**, which follows open ground and bridges. They retain their travel skills as Zephyr and Crownstride. Look for Lumenray in Reedwater. This Spirit companion evolves into Veilfin and can turn marks into extra hits.
+- Tap a map destination at least 500 world units away to ride. Water and scenery taps select nearby land. Story and beacon trips start at 700 units and interact with the target on arrival. Shorter trips and trips without a healthy mount use walking. Reloading mid-trip restores the departure point.
 - Take either road east from Bloomfen to **Sunspire Coast**, or open the map and select **Sunspire Coast → Travel to target**. You can rest at the windmill. Catch Sparkfoot (Lightning), Reefling (Tide) and Aster (Celestial) in the fields, along the coast and on the high ground. They evolve into Stormjack, Atollus and Solstice.
 - In **The Last Light**, win the three guardian encounters in any order and visit the lighthouse to restore its beam. You earn an Epic cape for your class, 360 coins and 500 keeper XP. Watch for an answering signal offshore. Beacon progress is independent of the main story. Press Q to see the main quest at any time during exploration.
 - Follow **Five Notes Home** through 16 quests and five bosses. The right-hand tracker travels to the next encounter. Tap the scroll or press Q for an illustrated quest page with the story, objective and rewards. Open Chapters to revisit each completed quest and its outcome. The campaign takes 59 victories. Each gold marker counts once per chapter, regardless of pack size or whether you link a creature. Clear the patrols before challenging a boss.
@@ -91,19 +93,19 @@ Trees, fences, buildings, bridges, pillars and other props cast shadows from the
 
 Biome transitions blend ground, grass and foliage across irregular borders. Quest boundaries, routes and collisions stay fixed. Gusts lift leaves and petals from nearby trees. Watch for butterflies near the flower beds, fireflies after dusk and low mist over Mistwater Bend. Reduced effects and the system preference for reduced motion disable those ambient particles.
 
-There are 126 wild creatures in 67 groups. Grounded grass clumps in each biome respond to nearby feet and spring back after contact. The scene batches visible blades and caches still terrain. Carved pillars use layered stone geometry with inset crystals.
+There are 132 wild creatures in 71 groups. Grounded grass clumps in each biome respond to nearby feet and spring back after contact. The scene batches visible blades and caches still terrain. Carved pillars use layered stone geometry with inset crystals.
 
-The three keeper classes and all 18 creature forms use articulated meshes in `src/actors`. Each model has its own joints, motion and materials. The GPU transforms indexed geometry with one joint per vertex. Grounded strides follow distance travelled, flying companions keep beating their wings while hovering, and a short local pose blend smooths transitions. Gale and the rider share a skeleton and depth buffer during flight.
+The three keeper classes and all 22 creature forms use articulated meshes in `src/actors`. Each model has its own joints, motion and materials. The GPU transforms indexed geometry with one joint per vertex. Grounded strides follow distance travelled, flying companions keep beating their wings while hovering, and a short local pose blend smooths transitions. Gale and the rider share a skeleton and depth buffer during flight.
 
 The keeper's running cycle in `src/runner.ts` drives both the articulated rig and the sprite fallback. Each step covers 36.8 world units. The heel and toe act as pivots during contact, and the knees solve toward each boot as the hips shift. Footsteps and dust use the same distance clock.
 
 The renderer batches visible poses into a nearest-filtered atlas with a fixed 256 × 256 cell per actor. At two samples per world unit, the model keeps the same pixel grid through camera movement and zoom. A height map aligned to the sun supplies moving ground shadows and self-shadowing. The ink pass uses normals, depth samples, neighbouring actors and six-tone material ramps to draw contact shading, metal highlights and coloured contours. Buildings and foliage use the existing world depth and fade rules. If WebGL 2 is unavailable or its context is lost, the original 16-direction sprites take over.
 
-Combat uses a fixed 60 Hz simulation, interpolated positions, and 16-direction art for all 27 techniques. Portraits use their own artwork. Fonts are bundled locally through Fontsource.
+Combat uses a fixed 60 Hz simulation, interpolated positions, and 16-direction art for all 33 techniques. Portraits use their own artwork. Fonts are bundled locally through Fontsource.
 
 ## ElevenLabs soundtrack
 
-The game mixes audio locally with Web Audio. The soundtrack has three instrumental scores, six daytime environments, a night loop, spatial river and surf layers and 44 one-shot effects including calls and attacks for each species. Settings has independent 0–100% sliders for music, ambience and sound effects. Tap a speaker to mute or restore the previous volume. Footsteps have a separate on/off switch. The creature calls and attacks combine locally remixed ElevenLabs samples with short tonal layers. Levels are saved locally under `wildkin/audio`, including during battle and before starter selection. The synth supplies a fallback for missing music, ambient beds and core actions. There are no ElevenLabs calls from the PWA or the Vercel build.
+The game mixes audio locally with Web Audio. The soundtrack has three instrumental scores, six daytime environments, a night loop, spatial river and surf layers and 44 one-shot effects including calls and attacks. Rillhart and Lumenray use the existing recordings with new pitch, timing and layering. Settings has independent 0–100% sliders for music, ambience and sound effects. Tap a speaker to mute or restore the previous volume. Footsteps have a separate on/off switch. The creature calls and attacks combine locally remixed ElevenLabs samples with short tonal layers. Levels are saved locally under `wildkin/audio`, including during battle and before starter selection. The synth supplies a fallback for missing music, ambient beds and core actions. There are no ElevenLabs calls from the PWA or the Vercel build.
 
 Run `npm run audio:plan` to see which files are present and what remains. The briefs live in `scripts/soundtrack.mjs`. Generation and mastering require Node 24, FFmpeg with libmp3lame, and ffprobe.
 
@@ -118,6 +120,7 @@ Run `npm run audio:plan` to see which files are present and what remains. The br
 
 | Command | Server | Purpose |
 | --- | --- | --- |
+| `npm run test:travel` | Development | Check mount selection, small screens, save compatibility, ground travel and automatic quest encounters. |
 | `npm run test:flight` | Development | Check map and quest flights, blocked pins, walking fallback, the chase camera, saving and landing, and the 16-direction wing animation. |
 | `npm run test:standalone` | Development | Simulate a standalone install, retry a denied request with Chromium fullscreen and check post-battle controls in six mobile viewports. |
 | `npm run test:mobile` | Production preview | Exercise fullscreen entry and exit, denied orientation lock, rotated steering, map taps and landscape menus. |
@@ -127,9 +130,9 @@ Run `npm run audio:plan` to see which files are present and what remains. The br
 | `npm run test:dialogs` | Development | Check 168 menu layouts, all 16 main quest illustrations and archive navigation. Set `ART` to a PNG path to save the chapter art sheet. |
 | `npm run test:expansion` | Development | Check routes to every pack, lodge and compass, survey rewards and long-distance movement. |
 | `npm run test:coast` | Development | Travel to every landmark, recruit three species in battle, restore the lighthouse, reload progress and check responsive layouts. |
-| `npm run test:effects` | Development | Exercise all 27 techniques, Bolt and Link across 16 directions, with ground contacts and reduced effects. |
-| `npm run test:actors` | Development | Render 5,256 GPU samples covering all classes, creature forms and mounted flight. Check for detached pixels, clipping, repeated poses, animation blending and occlusion. |
-| `npm run test:art` | Development | Check all spawn routes and 35,152 fallback sprite and attack samples, including blinks, flight and connected creature silhouettes. Set `SHEET` to a PNG path for the sprite sheet. |
+| `npm run test:effects` | Development | Exercise all 33 techniques, Bolt and Link across 16 directions, with ground contacts and reduced effects. |
+| `npm run test:actors` | Development | Render 6,472 GPU samples covering all classes, creature forms and both types of mount. Check for detached pixels, clipping, repeated poses, animation blending and occlusion. |
+| `npm run test:art` | Development | Check all spawn routes and 41,616 fallback sprite and attack samples, including blinks, flight and connected creature silhouettes. Set `SHEET` to a PNG path for the sprite sheet. |
 | `npm run icons` | Development | Rebuild the install icons from the Link artwork before building. |
 | `node scripts/field-guide.mjs` | Development | Draw the 4K portrait and sprite reference sheet. |
 | `npm run test:meadow` | Development | Check grass recovery for all four actor groups, placement, WebGL errors and population. |

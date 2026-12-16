@@ -1,4 +1,4 @@
-import {nameOf} from './combat'
+import {nameOf,travelSkill} from './combat'
 import {signals,nextSignal,signalCount,prize,coastPacks} from './coastStory'
 import {type Game,lighthouseDoor} from './game'
 import {active,campaign,quests,ready,bossReady} from './quests'
@@ -36,7 +36,7 @@ export function tracker(g:Game):string{
 }
 
 function travelLabel(mount:ReturnType<Game['carrier']>){
-  return mount?'Fly with '+nameOf(mount):'Travel to target'
+  return mount?(travelSkill(mount)==='Flight'?'Fly with ':'Ride ')+nameOf(mount):'Travel to target'
 }
 const pad=(n:number)=>String(n).padStart(2,'0')
 const close='<button class="close" data-do="close" aria-label="Close quest log">×</button>'

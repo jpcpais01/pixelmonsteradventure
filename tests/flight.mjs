@@ -89,6 +89,14 @@ try{
       g.go({x:4,y:4});g.interact();g.trackQuest();g.paneTo('settings')
       check(!g.pane&&g.flight===f,'input interruption')
       const width=r.view.width
+      const contact=f.duration-f.settle
+      const load=f.sample(f.depart-.16),lift=f.sample(f.depart+.18)
+      const flare=f.sample(contact-.39),settle=f.sample(contact+.13)
+      check(load.mount===1&&load.crouch>.99&&load.height===0,'missed crouch')
+      check(lift.pitch<0&&lift.height>0&&lift.fold===0,'missed push-off')
+      check(flare.pitch<0&&flare.extension>.3&&flare.speed<.4,'missed flare')
+      check(settle.height===0&&settle.crouch>.99&&settle.mount===1,'missed compression')
+      check(f.sample(contact+.7).fold===1,'wings did not fold')
       let previous=0,frames=0
       while(g.flight&&frames++<hz*16){
         g.update(1/hz)

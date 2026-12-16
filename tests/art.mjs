@@ -20,7 +20,7 @@ try{
    if(!path.length||dist(path.at(-1),w)>18)routes.push([w.group,w.x,w.y,path.at(-1)])
   }
   const sheet=document.createElement('canvas')
-  sheet.width=16*180;sheet.height=48*144
+  sheet.width=16*180;sheet.height=58*144
   const p=sheet.getContext('2d')
   const c=document.createElement('canvas')
   // Include all of the sprite buffer. Long trains and raised claws
@@ -61,7 +61,7 @@ try{
       hash=Math.imul(hash^pixel,16777619)>>>0
       if(pixel){count++;first=j}
     }
-    if(row>0&&row<=18&&connected(raw,first)!==count)failures.push(['detached',name,row,i])
+    if(row>0&&row<=22&&connected(raw,first)!==count)failures.push(['detached',name,row,i])
     if(!hash||hashes.has(hash)) failures.push([name,row,i,hashes.get(hash)])
     hashes.set(hash,i)
     if(name.startsWith('blink')&&i===4&&strides.get('idle/'+row+'/'+i)?.has(hash))
@@ -81,22 +81,22 @@ try{
     n++
    }
   }
-  for(let row=0;row<19;row++){
+  for(let row=0;row<23;row++){
     for(let state of ['idle','walk','attack','hit']){
       const steps=state==='hit'?8:state==='idle'?17:16
       const variations=state==='attack'?(row?3:4):1
       for(let move=0;move<variations;move++)for(let f=0;f<steps;f++){
-        const id=(row-1)%9
+        const id=(row-1)%11
         // The blink overlays pose 11. Compare it to the open-eye cycle
         // only in the forward views where the eyes are visible.
         const tick=f===11?27:f===16?11:f
-        const time=state==='idle'?(tick+.5)/(id===3?18:id===4?26:id===8?16:8):(f+.1)/steps*({walk:1,attack:.4,hit:.16})[state]
-        check((f===16?'blink':state)+f+'-'+move,row,i=>sprite(q,id,50,62,1,i*Math.PI/8,time,state,row>9,false,move),state==='idle'&&f===0)
+        const time=state==='idle'?(tick+.5)/(id===3?18:id===4?26:id===8?16:id===10?12:8):(f+.1)/steps*({walk:1,attack:.4,hit:.16})[state]
+        check((f===16?'blink':state)+f+'-'+move,row,i=>sprite(q,id,50,62,1,i*Math.PI/8,time,state,row>11,false,move),state==='idle'&&f===0)
       }
     }
   }
   for(const evolved of [false,true]){
-    const row=evolved?13:4
+    const row=evolved?15:4
     for(let f=0;f<32;f++)
       check('wings'+f,row,i=>sprite(q,3,50,62,1,i*Math.PI/8,f/32,'wings',evolved),false)
     check('crest',row,i=>sprite(q,3,50,62,1,i*Math.PI/8,0,'crest',evolved),false)
@@ -110,8 +110,8 @@ try{
       }
     }
   }
-  for(let id=0;id<11;id++)for(let f=0;f<8;f++)for(let move=0;move<(id<9?3:1);move++){
-    check('projectile'+f+'-'+move,19+id+move*9+(id>=9?18:0),i=>q.drawImage(attackFrame(id,i,f,move!==0,move),14,0),f===4)
+  for(let id=0;id<13;id++)for(let f=0;f<8;f++)for(let move=0;move<(id<11?3:1);move++){
+    check('projectile'+f+'-'+move,23+id+move*11+(id>=11?22:0),i=>q.drawImage(attackFrame(id,i,f,move!==0,move),14,0),f===4)
   }
   return {n,failures,routes,url:sheet.toDataURL()}
  })

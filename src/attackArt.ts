@@ -16,7 +16,9 @@ export const inks=[
   '121c35 26415c 096f90 13bcdc 58ede9 acfff6 f1ffff 424659 757b8c c6cbcc',
   '362260 773e2d d9770b ffb121 ffe941 fffda3 fefeff 2157da 56caff cbfcff',
   '092748 065d75 028a97 07c7ba 64f4d8 bdfbe5 ffffee a72932 f35735 ffa061 ffe7a8',
-  '1b1552 4132a3 7054ef 9381ff c4bfff ede0ff ffffff e69a39 ffe897 29bfcb 92fff5'
+  '1b1552 4132a3 7054ef 9381ff c4bfff ede0ff ffffff e69a39 ffe897 29bfcb 92fff5',
+  '572635 99402c c36526 fba735 ffda62 fff5a6 fffff0 188878 56fbc7 beffe3',
+  '291955 503081 9f419f f1569f ff91ad ffd8d4 ffffff 1c9add 67ebff a4fdfc f0fffb'
 ].map(p=>p.split(' ').map(c=>'#'+c))
 
 const packed=inks.map(p=>p.map(c=>{
@@ -583,6 +585,44 @@ export function paintAttack(id:number,turn:number,frame:number,move:Move){
       }
       dot(1,0,0,7);dot(4,0,0,5);sparkle(0,0,6,6)
       sparks(10,27,true)
+      break
+    }
+    case 27:{
+      for(let j=0;j<3;j++)crescent(16-7*j,3*sin(phase+j),21-3*j,3-j,3+j)
+      sparks(12,28)
+      break
+    }
+    case 28:{
+      for(const s of [-1,1]){
+        for(let i=0;i<4;i++){
+          const x=-16+7*i,y=s*(14-i*3)
+          ray(3,x,y,x+8,y-s*4,3,2)
+          ray(8,x,y,x+4+5*beat,y+s*(5+i*2),2,0)
+          ray(5,x,y,x+6,y-s*4)
+        }
+      }
+      shard(-7,0,24,0,5);sparks(9,24,true)
+      break
+    }
+    case 29:{
+      for(let i=0;i<9;i++){
+        const w=i*TAU/9+a*.6,k=7+6*beat
+        leaf(cos(w)*k,sin(w)*k,w+.54,11,4,i%2?7:3)
+      }
+      crescent(10,0,12,2,6);sparks(10,32,true)
+      break
+    }
+    case 30:case 31:case 32:{
+      const count=move*2+1
+      for(let i=0;i<count;i++){
+        const y=(i-move)*8,w=5*sin(phase+i*1.9)
+        const x=18-4*abs(i-move)
+        for(let k=0;k<3;k++)ray(7+k,-22,y+w,x,y*.65,0,3-k)
+        shard(-7,y+w,x+2,y*.64,5)
+        sparkle(x,y*.64,3,8)
+      }
+      if(move===1)for(const s of [-1,1])crescent(-2,s*5,19+3*beat,1,5)
+      sparks(11,24,true)
       break
     }
   }

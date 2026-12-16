@@ -1,3 +1,4 @@
+import {hart,ray} from './vale'
 import type {Character} from '../progression'
 import type {Gear} from '../gear'
 import {outfitKey} from '../wornGear'
@@ -10,23 +11,30 @@ import {bramble,cinder,emberTip} from './forest'
 import {ripple,reefling} from './tide'
 import {crag,gloam,sparkfoot} from './highlands'
 
-const creatures=[cinder,bramble,ripple,gale,gloam,crag,sparkfoot,reefling,aster]
+const creatures=[cinder,bramble,ripple,gale,gloam,crag,sparkfoot,reefling,aster,hart,ray]
 
 export function buildModel(id:number,evo:boolean,wings=false,c?:Character,gear?:Gear){
   const rig=new Rig()
+  const carrier=id===9?hart:mount
   if(id<0)rig.pose=keeper(rig,c,gear)
   else if(wings&&c){
     // Rider and mount share one depth buffer, shadow map and seat transform.
     let ride!:(motion:Motion)=>void
-    const flap=mount(rig,evo,seat=>{
-      const scale=1.15/(evo?1.64:1.55)
+    const flap=carrier(rig,evo,seat=>{
+      const scale=1.15/(id===9?1.42:evo?1.64:1.55)
       seat.sx=seat.sy=seat.sz=scale
-      seat.dy=-15.3*scale
-      seat.dz=-1.7
-      ride=keeper(rig,c,gear,seat)
+      const pose=keeper(rig,c,gear,seat)
+      ride=m=>{
+        const board=m.travel?.mount??1
+        const base=id===9?27.1:22.4
+        seat.dy=-15.3*scale*board-base*(1-board)+Math.sin(board*Math.PI)*7
+        seat.dx=-(m.travel?.offset??0)
+        seat.dz=-1.7*board
+        pose(m)
+      }
     })
     rig.pose=m=>{flap(m);ride({...m,state:'ride'})}
-  }else rig.pose=wings?mount(rig,evo):creatures[id](rig,evo)
+  }else rig.pose=wings?carrier(rig,evo):creatures[id](rig,evo)
   return rig
 }
 export class Cast {

@@ -1,9 +1,11 @@
+import type {FlightPose} from '../flight'
 import {choreography} from '../poses'
 
 export type V=[number,number,number]
 export type Ring=[number,number,number,number,number,string?]
 export type State='idle'|'walk'|'attack'|'hit'|'ride'|'wings'|'crest'
 export interface Motion {
+  travel?:FlightPose
   state:State
   phase:number
   time:number
@@ -15,7 +17,7 @@ export interface Motion {
 }
 const idle=choreography(-1,0,0,false)
 export function motion(id:number,evo:boolean,state:State,time:number,skill:Motion['skill'],bank=0):Motion{
-  const rate=id===3?18:id===4?26:id===8?16:8
+  const rate=id===3?18:id===4?26:id===8?16:id===10?12:8
   const cycle=state==='idle'?time*rate/16:state==='attack'?Math.min(1,time/.4):state==='hit'?Math.min(1,time/.16):time
   const tick=time*rate%(id===3||id===8?64:id===4?96:32)
   return {state,skill,time,bank,phase:(cycle%1)*Math.PI*2,

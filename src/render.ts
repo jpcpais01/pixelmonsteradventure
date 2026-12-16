@@ -26,13 +26,13 @@ import {flatSprite,strideLength} from './sprites'
 import {actorCast} from './actors/cast'
 import {moves,spellInfo} from './keeper'
 import {bossAura} from './bossArt'
-import {evolved,moveTimings,type Fighter} from './combat'
+import {evolved,keeperBolt,species,moveTimings,type Fighter} from './combat'
 import {canvas,rect,round,oval,line,glow,sin,cos,type Ctx} from './pixels'
 import {icon} from './icons'
-const colors=['#ff7044','#a4f451','#39cfff','#ffda65','#d473ff','#6bead9']
+const colors=['#ff7044','#a4f451','#39cfff','#ffda65','#d473ff','#6bead9','#ffd739','#70dbe6','#ccaffe','#f5b054','#ff92ba']
 const portraitCache=new Map<number,HTMLCanvasElement>()
 export const portrait=(id:number,evo=false,character?:Character,gear?:Gear)=>{
-  const key=id===-1&&character?-1-appearanceKey(character,gear):id+Number(evo)*10
+  const key=id===-1&&character?-1-appearanceKey(character,gear):id+Number(evo)*species.length
   let img=portraitCache.get(key)
   if(!img){
     img=id===-1?heroPortrait(character,gear):id<3?starterPortrait(id,evo):wildPortrait(id,evo)
@@ -181,7 +181,7 @@ export class Renderer{
     }
     if(dt===0)return
     if(flight){
-      const look=flight.speed*(this.reduced.matches?40:Math.min(89,this.w*.14))
+      const look=(flight.land?.54:1)*flight.speed*(this.reduced.matches?40:Math.min(89,this.w*.14))
       x+=look*cos(flight.angle)
       y+=look*sin(flight.angle)
     }
@@ -284,7 +284,7 @@ export class Renderer{
         actors.push(...visibleWild)
         for(const fighter of g.fight.fighters)if(fighter.mon.hp)actors.push(fighter)
         if(!low)for(const e of g.effects){
-          if(e.kind==='damage'&&e.age<.26&&(e.move||e.id===9||e.special))
+          if(e.kind==='damage'&&e.age<.26&&(e.move||e.id===keeperBolt||e.special))
             actors.push({...e.target,shock:e.age/.26})
         }
       }else if(!g.starter){
@@ -387,23 +387,25 @@ export class Renderer{
     const entity=(a:Point,id:number,angle:number,state:'idle'|'walk'|'attack'|'hit',time:number,evo=false,scale=1,starter=false,move:0|1|2|3=0,alpha=1,boss?:string)=>{
       // Preserve the field rig's pose blending, foot phase and orientation.
       const origin=starter?g.hero:a
-      const actor=('side' in a?(a as Fighter).field:undefined)??a
+      const stag=ride?.land&&id===9&&a===g.hero?ride:undefined
+      const actor=stag?g.flight!.start:('side' in a?(a as Fighter).field:undefined)??a
       let bank=0
       if(!starter){
         const distance='distance' in actor?Number(actor.distance):0
         let run=this.gait.get(actor)
         if(!run){
-          run={x:a.x,y:a.y,distance,cycles:id===3||id===4||id===8?time%1:0,angle:NaN,bank:0}
+          run={x:a.x,y:a.y,distance,cycles:id===3||id===4||id===8||id===10?time%1:0,angle:NaN,bank:0}
           this.gait.set(actor,run)
         }
         // Grounded feet use actual travel. Wings keep beating while hovering.
-        const flight=id===3?18:id===4?26:id===8?16:0
+        const flight=id===3?18:id===4?26:id===8?16:id===10?12:0
         const travel='distance' in a?distance-run.distance:dist(run,a)
         const advance=state==='walk'?travel/(scale*strideLength(id,evo)):0
         const minimum=state==='walk'?(id===3?1.65:id===8?1.4:2.3):flight/16
         run.cycles+=flight?Math.max(dt*minimum,advance):advance
         run.x=a.x;run.y=a.y;run.distance=distance
-        if(state==='walk')time=id===-1?keeperCycle(distance):run.cycles
+        if(stag)time=stag.cycle
+        else if(state==='walk')time=id===-1?keeperCycle(distance):run.cycles
         else if(state==='idle'&&flight)time=run.cycles*16/flight
         else if(state==='attack'&&id>=0&&move!==3)time=time*.40/moveTimings[move].duration
         const q=this.at(a)
@@ -438,20 +440,23 @@ export class Renderer{
       // Anchor every silhouette on the output grid, independently of
       // the moving camera. Keep the low-resolution sample grid model-local.
       if(actors)scale=round(scale*px*64)/(px*64)
-      const x=round((a.x-this.x)*px)/px+this.x,y=round((a.y-this.y)*py)/py+this.y
+      const side=stag?stag.offset*scale*stag.spread:0
+      const x=round((a.x+side*sin(angle)-this.x)*px)/px+this.x
+      const y=round((a.y-side*cos(angle)*.454-this.y)*py)/py+this.y
       const footZ=floor(origin.x,origin.y)
       const occlusion=this.scene?.lighting.shade(origin.x,origin.y,footZ+16)??0
       const shade=occlusion+((this.shade.get(actor)??occlusion)-occlusion)*Math.exp(-dt*13)
       this.shade.set(actor,shade)
-      const airborne=(id===2&&!!actors)||id===3||id===4||id===8
+      const airborne=(id===2&&!!actors)||id===3||id===4||id===8||id===10
       const radius=(id===-1||id===6?9:id===5||id===7?15:id===4?10:id===3?12:11)*scale
       let warm=0
       if(dark)for(const b of this.lights){
         const dx=b.x-origin.x,dy=b.y-origin.y
         warm=Math.max(warm,1-(dx*dx+dy*dy)/(b.r*b.r))
       }
-      const character=id===-1?g.save.character:undefined
-      const gear=id===-1?g.save.gear:undefined
+      const keeper=id===-1||!!stag?.mount
+      const character=keeper?g.save.character:undefined
+      const gear=keeper?g.save.gear:undefined
       const tint=starter||!this.scene?undefined:{night:dark*(id===0?.48:id===-1?.74:.88),shade,warmth:Math.min(1,amber*.52+warm*dark)}
       // Follow the terrain tangent on slopes and over the bridge crown.
       // Height in the painted silhouette is measured along the screen axis.
@@ -461,7 +466,7 @@ export class Renderer{
       const dx=this.scene?cs*sun.x-sn*sun.y:sun.x
       const dy=this.scene?tilt*(sn*sun.x+cs*sun.y-slope):sun.y
       const length=1.13/(1+slope)
-      const slot=actors?.add({id,angle,time,state,evo,skill:move,tint,bank,grounded:id===-1&&!!this.scene,site:alpha>.98?{x,y,scale}:undefined},actor,dt,character,gear)??0
+      const slot=actors?.add({id,angle,time,state:stag?'wings':state,travel:stag,evo,skill:move,tint,bank,grounded:id===-1&&!!this.scene,site:alpha>.98?{x,y,scale}:undefined},actor,dt,character,gear)??0
       shadows.push(()=>{
         p.save()
         p.translate(x,y)
@@ -495,7 +500,10 @@ export class Renderer{
         if(boss)bossAura(p,x,y,scale,id,t,false,boss)
         if(id===-1&&state==='attack')conjure(p,x,y,scale,angle,time,move,false)
         if(actors)actors.studio.draw(p,slot,x,y,scale)
-        else flatSprite(p,id,x,y,scale,angle,time,state,evo,false,move,character,gear,tint)
+        else{
+          flatSprite(p,id,x,y,scale,angle,time,state,evo,false,move,character,gear,tint)
+          if(stag?.mount)flatSprite(p,-1,x,y-stag.mount*13*scale,scale*.81,angle,time,'ride',false,false,0,character,gear,tint)
+        }
         if(id===-1&&state==='attack')conjure(p,x,y,scale,angle,time,move,true)
         if(boss)bossAura(p,x,y,scale,id,t,true,boss)
         if(!starter)this.scene?.grass.foreground(p,origin,x,y)
@@ -508,6 +516,9 @@ export class Renderer{
     if(casting){
       const {windup,recovery}=spellInfo[casting.spell]
       poseTime=.2*(casting.age<=windup?casting.age/windup:1+(casting.age-windup)/recovery)
+    }
+    if(ride?.land&&ride.spread&&g.flight){
+      entity(h,9,ride.angle,'walk',ride.cycle,evolved(g.flight.mount),1.42,false,0,ride.spread)
     }
     if(!ride||ride.mount===0)entity(h,-1,g.starter?Math.PI*.38:h.angle,casting?'attack':h.moving?'walk':'idle',poseTime,false,keeperScale,false,
       casting?moves.indexOf(casting.spell) as 0|1|2|3:0)
@@ -627,7 +638,7 @@ export class Renderer{
       glow(u,v,10*q.scale,p,'#ffe490',light*.8)
     }
     while(k<cast.length)cast[k++].draw()
-    if(ride&&g.flight)paintFlight(p,g,g.flight,ride,this.scene?this.lens:undefined,x,y,dark,amber,low)
+    if(ride&&!ride.land&&g.flight)paintFlight(p,g,g.flight,ride,this.scene?this.lens:undefined,x,y,dark,amber,low)
     if(g.fight)for(let f of g.fight.fighters){
       if(!f.mon.hp)continue
       const q=this.at(f),u=0,v=0

@@ -36,7 +36,7 @@ function spellFrame(id:number,turn:number,frame:number,special:boolean){
   }
   for(let j=-1;j<=1;j++){
     const z=sin(frame*2+j)*6
-    if(id===10){
+    if(id===inks.length+1){
       ray(2,1,0,-12,z+j*6,2);ray(3,-12,z+j*6,-28,0)
     }else{
       ray(1,-26,j*6,-10,z-j*4,4);ray(3,-24,j*6,-10,z-j*4,2)
@@ -191,8 +191,8 @@ function spell(p:Ctx,e:Effect){
   p.restore()
 }
 
-const lift=[3,9,5,7,5,0,24,0,0,10,7,12,10,6,16,6,0,15,5,9,16,6,3,7,10,23,54]
-const release=[15,15,16,21,21,2,15,13,9,26,27,25,24,24,24,15,0,19,12,16,24,14,14,8,24,26,29]
+const lift=[3,9,5,7,5,0,24,0,0,10,7,12,10,6,16,6,0,15,5,9,16,6,3,7,10,23,54,4,0,6,9,16,24]
+const release=[15,15,16,21,21,2,15,13,9,26,27,25,24,24,24,15,0,19,12,16,24,14,14,8,24,26,29,25,24,3,23,21,24]
 
 /** Projected feet, not the sprite center, define the path on the terrain.
  * A separate height function drives the airborne material above its shadow. */
@@ -691,6 +691,19 @@ export function projectile(p:Ctx,e:Effect){
       if(i%3===0)glint(p,px,py,2,pal[i%2?10:8])
       else rect(p,pal[i%2?5:8],px,py,2,2)
     }
+  }else if(id===9){
+    for(const s of [-1,1]){
+      wake(max(0,progress-.55),progress,s*12,s*4,3,move===2?7:3)
+      if(move===2)arc(p,tx,ty,33*fly,s*PI+fly,2.4,pal[8],2)
+    }
+    stamp((move===2?32:22)+9*burst,.96,x,y,tangent,move===2?.52:1)
+  }else if(id===10){
+    for(let i=-1-move;i<=1+move;i++){
+      const offset=sin(i*1.1+fly*7)*9
+      wake(max(0,progress-.72),progress,i*6,offset,2,i%2?7:3,i*.72)
+    }
+    stamp(18+7*move,.98)
+    if(move===1)arc(p,tx,ty,19*burst,fly*5,4,pal[8],2)
   }else{
     const guard=key===17
     if(guard){

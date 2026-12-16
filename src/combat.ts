@@ -65,8 +65,21 @@ export const species = [
     base: { hp: 103, attack: 17, speed: 98, critical: 11, dodge: 10, defense: 14 },
     reach: 154, strafe: .4, power: 1.25,
   },
+  {
+    name: 'Rillhart', evolution: 'Crownstride', type: 'Nature', move: 'Crown Rush', travel: 'Gallop',
+    description: 'A swift copper stag from the southern meadows. Carries a keeper along trails and over bridges.',
+    base: { hp: 123, attack: 17, speed: 122, critical: 10, dodge: 8, defense: 19 },
+    reach: 73, strafe: .28, power: 1.47,
+  },
+  {
+    name: 'Lumenray', evolution: 'Veilfin', type: 'Spirit', move: 'Prism Wake',
+    description: 'A floating ray from the reed beds. Its luminous streamers follow the currents of the evening air.',
+    base: { hp: 99, attack: 17, speed: 106, critical: 12, dodge: 11, defense: 15 },
+    reach: 148, strafe: .59, power: 1.28,
+  },
 ] as const
 
+export const keeperBolt=species.length
 export type MoveIndex = 0 | 1 | 2
 export type Move = {
   name: string
@@ -134,6 +147,14 @@ const kits = [
     'Sweeps backward after striking and clears all roots and marks from its team.', 165, 5.9,
     { name: 'Celestial Choir', description: 'Rains stars on foes in range. Each hit heals the weakest ally for 4% of its maximum HP.',
       cooldown: 7, reach: 179, power: 1.08 }),
+  kit(9, 'Antler Sweep', 'Rakes a foe with the tips of its crown.',
+    'Charges through a gap and pins the target for one second.', 169, 5.2,
+    { name: 'Grove Bell', description: 'Stamps out a shockwave and restores 8% HP to nearby allies.',
+      cooldown: 7.3, reach: 108, power: 1.16 }),
+  kit(10, 'Silk Dart', 'Flicks a glowing barb from its tail.',
+    'Marks a target for 3 seconds and drifts out of reach.', 152, 5.6,
+    { name: 'Mirror Shoal', description: 'Splits light between nearby foes. Marked foes take a stronger echo.',
+      cooldown: 6.7, reach: 159, power: 1.16 }),
 ]
 export const movesFor = (id: number) => kits[id]
 
@@ -246,7 +267,7 @@ const bearing = (a: Point, b: Point) => Math.atan2(b.y - a.y, b.x - a.x)
 const health = (a: Unit) => a.mon.hp / a.attributes.hp
 const STEP = 1 / 60
 const rushes = (id: number, move: MoveIndex) =>
-  ((id === 0 || id === 6) && move === 1) || (id === 3 && move === 2)
+  ((id === 0 || id === 6 || id === 9) && move === 1) || (id === 3 && move === 2)
 const coralReach = 126
 
 function setState(u: Unit, state: Fighter['state']) {
@@ -528,6 +549,12 @@ export class Battle {
           return cleanse ? 62 : d < 107 || health(foe) < .65 ? 26 : -7
         }
         return clustered ? 38 : health(this.supportTarget(u, false)) < .83 ? 24 : -8
+      case 9:
+        if (move === 1) return d > 84 || danger ? 39 : 7
+        return health(this.supportTarget(u, false)) < .83 ? 44 : clustered ? 24 : 5
+      case 10:
+        if (move === 1) return !foe.markTime || d < 84 ? 31 : -5
+        return clustered || foe.markTime ? 47 : 6
       default: return 0
     }
   }
@@ -770,6 +797,29 @@ export class Battle {
       this.restore(source, weak, weak.attributes.hp * .04, move)
     }
     if (!move || origin) return
+    if (id === 9) {
+      if (move === 1 && damage) target.rootTime = Math.max(1, target.rootTime)
+      if (move === 2) {
+        for (const ally of this.units) {
+          if (ally.side === source.side && ally.mon.hp && dist(ally, source) < 125 * this.scale)
+            this.restore(source, ally, ally.maxHP * .08, move)
+        }
+      }
+      return
+    }
+    if (id === 10) {
+      if (move === 1 && damage) {
+        target.markTime = Math.max(target.markTime, 3)
+        source.pushX -= Math.cos(source.angle) * 235
+        source.pushY -= Math.sin(source.angle) * 235
+      }
+      if (move === 2) for (const foe of this.units) {
+        if (foe.side !== target.side || !foe.mon.hp || dist(foe, target) > 104 * this.scale) continue
+        if ((foe !== target || foe.markTime) && clearLine(target, foe, this.open))
+          this.launch(source, foe, .25, move, false, power * (foe.markTime ? .72 : .46), target)
+      }
+      return
+    }
     if (id === 6) {
       if (move === 1 && !source.rootTime) {
         const angle = source.angle + source.flank * 2.26

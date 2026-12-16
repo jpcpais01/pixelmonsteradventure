@@ -302,6 +302,28 @@ export function choreography(id:number, skill:0|1|2, frame:number, evolved:boole
       a.bow=-3*release+4*strike
       a.charge=Math.max(gather,release,strike)
       break
+    case 27:
+      a.bow=4*gather-4*strike;a.bank=6*wave;a.push=5*strike
+      break
+    case 28:
+      a.height=-3*gather+4*release;a.bow=6*gather-5*strike
+      a.fore=5*release;a.raise=4*release;a.charge=gather
+      break
+    case 29:
+      a.height=5*gather-2*strike;a.bow=-6*gather+5*strike
+      a.raise=7*gather;a.charge=strike
+      break
+    case 30:
+      a.bank=-6*wave;a.push=5*release;a.tail=11*wave;a.bow=4*strike
+      break
+    case 31:
+      a.wing=-8*gather+9*release;a.height=5*release;a.sway=5*wave
+      a.bank=8*wave;a.charge=release
+      break
+    case 32:
+      a.wing=-11*gather+7*strike;a.spread=8*release;a.bow=-5*gather
+      a.height=6*release;a.tail=12*wave;a.charge=Math.max(gather,release)
+      break
   }
   if(evolved){
     a.charge=Math.min(1,a.charge*1.25)

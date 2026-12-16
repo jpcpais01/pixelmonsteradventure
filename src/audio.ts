@@ -322,9 +322,18 @@ export class Sound {
 
   strike(species:number,move:0|1|2,pan:number,duration:number,bounce=false){
     if(!this.ctx||!this.sfx||document.hidden)return
+    // Retune meadow and coast recordings for the stag and the ray.
+    if(species===9||species===10){
+      const stag=species===9
+      const cue=(stag?['5','6-1','1']:['8','4','8-2'])[move]
+      if(this.samples?.play('attack-'+cue,pan,0,stag?.89:move===2?.84:1.13,bounce?.45:.76)){
+        if(move===2&&!bounce)this.samples.play(stag?'heal':'link',pan,duration*.75,stag?1.18:.82,.28)
+        return
+      }
+    }
     // Sunspire attacks include their windup, with contact at .30/.50/.65s.
     // Ricochets use just a softer basic attack, without a second full windup.
-    if(species>=6&&!bounce){
+    if(species>=6&&species<=8&&!bounce){
       const cue='attack-'+species+(move?'-'+move:'')
       if(this.samples?.play(cue,pan,0,1,move?.94:.8))return
     }
@@ -352,6 +361,10 @@ export class Sound {
     if(id==='hit'){
       if(at-this.lastHit<.1)return
       this.lastHit=at
+    }
+    if(id==='call'&&(species===9||species===10)){
+      const stag=species===9
+      if(this.samples?.play(stag?'call-1':'call-8',pan,delay,stag?.83:1.19,.84))return
     }
     const key=id==='attack'||id==='call'?id+'-'+species:id
     if(this.samples?.play(key,pan,delay))return

@@ -24,7 +24,7 @@ try{
     g.save.character={name:'Willow',job:1,skin:1,hair:5,style:2}
     g.save.xp=3610
     g.save.created=true
-    g.save.party=[0,1,2,3,4,5,6,7,8].map(id=>makeMon(id,5))
+    g.save.party=[0,1,2,3,4,5,6,7,8,9,10].map(id=>makeMon(id,5))
     g.save.time=100
     const r=new Renderer(g),ui=new UI(g,r)
     g.group=g.wild.filter(w=>w.group===27)

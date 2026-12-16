@@ -1,6 +1,6 @@
 {
   "name": "wildlands",
-  "version": "0.10.5",
+  "version": "0.10.6",
   "private": true,
   "type": "module",
   "scripts": {
@@ -35,7 +35,8 @@
     "android:sync": "npm run build && cap sync android",
     "android:release": "npm run android:sync && cd android && ./gradlew :app:assembleRelease",
     "test:android": "node tests/android.mjs",
-    "test:encounter": "node tests/encounter.mjs"
+    "test:encounter": "node tests/encounter.mjs",
+    "test:travel": "node tests/travel.mjs"
   },
   "devDependencies": {
     "@capacitor/cli": "8.7.1",

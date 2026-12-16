@@ -26,7 +26,7 @@ import {icon} from './icons'
 import {W,H,mapWidth} from './world'
 
 const pic=(name:string)=>`<i data-pic="${name}"></i>`
-const face=(m?:Mon)=>`<i data-pic="face${m?m.id+(evolved(m)?10:0):-1}" role="img" aria-label="${m?nameOf(m):'Keeper'}"></i>`
+const face=(m?:Mon)=>`<i data-pic="face${m?m.id+(evolved(m)?species.length:0):-1}" role="img" aria-label="${m?nameOf(m):'Keeper'}"></i>`
 const key=(k:string)=>`<kbd>${k}</kbd>`
 const btn=(id:string,label:string,cl='',disabled=false)=>`<button data-do="${id}" class="${cl}" ${disabled?'disabled':''}>${label}</button>`
 const tool=(id:string,name:string,label:string)=>`<button data-do="${id}" class="tool frame" title="${label}" aria-label="${label}">${pic(name)}</button>`
@@ -53,6 +53,13 @@ function outcomePanel(g:Game){
     <div class="result">${captures}${notes}</div>
     ${actions(btn('close','Continue '+key('E'),quest?'':'primary')+quest)}
   </section>`
+}
+function mountPicker(g:Game){
+  if(!g.mounts.length)return 'Recruit Gale or Rillhart for long trips.'
+  const selected=g.mount
+  const options=g.mounts.map(m=>`<button data-do="mount${m.id}" aria-pressed="${selected===m}" ${m.hp?'':'disabled'}>
+    ${face(m)}<span>${nameOf(m)}<small>${m.hp?travelSkill(m):'Needs healing'}</small></span></button>`).join('')
+  return `<div class="mountPicker" role="group" aria-label="Travel mount"><b>Travel mount</b>${options}</div>`
 }
 function teamPanel(g:Game,scene:number,swap:boolean){
   const lineup=g.lineup,party=g.party,who=g.detail,m=party[who]
@@ -81,7 +88,7 @@ function teamPanel(g:Game,scene:number,swap:boolean){
     <div class="teamPicker">
       ${rowTitle('Companions',lineup.length+' / 3 active')}
       <div class="teamChoices">${choices}</div>
-      <p>${party.length===1?'Use Link to recruit your first support.':!active&&!full?'Add this companion to your battle team.':'Your team joins battles automatically.'}</p>
+      <p>${party.length===1?'Use Link to recruit your first support.':travelSkill(m)?'Choose your travel mount on the map.':!active&&!full?'Add this companion to your battle team.':'Your team joins battles automatically.'}</p>
     </div>
     </div><div class="teamControls">
       <div class="teamSelection" aria-live="polite">${pic('type'+m.id)}<div>
@@ -128,7 +135,7 @@ function drawIcons(el:HTMLElement,g:Game){
       const q=quests[g.save.quests.index-(g.pane==='reward'?1:0)]
       a=gearIcon(g.save.character.job,q.slot,q.tier)
     }
-    else if(name.startsWith('face')){const n=Number(name.slice(4));a=portrait(n%10,n>=10)}
+    else if(name.startsWith('face')){const n=Number(name.slice(4));a=portrait(n%species.length,n>=species.length)}
     else if(name.startsWith('type'))a=typeIcon(+name.slice(4))
     else a=icon(name)
     node.replaceChildren(a)
@@ -286,7 +293,7 @@ export class UI{
     if(g.flight){
       this.hud.className='airborne'
       this.hud.innerHTML=`<div role="status" class="passage">
-        <small>${nameOf(g.flight.mount)} &nbsp;·&nbsp; Flight</small>
+        <small>${nameOf(g.flight.mount)} &nbsp;·&nbsp; ${travelSkill(g.flight.mount)}</small>
         <strong>${g.flight.destination}</strong><div><i></i></div></div>`
       return
     }
@@ -401,7 +408,7 @@ export class UI{
         ${[
           ['map','Explore','Tap the ground, drag to steer or use WASD. Hold Shift to angle a step by 22.5°. Open the map with M.'],
           ['scroll','Follow the story','Tap the tracker to travel. Open the scroll with Q to read a chapter or claim gear.'],
-          ['paw','Flight','Recruit Gale to fly to distant map pins and quests. A healthy Gale or Zephyr can carry you from any party slot.'],
+          ['paw','Travel mounts','Open the map to choose Gale for flight or Rillhart for ground travel. Healthy mounts can carry you from reserve.'],
           ['paw','Battle team','Open the paw button or press C. Pick a leader and up to two supports. Walk near a wild pack to battle automatically.'],
           ['link','Recruit a creature','Equip Link before a battle. Tap a wild creature to target it or approach the nearest one. Link catches it at 30% HP. A repeat link earns 25 coins.'],
           ['market','Visit Willow Market','Open the backpack with B to travel to town. Manage equipment with I and companions with C.']
@@ -436,9 +443,9 @@ export class UI{
         body=`<div class="roster">${list.map((q,i)=>btn('detail'+i,face(q),i===g.detail?'chosen':'')).join('')}</div>
           <div class="twoCol">
           <div class="dossier">
-            ${scenic([9,4,2,0,11,7,16,16,16][m.id],actor(m))}
+            ${scenic([9,4,2,0,11,7,16,16,16,7,2][m.id],actor(m))}
             <div class="name">${nameOf(m)} ${type(m)}</div>
-            <small>Lv. ${m.level} · ${m.xp} / ${xpNeeded(m)} XP${travelSkill(m)?' · Travel: Flight':''}</small>
+            <small>Lv. ${m.level} · ${m.xp} / ${xpNeeded(m)} XP${travelSkill(m)?' · '+travelSkill(m):''}${journal?(m.id===9?' · SW of Willowbrook':m.id===10?' · Reedwater':''):''}</small>
             <div class="stats">${Object.entries(vals).map(([k,v])=>`<span>${k==='hp'?'HP':k} <strong>${k==='hp'?m.hp+'/':''}${v}${['critical','dodge'].includes(k)?'%':''}</strong></span>`).join('')}</div>
           </div>
           <div>${rowTitle('Techniques',evolved(m)?'Evolved':'Base form')}
@@ -453,7 +460,7 @@ export class UI{
       }
       case 'map':heading='Willow Vale & Sunspire';body=`<div class="atlas"></div><div class="legend">
         <p><span>You</span><span>Wild creatures</span><span class="questKey">Quest</span><span class="survey">Compasses · ${g.surveyCount}/10</span></p>
-        ${g.starter?'Choose a companion to start exploring.':g.fight?'':g.flyer?'Tap nearby to walk or farther away to fly.':'Tap the map to travel.'}${g.fight||g.starter?'':btn('coast','Sunspire Coast · '+(s.lights===15?'Restored':signalCount(s.lights)+'/3')+'  ›','coastLink')}</div>`;break
+        ${g.starter?'Choose a companion to start exploring.':g.fight?'':mountPicker(g)}${g.fight||g.starter?'':btn('coast','Sunspire Coast · '+(s.lights===15?'Restored':signalCount(s.lights)+'/3')+'  ›','coastLink')}</div>`;break
       case 'updates':heading='Game updates';body=this.appUpdates.panel();break
       case 'settings':
         heading='Wildlands · Settings'
@@ -511,6 +518,7 @@ export class UI{
       this.chapter=Number(action.slice(7))
       return g.paneTo('chapter')
     }
+    if(action.startsWith('mount'))return g.selectMount(Number(action.slice(5)))
     if(action==='followSignal')return g.followSignal()
     if(action==='trackQuest')return g.trackQuest()
     if(action==='claimQuest')return g.claimQuest()

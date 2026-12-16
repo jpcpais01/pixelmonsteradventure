@@ -18,7 +18,7 @@ try{
     const {version}=await import('/package.json')
     document.querySelector('#version').textContent='v'+version
     const g=new Game(),r=new Renderer(g),ui=new UI(g,r)
-    Object.assign(g.save,{created:true,party:Array.from({length:9},(_,id)=>makeMon(id,4+id%3))})
+    Object.assign(g.save,{created:true,party:Array.from({length:11},(_,id)=>makeMon(id,4+id%3))})
     document.querySelector('#launch').remove()
     r.paint(.03)
     window.teamTest={Game,g,r,ui}

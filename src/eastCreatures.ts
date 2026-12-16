@@ -40,6 +40,76 @@ export function eastCreature(id:number,
     poly(p[3],x-b*.85,y-h*.85,m-b*.75,n-h*.75,u,v,m,n,m+b,n+h,x,y)
     thin(p[4],m-b*.65,n-h*.65,u,v)
   }
+  if(id===9){
+    const run=walking?1:0
+    move(x,y-18+(a?.bow??0)*.24)
+    for(const s of both)for(const fore of both){
+      const t=phase+(fore===s?0:Math.PI),u=fore*8*dx+s*dy*3
+      const v=fore*dy*4-s*dx*2,foot=u+dx*run*6*cos(t)
+      const h=17+v-run*Math.max(0,5*sin(t))-(fore>0?a?.raise??0:0)
+      line(blue[1],u,v,u+fore*2,v+9,4)
+      line(fur[2],u,v,u+fore*2,v+8,2)
+      line(blue[0],u+fore*2,v+8,foot,h,2)
+      line(cream[3],u+fore*2,v+9,foot,h-1,1)
+      oval(ink,foot,h,2,1.3)
+    }
+    const bx=dx*10,by=dy*5-6
+    const head=()=>{
+      const u=dx*14+dy*wave*1.6,v=dy*7-13+(a?.bow??0)+1.4*cos(phase-.48)
+      line(blue[1],bx,by,u,v,10);line(fur[3],bx,by,u,v,7)
+      for(const s of both){
+        const horn=u+s*(9-6*dx)-dx*4
+        line(gold[2],u,v,horn,v-11,2)
+        line(evo?crystal[5]:gold[4],horn,v-11,horn+s*1.5,v-16-3*E,1)
+        line(gold[4],horn,v-11,horn-4*s,v-14,1)
+        tuft(fur,u,v,horn+3*s,v-5+2*sin(phase+s*.76),3)
+      }
+      oval(fur[3],u,v,6,5)
+      if(!rear||dx>.8){
+        oval(cream[3],u+dx*5,v+dy*3+1,3,3)
+        oval(black,u+dx*7,v+dy*4+1,2,1)
+        for(const s of both)if(s<0||d<3){
+          const ex=u+dx*3+s*3*dy
+          oval(ink,ex,v-1,1.4,blink?.5:2)
+          if(!blink)dot(white,ex,v-2)
+        }
+      }
+    }
+    if(rear)head()
+    line(fur[2],-dx*10,-dy*5,bx,by,13)
+    line(fur[4],-dx*10,-dy*5-3,bx,by-3,7)
+    for(let i=0;i<4;i++)tuft(tide,bx,by-i*2,bx-dx*9-1,by-i*2-dy*4+2,3)
+    tuft(cream,-dx*9,-dy*4,-dx*19+3*wave,-dy*9+4+3*cos(phase-.24),3)
+    if(!rear)head()
+    return
+  }
+  if(id===10){
+    move(x,y-22+wave*2)
+    for(let i=-E;i<=E;i++){
+      let u=0,v=0
+      for(let j=1;j<=12;j++){
+        const q=3*sin(phase-j*.48)+i*j*.82
+        const l=-dx*j*2.7+dy*q,h=-dy*j*1.45-dx*q+2*sin(phase-j*.5)
+        line(plum[2],u,v,l,h,2);thin(crystal[4],u,v,l,h)
+        u=l;v=h
+      }
+      gem(red,u,v,2,2)
+    }
+    for(const s of both){
+      const u=dy*s*(28+4*E)+dx*3,v=-dx*s*16-7*wave+(a?.wing??0)
+      poly(plum[2],dx*10,dy*6,u,v,-dx*11,-dy*7,0,2)
+      poly(red[3],u,v,u*.62-dx*8,v*.62-dy*5,dx*7,dy*4)
+      line(crystal[4],dx*8,dy*5,u,v,1.5)
+    }
+    oval(blue[2],0,0,10,6);oval(plum[4],0,-2,8,3)
+    gem(crystal,0,-5,2,3)
+    if(!rear)for(const s of both){
+      const u=dx*6+s*dy*5,v=dy*3-s*dx*3
+      oval(ink,u,v,2,blink?.5:2)
+      if(!blink)dot(white,u,v-1)
+    }
+    return
+  }
   if(id===6){
     // A jackrabbit lands on the front feet, gathers both hocks, then
     // springs into a single long suspension phase with its ears streaming.

@@ -48,13 +48,14 @@ try{
       }
       return hash
     }
-    for(let row=0;row<24;row++){
-      const id=row<18?row>>1:row<21?-1:3,evo=!!(row%2)&&id>=0
-      const c=row<18?undefined:{job:row%3,hair:row%6,style:row%4,skin:row%5,name:'Lyra'}
+    for(let row=0;row<31;row++){
+      const id=row<22?row>>1:row<25?-1:row<28?3:9,evo=!!(row%2)&&id>=0
+      const c=row<22?undefined:{job:row%3,hair:row%6,style:row%4,skin:row%5,name:'Lyra'}
       function sweep(state,skill,time,angle,count,step){
         const label=[row,state,skill,time,angle].join('/')
         const batch=Array.from({length:count},(_,i)=>cast.instance({
           id,evo,state,skill,time,angle:angle+i*step,grounded:id===-1,
+          travel:row>=28?{mount:1,speed:1,land:true,pitch:0}:undefined,
           bank:id===-1&&state==='walk'?Math.sin(i*step):0
         },c,c?gear:undefined))
         const model=batch[0].model
@@ -69,7 +70,7 @@ try{
         if(new Set(hashes).size!==count)issues.push(['repeated heading',label])
         return hashes[0]
       }
-      if(row<21){
+      if(row<25){
         const turns=[]
         for(let j=0;j<2;j++)turns.push(sweep('idle',0,.35,j*Math.PI/16,16,Math.PI/8))
         if(turns[0]===turns[1])issues.push(['quantized heading',row])
@@ -80,7 +81,7 @@ try{
         if(new Set(attacks).size!==attacks.length)issues.push(['shared attacks',row])
         sweep('hit',0,.06,.33,8,Math.PI/4)
       }
-      const steps=Array.from({length:12},(_,i)=>sweep(row>=21?'wings':'walk',0,i/12,.15,8,Math.PI/4))
+      const steps=Array.from({length:12},(_,i)=>sweep(row>=25?'wings':'walk',0,i/12,.15,8,Math.PI/4))
       if(new Set(steps).size<10)issues.push(['frozen',row])
       if(s.gl.getError())issues.push(['GL error',row])
     }

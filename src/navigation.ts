@@ -41,8 +41,30 @@ function take(){
   return id
 }
 const steps=[cols,-cols,1,-1,cols-1,cols+1,1-cols,-1-cols]
-export function route(world:World,from:Point,to:Point){
-  if(clear(world,from,to))return [to]
+// Riders can move several pixels in a single frame. Trace every cell
+// crossed by a trail segment, including slivers beside a riverbank.
+// World.walkable uses nearest-integer cells with half-pixel boundaries.
+export function clearTrail(world:World,a:Point,b:Point){
+  let x=Math.round(a.x),y=Math.round(a.y)
+  const endX=Math.round(b.x),endY=Math.round(b.y)
+  const sx=endX>x?1:-1,sy=endY>y?1:-1
+  const dx=Math.abs(b.x-a.x),dy=Math.abs(b.y-a.y)
+  let nextX=((x-a.x)*sx+.5)*dy,nextY=((y-a.y)*sy+.5)*dx
+  while(x!==endX||y!==endY){
+    if(y===endY||x!==endX&&nextX<nextY){
+      x+=sx;nextX+=dy
+    }else if(x===endX||nextY<nextX){
+      y+=sy;nextY+=dx
+    }else{
+      if(sx!==sy&&!world.walkable(x+Math.max(0,sx),y+Math.max(0,sy)))return false
+      x+=sx;y+=sy;nextX+=dy;nextY+=dx
+    }
+    if(!world.walkable(x,y))return false
+  }
+  return true
+}
+export function route(world:World,from:Point,to:Point,visible=clear){
+  if(visible(world,from,to))return [to]
   const path:Point[]=[]
   // Target a reachable bank for taps on the river or beyond the shore.
   let goal=to
@@ -57,12 +79,12 @@ export function route(world:World,from:Point,to:Point){
   while(length){
     const a=take(),p=a===start?from:point(a),d=dist(p,goal)
     if(d<score){best=a;score=d}
-    if(d<=6&&clear(world,p,goal))break
+    if(d<=6&&visible(world,p,goal))break
     for(let i=0;i<8;i++){
       const n=a+steps[i],g=cost[a]+(i<4?10:14)
       if(n<0||n>=size||stamp[n]===search&&(slot[n]<0||cost[n]<=g))continue
       const pt=point(n)
-      if(Math.abs(pt.x-p.x)>cell*1.6||!world.walkable(pt.x,pt.y)||!clear(world,p,pt))continue
+      if(Math.abs(pt.x-p.x)>cell*1.6||!world.walkable(pt.x,pt.y)||!visible(world,p,pt))continue
       // Octile distance stays consistent with the diagonal movement cost.
       const x=Math.abs(pt.x-goal.x),y=Math.abs(pt.y-goal.y)
       rank[n]=g+Math.floor((10*Math.max(x,y)+4*Math.min(x,y))/cell)
@@ -76,12 +98,12 @@ export function route(world:World,from:Point,to:Point){
   let cursor=from
   while(path.length){
     let n=0
-    while(n<path.length-1&&!clear(world,cursor,path[n]))n++
+    while(n<path.length-1&&!visible(world,cursor,path[n]))n++
     cursor=path[n]
     result.push(cursor)
     path.length=n
   }
-  if(score<9&&clear(world,cursor,goal))result.push(goal)
+  if(score<9&&visible(world,cursor,goal))result.push(goal)
   return result
 }
 export function nearby(world:World,at:Point){
