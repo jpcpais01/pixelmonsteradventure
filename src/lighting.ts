@@ -1,3 +1,4 @@
+import {worldHour} from './clock'
 import {W,E,H} from './bounds'
 import {canvas} from './pixels'
 import type {World,Point} from './world'
@@ -10,7 +11,7 @@ const width=4096,height=2*H+96,cx=(E-W)/2
 const limit=(n:number)=>Math.max(0,Math.min(1,n))
 const ramp=(n:number)=>{const a=limit(n);return a*a*(3-2*a)}
 export function daylight(seconds:number){
-  const hour=(seconds/24+9)%24
+  const hour=worldHour(seconds)
   const d=Math.abs(12-hour)
   const night=ramp((d-5.15)/2.55)
   const amber=ramp((d-2.8)/2.67)*(1-ramp((d-5.6)/1.8))

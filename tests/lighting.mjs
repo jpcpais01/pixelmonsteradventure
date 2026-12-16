@@ -14,8 +14,8 @@ try{
   await page.goto(process.env.DEV_URL||'http://localhost:3000')
   await page.evaluate(async()=>{
     await import('/src/styles.css')
-    const {Game}=await import('/src/game.ts')
-    const {makeMon}=await import('/src/combat.ts')
+    const {Game,places,saveKey}=await import('/src/game.ts')
+    const {makeMon,stats}=await import('/src/combat.ts')
     const {Renderer}=await import('/src/render.ts')
     const {UI}=await import('/src/ui.ts')
     const {version}=await import('/package.json')
@@ -53,6 +53,32 @@ try{
       }
       return {mean:total/size,blue:blue/size,gold:gold/size,cover,clear,gl:gl.getError(),icon:document.querySelector('.location i').dataset.pic}
     }
+    window.restCycle=()=>{
+      const stops=places.filter(p=>p.panel==='inn')
+      const start=g.time,coins=g.save.coins
+      g.save.time=7 // 9:17 AM, halfway through the minute
+      g.party[0].hp=1;g.party[1].hp=0
+      const scene=g.sound.scene.bind(g.sound)
+      let night
+      g.sound.scene=(...args)=>{night=args[1];scene(...args)}
+      return stops.map((place,i)=>{
+        Object.assign(g.hero,{x:place.x,y:place.y})
+        g.interact()
+        const before=g.save.time
+        const button=document.querySelector('[data-do=rest]')
+        if(!button||!button.textContent.includes('6 hours'))throw Error(place.name)
+        const preview=document.querySelector('#overlay .panel b').textContent
+        night=undefined
+        button.click()
+        const saved=JSON.parse(localStorage[saveKey])
+        const wake=document.querySelector('.location time').textContent
+        if(g.pane||g.time!==start||saved.time!==before+144||saved.coins!==coins||
+           saved.party.some(m=>m.hp!==stats(m).hp)||wake!==preview||
+           night!==(i%4===1||i%4===2)||night!==document.querySelector('#hud').classList.contains('night'))
+          throw Error('Rest failed at '+place.name+' '+JSON.stringify({before,wake,preview,night}))
+        return wake
+      })
+    }
     window.degraded=()=>{r.fallback();r.resize();r.paint(.016);ui.draw()}
     await document.fonts.ready
   })
@@ -71,6 +97,9 @@ try{
     assert.ok(night.blue>.4&&night.gold>.003)
   }
   assert.ok(results.Morning.mean>results.Night.mean*1.45)
+  const times=await page.evaluate(()=>window.restCycle())
+  assert.deepEqual(times.slice(0,4),['3:17 PM','9:17 PM','3:17 AM','9:17 AM'])
+  console.log('Rest verified at',times.length,'locations',times)
   await page.evaluate(()=>window.degraded())
   if(shots)await page.screenshot({path:shots+'/Fallback.png'})
   assert.deepEqual(errors,[])

@@ -1,3 +1,4 @@
+import {isNight,restDuration,restHours,timeLabel} from './clock'
 import {AppUpdates} from './updates'
 import {nativeAndroid,canExpand,expanded,screenBox,toggleDisplay} from './display'
 import {prize,signalCount} from './coastStory'
@@ -348,13 +349,12 @@ export class UI{
     }
     if(this.lastZone!==g.areaName)return this.draw()
     if(!g.starter)this.mini.update()
-    const mins=(Math.floor(g.save.time*2.5)+540)%1440,h=Math.floor(mins/60)
     const time=this.hud.querySelector('time')!
-    const label=(h%12||12)+':'+String(mins%60).padStart(2,'0')+(h>=12?' PM':' AM')
+    const label=timeLabel(g.save.time)
     if(time.textContent!==label){
       time.textContent=label
       const symbol=time.previousElementSibling as HTMLElement
-      const night=h>=18||h<6
+      const night=isNight(g.save.time)
       const name=night?'moon':'sun'
       if(symbol.dataset.pic!==name){
         symbol.dataset.pic=name;symbol.replaceChildren(icon(name))
@@ -418,7 +418,12 @@ export class UI{
           (g.starter?'':btn('quests',pic('scroll')+'Quest log')+btn('walkMarket',pic('market')+'Go to market'))}</div>`
         break
       }
-      case 'inn':heading='Rest by the fire';body=scenic(g.area===5?16:0,'')+'<p>Restore the health of every companion for free.</p>'+actions(btn('rest','Rest','primary'));break
+      case 'inn':
+        heading='Rest by the fire'
+        body=scenic(g.area===5?16:0,'')+
+          `<p>Wake at <b>${timeLabel(s.time+restDuration)}</b> with all companions at full health.</p>`+
+          actions(btn('rest',`Rest for ${restHours} hours · Free`,'primary'))
+        break
       case 'party':
         heading='Battle team'
         body=teamPanel(g,here,this.swapping)
@@ -540,7 +545,7 @@ export class UI{
     }
     if(action==='lead')return g.lead(g.detail)
     if(action==='potion')return g.usePotion(g.detail)
-    if(action==='rest')return g.healAll()
+    if(action==='rest')return g.rest()
     if(action==='closeView'){s.close=!s.close}
     else if(action==='footsteps'){g.sound.footsteps=!g.sound.footsteps;g.sound.remember()}
     else if(action.startsWith('detail'))g.detail=Number(action.slice(6))

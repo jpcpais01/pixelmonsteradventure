@@ -1,3 +1,4 @@
+import {isNight,restDuration,timeLabel} from './clock'
 import {footstrike} from './runner'
 import {lodges,outlyingPacks,caches,circles,district} from './outlands'
 import {Flight,flightRange,mapFlightRange,landing} from './flight'
@@ -122,9 +123,8 @@ export class Game{
   }
   private nextSoundscape=0
   private updateSoundscape(){
-    const hour=(this.save.time/24+9)%24
     const offset=river(this.hero.y)-this.hero.x
-    this.sound.scene(this.area,hour>=18||hour<6,Math.abs(offset)-width(this.hero.y),offset,this.hero.x)
+    this.sound.scene(this.area,isNight(this.save.time),Math.abs(offset)-width(this.hero.y),offset,this.hero.x)
     this.nextSoundscape=this.time+.16
   }
   get party(){return this.save.party}
@@ -294,7 +294,16 @@ export class Game{
     this.sound.play('summon');this.sound.play('call',m.id,0,.44);this.fx('summon',this.pet,this.pet,.8,m.id)
     this.persist();this.render()
   }
-  healAll(){for(const m of this.party)m.hp=stats(m).hp;this.persist();this.sound.play('heal');this.paneTo();this.notify('All companions restored')}
+  rest(){
+    if(this.pane!=='inn')return
+    for(const m of this.party)m.hp=stats(m).hp
+    this.save.time+=restDuration
+    this.updateSoundscape()
+    this.persist()
+    this.sound.play('heal')
+    this.paneTo()
+    this.notify(timeLabel(this.save.time)+' · All companions restored')
+  }
   usePotion(i:number){
     const m=this.party[i]
     if(!this.save.potions||m.hp===stats(m).hp)return
