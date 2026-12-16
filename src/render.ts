@@ -1,4 +1,6 @@
-import {pollinators} from './nature'
+import {daylight,sun,beacons,paintCastShadows} from './lighting'
+import type {Gear} from './gear'
+import {ambience} from './nature'
 import {heroPortrait,appearanceKey} from './characterArt'
 import type {Character} from './progression'
 import {starterPortrait} from './starterPortraits'
@@ -21,11 +23,12 @@ import {canvas,rect,round,oval,line,glow,sin,cos,type Ctx} from './pixels'
 import {icon} from './icons'
 const colors=['#ff7044','#a4f451','#39cfff','#ffda65','#d473ff','#6bead9']
 const portraitCache=new Map<number,HTMLCanvasElement>()
-export const portrait=(id:number,evo=false,character?:Character)=>{
-  const key=id===-1&&character?-1-appearanceKey(character):id+Number(evo)*10
+export const portrait=(id:number,evo=false,character?:Character,gear?:Gear)=>{
+  const key=id===-1&&character?-1-appearanceKey(character,gear):id+Number(evo)*10
   let img=portraitCache.get(key)
   if(!img){
-    img=id===-1?heroPortrait(character):id<3?starterPortrait(id,evo):wildPortrait(id,evo)
+    img=id===-1?heroPortrait(character,gear):id<3?starterPortrait(id,evo):wildPortrait(id,evo)
+    if(portraitCache.size>=48)portraitCache.delete(portraitCache.keys().next().value!)
     portraitCache.set(key,img)
   }
   // Each visible control owns its canvas, even when showing the same face.
@@ -66,7 +69,10 @@ export class Renderer{
   private labelOffsets=new WeakMap<Effect,Point>()
   private occlusion=new WeakMap<Point,number>()
   rail:Parameters<Quad>[1][]=[]
+  private lights:ReturnType<typeof beacons>
+  private shade=new WeakMap<Point,number>()
   constructor(public game:Game){
+    this.lights=beacons(game.world)
     try{
       this.scene=new Scene(game.world)
       bridgeFront((_,points)=>this.rail.push(points))
@@ -84,6 +90,7 @@ export class Renderer{
   fallback(){
     this.scene?.surface.remove()
     this.scene=undefined;this.game.perspective=false
+    paintCastShadows(this.game.world)
     for(const a of spans)deck(this.game.world.p,a.x-85,a.y)
   }
   close=false
@@ -173,6 +180,7 @@ export class Renderer{
     const g=this.game,p=this.p,t=g.time
     if(this.close!==this.closeView||this.squad!==this.teamView)this.resize()
     this.camera(dt)
+    const {night:dark,amber}=daylight(g.save.time)
     const low=g.save.low||this.reduced.matches
     const shake=low?0:g.shake*10
     if(this.scene&&dt>0&&shake){
@@ -207,7 +215,7 @@ export class Renderer{
         const pet={x:g.pet.x,y:g.pet.y,mon:g.party[0]}
         actors.push(pet,...visibleWild)
       }
-      this.scene.draw(this.lens,fade,g.save.low?this.w:this.width,g.save.low?this.h:this.height,t,g.save.low,actors)
+      this.scene.draw(this.lens,fade,g.save.low?this.w:this.width,g.save.low?this.h:this.height,t,g.save.low,actors,dark,amber)
     }
     if(this.scene)p.translate(-x,-y)
     else p.translate(-x+shake*sin(t*70),-y+shake*cos(t*90))
@@ -293,6 +301,7 @@ export class Renderer{
       const target=this.at(e.target)
       impact(p,{...e,source:this.at(e.source),target,targetScale:target.scale*actorScale(e.victim)},true,low)
     }
+    // Keep cast silhouettes below every actor, including overlapping fighters.
     const cast:{y:number,draw:()=>void}[]=[]
     const entity=(a:Point,id:number,angle:number,state:'idle'|'walk'|'attack'|'hit',time:number,evo=false,scale=1,starter=false,move:0|1|2|3=0,alpha=1,boss?:string)=>{
       const actor=a
@@ -326,25 +335,49 @@ export class Renderer{
         angle=run.angle
         a=q
       }
+      const x=round((a.x-this.x)*px)/px+this.x,y=round((a.y-this.y)*py)/py+this.y
+      const origin=starter?g.hero:actor
+      const footZ=floor(origin.x,origin.y)
+      const occlusion=this.scene?.lighting.shade(origin.x,origin.y,footZ+16)??0
+      const shade=occlusion+((this.shade.get(actor)??occlusion)-occlusion)*Math.exp(-dt*13)
+      this.shade.set(actor,shade)
+      const airborne=id===3||id===4
+      const radius=(id===-1?9:id===5?15:id===4?10:id===3?12:11)*scale
+      let warm=0
+      if(dark)for(const b of this.lights){
+        const dx=b.x-origin.x,dy=b.y-origin.y
+        warm=Math.max(warm,1-(dx*dx+dy*dy)/(b.r*b.r))
+      }
+      const character=id===-1?g.save.character:undefined
+      const gear=id===-1?g.save.gear:undefined
+      const tint=starter||!this.scene?undefined:{night:dark*(id===0?.48:id===-1?.74:.88),shade,warmth:Math.min(1,amber*.52+warm*dark)}
+      // Follow the terrain tangent on slopes and over the bridge crown.
+      // Height in the painted silhouette is measured along the screen axis.
+      const rise=40
+      const endX=origin.x+sun.x*rise,endY=origin.y+sun.y*rise
+      const slope=Math.max(-.3,Math.min(.3,(floor(endX,endY)-footZ)/rise))
+      const dx=this.scene?cs*sun.x-sn*sun.y:sun.x
+      const dy=this.scene?tilt*(sn*sun.x+cs*sun.y-slope):sun.y
+      const length=1.13/(1+slope)
+      p.save()
+      p.translate(x,y)
+      p.globalAlpha=alpha*(airborne?.24:.42)*(1-.68*shade)*(1-.31*dark)
+      p.save()
+      p.transform(.92,0,-dx*length,-dy*length,0,0)
+      sprite(p,id,0,0,scale,angle,time,state,evo,true,move,character,gear)
+      p.restore()
+      p.scale(radius,radius*(airborne?.43:.37))
+      p.globalAlpha=alpha*(airborne?.41:.78)
+      const contact=p.createRadialGradient(0,0,.12,0,0,1.35)
+      contact.addColorStop(0,'#0c1026');contact.addColorStop(.57,'#10153188');contact.addColorStop(1,'#0c173000')
+      p.fillStyle=contact;p.fillRect(-1.4,-1.4,2.8,2.8)
+      p.restore()
       cast.push({y:a.y,draw:()=>{
-        const x=round((a.x-this.x)*px)/px+this.x,y=round((a.y-this.y)*py)/py+this.y
         p.globalAlpha=alpha
-        if(this.scene){
-          p.save()
-          p.globalAlpha=.31*alpha
-          p.translate(x,y)
-          p.transform(1,0,-.52,-.32,0,0)
-          sprite(p,id,0,0,scale,angle,time,state,evo,true,move,id===-1?g.save.character:undefined)
-          p.restore()
-        }
-        p.save();p.translate(x,y)
-        oval(p,'#1b182b42',3,0,round(13*scale),5)
-        oval(p,'#1b182b58',0,-1,round(9*scale),3)
-        p.restore()
         if(id===0)glow(x-11,y-13,19,p,'#ff7024',.24)
         if(boss)bossAura(p,x,y,scale,id,t,false,boss)
         if(id===-1&&state==='attack')conjure(p,x,y,scale,angle,time,move,false)
-        sprite(p,id,x,y,scale,angle,time,state,evo,false,move,id===-1?g.save.character:undefined)
+        sprite(p,id,x,y,scale,angle,time,state,evo,false,move,character,gear,tint)
         if(id===-1&&state==='attack')conjure(p,x,y,scale,angle,time,move,true)
         if(boss)bossAura(p,x,y,scale,id,t,true,boss)
         if(!starter)this.scene?.grass.foreground(p,actor,x,y)
@@ -418,13 +451,7 @@ export class Renderer{
     cast.sort((a,b)=>a.y-b.y)
     let k=0
     for(const a of g.world.props){
-      if(this.scene){
-        if(a.kind==='lamp'){
-          const q=this.at(a)
-          glow(q.x+6,q.y-43*q.scale,23,p,'#ffb736',.34+.055*sin(t*7))
-        }
-        continue
-      }
+      if(this.scene)continue
       if(a.x+a.w/2<x||a.x-a.w/2>x+this.w||a.y<y||a.y-a.h>y+this.h)continue
       while(k<cast.length&&cast[k].y<a.y)cast[k++].draw()
       const faded=(a.kind==='tree'||a.kind==='cherry'||a.kind==='house'||a.kind==='stall')&&
@@ -433,6 +460,15 @@ export class Renderer{
       p.drawImage(a.img,round(a.x-a.w/2),a.y-a.h,a.w,a.h)
       p.globalAlpha=1
       if(a.kind==='lamp')glow(a.x+6,a.y-43,21,p,'#ffb736',.34+.055*sin(t*7))
+    }
+    if(this.scene)for(const b of this.lights){
+      const q=this.lens.project(b.x,b.y,b.z)
+      if(q.x< -48||q.y< -48||q.x>this.w+48||q.y>this.h+48)continue
+      const u=x+q.x,v=y+q.y
+      const strength=low?1:.94+.038*sin(t*5+b.x)+.022*cos(t*9+b.y)
+      const light=(.15+.84*dark+.34*amber)*strength*b.power
+      glow(u,v,34*q.scale,p,'#ffb32d',light*.45)
+      glow(u,v,10*q.scale,p,'#ffe490',light*.8)
     }
     while(k<cast.length)cast[k++].draw()
     if(g.fight)for(let f of g.fight.fighters){
@@ -482,40 +518,29 @@ export class Renderer{
       pointer(p,a.x,a.y-(starters[g.selected].mon.id===1?74:61)+sin(t*4)*2)
     }
 
-    const day=(g.save.time/24+9)%24
-    const dark=Math.max(0,Math.min(1,(Math.abs(day-12)-4)/3))
-    if(dark){p.globalAlpha=dark*.42;rect(p,'#100d49',x,y,this.w,this.h);p.globalAlpha=1}
-    if(!g.save.low){
-      if(!g.fight)pollinators(p,t,dark,inView,a=>this.at(a),obscured)
-      // Soft drifting chimney smoke, petals and airborne pollen.
-      for(let i=0;i<8;i++){
-        const age=(i*1.7+t*.7)%4
-        p.globalAlpha=(4-age)*.08
-        const q=this.scene?this.lens.project(-232,-100,179):{x:-232-x,y:-217-y}
-        oval(p,'#fff8df',x+q.x+age*7+sin(t+i)*3,y+q.y-age*13,round(3+age*2),3+age)
-      }
-      p.globalAlpha=1
-      for(let i=0;i<215;i++){
-        const u=(sin(i*812)*1100+t*4+3000)%2000-1000,v=(cos(i*77)*750+t*3+2160)%1440-720
-        if(inView({x:u,y:v})){
-          p.globalAlpha=.55+.4*sin(i+t*2)
-          const q=this.at({x:u,y:v})
-          sparkle(p,q.x,q.y,1)
-        }
-      }
-      p.globalAlpha=1
-      for(let a of g.world.props)if(a.kind==='cherry'&&inView(a,210)){
-        for(let i=0;i<24;i++){
-          const age=(i*11.37+t*9)%136
-          const q=this.at(a),u=q.x+sin(i*487)*64-age*.52+sin(t+i)*8,v=q.y-99+age
-          rect(p,'#e26a91',u,v,3,2);rect(p,'#ffd1cf',u+sin(t*4+i),v,3)
-        }
-      }
+    if(!this.scene){
+      p.save()
+      p.globalAlpha=.19*amber
+      rect(p,'#ff9944',x,y,this.w,this.h)
+      p.globalAlpha=dark*.65
+      rect(p,'#061441',x,y,this.w,this.h)
+      p.globalAlpha=dark
+      if(dark)for(const b of this.lights)glow(b.x,b.y-38,b.r*.75,p,'#ffaf45',b.power*.8)
+      p.restore()
+    }
+    if(!low){
+      ambience(p,t,dark,inView,(a,z=0)=>{
+        if(!z)return this.at(a)
+        if(!this.scene)return {x:a.x,y:a.y-z,scale:1}
+        const q=this.lens.project(a.x,a.y,floor(a.x,a.y)+z)
+        return {x:x+q.x,y:y+q.y,scale:q.scale}
+      },obscured,g.world.props,!!g.fight)
       // Feathered sun through the upper canopy
-      if(dark<.4){
+      if(dark<.6){
         // Narrow shafts through gaps in the canopy travel with the world.
         p.save()
         p.globalCompositeOperation="lighter"
+        p.globalAlpha=(1-dark/.6)*(.9+.1*sin(t*.4))
         for(let i=0;i<8;i++){
           const u=x-165+((i*313-x+5184)%1296)+sin(t*.19+i)*6
           const v=y+this.h*.68,w=(i%3)*8+6
@@ -524,10 +549,9 @@ export class Renderer{
           p.fillStyle=sunlight
           p.beginPath();p.moveTo(u,y);p.lineTo(u+w,y);p.lineTo(u+142+w*2,v);p.lineTo(u+121,v);p.fill()
         }
-        p.restore()
         const sun=p.createLinearGradient(x,y,x+this.w*.24,y+this.h*.48)
         sun.addColorStop(0,'#ffeb9747');sun.addColorStop(1,'#ffdb6300')
-        p.fillStyle=sun;p.fillRect(x,y,this.w,this.h)
+        p.fillStyle=sun;p.fillRect(x,y,this.w,this.h);p.restore()
       }
     }
   }

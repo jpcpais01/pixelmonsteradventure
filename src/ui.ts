@@ -63,7 +63,7 @@ function drawIcons(el:HTMLElement,g:Game){
   for(const node of el.querySelectorAll<HTMLElement>('[data-pic]')){
     const name=node.dataset.pic!
     let a:HTMLCanvasElement
-    if(name==='face-1')a=portrait(-1,false,g.save.character)
+    if(name==='face-1')a=portrait(-1,false,g.save.character,g.save.gear)
     else if(name==='scroll')a=scrollIcon()
     else if(name==='market')a=marketIcon()
     else if(name==='equipment')a=gearIcon(g.save.character.job)
@@ -193,7 +193,7 @@ export class UI{
     this.hud.hidden=g.pane==='creation'
     if(this.hud.hidden){
       this.modal.className='show'
-      if(!this.modal.childElementCount)mountCreation(this.modal,g.save.character,c=>g.createCharacter(c))
+      if(!this.modal.childElementCount)mountCreation(this.modal,g.save.character,c=>g.createCharacter(c),g.save.gear)
       return
     }
     if(!g.fight||this.showing!==g.fight)this.drawHud()
@@ -279,7 +279,16 @@ export class UI{
     const mins=(Math.floor(g.save.time*2.5)+540)%1440,h=Math.floor(mins/60)
     const time=this.hud.querySelector('time')!
     const label=(h%12||12)+':'+String(mins%60).padStart(2,'0')+(h>=12?' PM':' AM')
-    if(time.textContent!==label)time.textContent=label
+    if(time.textContent!==label){
+      time.textContent=label
+      const symbol=time.previousElementSibling as HTMLElement
+      const night=h>=18||h<6
+      const name=night?'moon':'sun'
+      if(symbol.dataset.pic!==name){
+        symbol.dataset.pic=name;symbol.replaceChildren(icon(name))
+      }
+      this.hud.classList.toggle('night',night)
+    }
   }
   map(){
     const atlas=this.mini.full(),g=this.g

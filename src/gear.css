@@ -212,7 +212,7 @@
   .g-potion{padding:4px 10px;font-size:14px;gap:8px}
   .g-potion>i{width:33px}
 }
-@media(max-width:380px),(max-width:650px) and (max-height:710px){
+@media(max-width:380px),(max-width:650px) and (max-height:796px){
   .gear-window.frame{--g-pad:13px;--g-gap:5px;max-height:97dvh}
   .g-corner{width:21px}
   .gear-window header{padding-bottom:6px;gap:5px}
@@ -273,4 +273,82 @@
   .g-short,.g-predict{font-size:11px}
   .g-actions{margin-top:2px}
   .g-samples>div{--g-stage:90px}
+}
+
+/* Fitting room. The item illustration and keeper share the same dais. */
+.g-wearable{position:relative}
+.g-inspect .g-toggle{
+  position:absolute;z-index:1;right:9px;top:10px;gap:5px;
+  min-height:34px;padding:4px 10px 4px 8px;font-size:13px;
+  color:#ffe19b;border-radius:20px;border:1px solid #e8c77ed1;
+  background:linear-gradient(#1b4148ed,#091e2df5);
+  box-shadow:inset 0 0 0 2px #07192685,0 2px 6px #0414189c;
+}
+.g-toggle svg{width:18px;height:18px}
+.g-fitting .g-display{background:#102436}
+.g-fitting .g-display>canvas:first-child{z-index:0;object-position:center 83%}
+.g-fitting .g-display .g-model{
+  z-index:0;cursor:grab;object-fit:contain;object-position:center;touch-action:none;
+  left:50%;right:auto;width:auto;transform:translateX(-50%);
+  filter:drop-shadow(0 2px 1px #04121cc7);
+}
+.g-fitting .g-model:active{cursor:grabbing}
+.g-rotate{
+  position:absolute;bottom:15%;width:40px;height:40px;
+  color:#ffe3a2;border:1px solid #edcd86bf;border-radius:50%;
+  box-shadow:0 2px 3px #020f1580,inset 0 0 0 2px #0f232c;
+  background:linear-gradient(150deg,#254c4fef,#0b2132ee);
+}
+.g-rotate:before{
+  content:'';width:10px;height:10px;transform:rotate(45deg);margin-right:4px;
+  border:solid currentColor;border-width:2px 2px 0 0;
+}
+.g-rotate.left{left:10%}
+.g-rotate.right{right:10%}
+.g-rotate.left:before{transform:rotate(-135deg);margin:0 0 0 4px}
+@media(min-width:651px) and (max-width:900px),(min-width:651px) and (max-height:680px){
+  .g-inspect .g-toggle{font-size:12px;padding:4px 8px 4px 6px;right:6px;top:7px;min-height:31px}
+  .g-toggle svg{width:16px;height:16px}
+  .g-rotate{width:36px;height:36px}
+  .g-rotate.left{left:7%}
+  .g-rotate.right{right:7%}
+}
+@media(max-width:650px){
+  .g-inspect.g-wearable{grid-template-rows:auto auto auto}
+  .g-wearable .g-display{grid-row:1/4;align-self:stretch;height:auto;min-height:var(--g-stage)}
+  .g-inspect .g-toggle{
+    position:static;grid-column:2;align-self:start;justify-self:start;min-height:30px;
+    font-size:12px;padding:3px 10px;line-height:1;
+  }
+  .g-toggle svg{width:16px;height:16px}
+  .g-inspect.g-fitting{grid-template-columns:42% 1fr}
+  .g-fitting .g-display{min-height:clamp(112px,32vw,138px)}
+  .g-fitting .g-rotate{width:33px;height:33px;bottom:5px}
+  .g-rotate.left{left:4px}
+  .g-rotate.right{right:4px}
+  .g-rotate:before{width:8px;height:8px}
+}
+@media(min-width:365px) and (max-width:650px) and (min-height:750px){
+  .g-inspect.g-fitting{grid-template-columns:46% 1fr}
+  .g-fitting .g-display{min-height:clamp(144px,38vw,164px)}
+}
+@media(max-width:360px),(max-width:650px) and (max-height:625px){
+  .g-inspect .g-toggle{min-height:26px;font-size:11px;padding:3px 8px}
+  .g-fitting .g-display{min-height:98px}
+  .g-fitting .g-rotate{width:29px;height:29px;bottom:3px}
+  .g-rotate.left{left:2px}
+  .g-rotate.right{right:2px}
+}
+@media(max-width:650px) and (max-height:610px){
+  .gear-window.frame{--g-pad:11px}
+  .g-card{padding:3px 0}
+  .g-card>i{width:28px}
+  .g-inspect.g-wearable{gap:3px 8px;padding:6px 7px 8px}
+  .g-wearable .g-actions{margin-top:0}
+  .gear-window .g-wearable .g-actions button{min-height:36px;font-size:13px;padding:4px 7px}
+  .g-wearable .g-cost i{width:17px}
+  .g-wearable h3{font-size:18px}
+  .g-fitting .g-display{min-height:92px}
+  .gear-window nav button{padding-block:5px}
+  .g-wearable .g-stats b{font-size:16px}
 }

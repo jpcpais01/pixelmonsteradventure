@@ -201,6 +201,8 @@ kbd{font:700 13px 'Nunito Sans',sans-serif;border:1px solid #e4d6ae88;border-rad
 .roaming{--diameter:166px;--left:max(var(--pad),env(safe-area-inset-left));--top:max(var(--pad),env(safe-area-inset-top))}
 .compass{position:absolute;top:var(--top);left:var(--left);width:var(--diameter);height:var(--diameter);border:2px solid #392e29;border-radius:50%;background:linear-gradient(140deg,#ffe6a1 6%,#ae7432 39%,#ffea9d 61%,#8c532e 90%);box-shadow:0 0 0 1px #111e25,0 5px 12px #080f1c99;isolation:isolate}
 .compass canvas{width:calc(100% - 6px);height:calc(100% - 6px);border:3px solid #222735;border-radius:50%}
+.night .compass canvas{filter:brightness(.81) saturate(.87) hue-rotate(7deg)}
+.night .location>span{border-color:#a1bbec91;color:#cee9ff}
 .compass:after{content:'';position:absolute;inset:5px;border:1px solid #e4bb70;border-radius:50%;box-shadow:inset 0 1px 9px 3px #102634a8}
 .compass span{position:absolute;z-index:1;top:-7px;display:grid;place-items:center;background:#182734;width:24px;height:24px;border:1px solid #eabd69;box-shadow:0 0 0 2px #1f1919;border-radius:50%;font:600 16px/1 var(--font);color:var(--gold)}
 .roaming .profile{left:calc(var(--left) + var(--diameter) + 12px)}

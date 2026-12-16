@@ -1,3 +1,4 @@
+import {skyShader} from './lighting'
 import {canvas,random,rect,round,oval,line} from './pixels'
 import {river,width,type World} from './world'
 import {spans} from './depth'
@@ -98,6 +99,7 @@ export function pads(q:Quad){
 
 export const waterShader=`
 precision highp float;
+${skyShader}
 varying vec2 uv;
 varying float haze;
 uniform sampler2D atlas;
@@ -126,9 +128,9 @@ void main(){
  float focus=ripple(pos*.73+normal*3.0+vec2(2.,-3.1)*t).r;
  color+=vec3(.36,.86,.61)*(focus*.46+.29*m.r)*(.92-.65*pool);
  vec3 reflection=bed(pos+vec2(512.,0.)+normal*vec2(5.,10.)).rgb;
- float sky=smoothstep(.15,.55,reflection.b);
+ float skylight=smoothstep(.15,.55,reflection.b);
  float shade=1.-smoothstep(27.,49.,min(abs(pos.y-18.),abs(pos.y-410.)));
- float glint=smoothstep(.46,.69,normal.x)*(.35+sky*.65);
+ float glint=smoothstep(.46,.69,normal.x)*(.35+skylight*.65);
  // The long ripple arcs from droplets striking the surface travel at
  // different times in each pool. Highlights break up in the current.
  vec2 cell=floor((pos+vec2(10.,0.))/vec2(62.,72.));
@@ -148,10 +150,13 @@ void main(){
 
  color=mix(color,reflection*vec3(.83,.96,1.1),.26+.18*normal.y);
  color+=vec3(.77,.94,.87)*glint;
- color*=mix(vec3(1.),vec3(.31,.45,.6),shade);
+ color*=mix(vec3(1.),vec3(.80,.86,.92),shade);
  float wave=sin(pos.y*.52+t*1.7+n.b*3.);
  float foam=1.-smoothstep(.015,.05,abs(depth-.21-.06*wave));
  color+=vec3(.46,.65,.67)*foam*smoothstep(.42,.55,n.g);
  color+=vec3(.11,.18,.20)*smoothstep(.66,.75,m.g)*smoothstep(.65,.73,n.g);
- gl_FragColor=vec4(mix(color,vec3(.59,.77,.82),haze),1.);
+ vec3 lit=skyLight(mix(color,vec3(.59,.77,.82),haze),1.);
+ float path=1.-smoothstep(.0,.48,abs(pos.x-262.+normal.x*58.+sin(pos.y*.017)*22.)/98.);
+ lit+=sky.x*path*vec3(.33,.51,.61)*smoothstep(.48,.74,n.g+.13*m.r)*(1.-shade);
+ gl_FragColor=vec4(lit,1.);
 }`

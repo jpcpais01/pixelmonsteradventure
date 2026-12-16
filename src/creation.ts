@@ -1,3 +1,4 @@
+import type {Gear} from './gear'
 import './creation.css'
 import {canvas,line,oval,random,rect,round} from './pixels'
 import {sprite} from './sprites'
@@ -191,7 +192,7 @@ function turns(dir:number,style=false){
   return `<button type="button" class="cc-turn" data-turn="${dir}" aria-label="${style?(dir<0?'Previous hairstyle':'Next hairstyle'):(dir<0?'Rotate left':'Rotate right')}"></button>`
 }
 
-export function mountCreation(modal:HTMLElement,initial:Character,onDone:(c:Character)=>void){
+export function mountCreation(modal:HTMLElement,initial:Character,onDone:(c:Character)=>void,gear?:Gear){
   const character={...initial}
   const form=document.createElement('form')
   form.className='creation frame'
@@ -245,7 +246,7 @@ export function mountCreation(modal:HTMLElement,initial:Character,onDone:(c:Char
       if(i%3===0)rect(p,'#ffffe2',x,y-1,1,3)
     }
     p.globalAlpha=1
-    sprite(p,-1,round(w/2),round(h*.72),2,direction*PI/8,t,'idle',false,false,0,character)
+    sprite(p,-1,round(w/2),round(h*.72),2,direction*PI/8,t,'idle',false,false,0,character,gear)
   }
   function fit(){
     const bounds=scene.getBoundingClientRect()
@@ -266,7 +267,7 @@ export function mountCreation(modal:HTMLElement,initial:Character,onDone:(c:Char
     const name=jobs[character.job],text=roles[character.job]
     heading.textContent=name;description.textContent=text
     style.textContent=HAIR_STYLES[character.style]
-    portrait.replaceChildren(drawHeroPortrait(character))
+    portrait.replaceChildren(drawHeroPortrait(character,gear))
     redraw()
   }
   form.onclick=e=>{

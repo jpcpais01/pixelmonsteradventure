@@ -35,13 +35,17 @@ Progress lives in the current browser's local storage under `wildkin/1`. Changin
 - Mend restores health, Rally boosts power and speed, and Bolt targets a vulnerable opponent. Link recruits your selected foe at 30% health. Linking a species you own gives 25 coins. Unequip Link to fight without catching.
 - Each species has a basic attack and two abilities. In the field guide you can see their effects and recharge times. A teal ring indicates guard, green indicates roots and violet marks vulnerability.
 - Click the keeper portrait for class stats and abilities. Power affects damage, stamina improves healing, agility improves speed and defense reduces damage. Abilities unlock automatically at levels 20, 40 and 60. Leveling continues afterward.
-- Open Equipment with I or via the backpack. Compare, equip and upgrade weapons, headgear, chest gear, gloves, knee guards, boots, capes and amulets. Equip best selects the highest power in each slot. Gear changes stats and inventory art. Field outfits identify your class.
+- Open Equipment with I or via the backpack. Compare, equip and upgrade weapons, headgear, chest gear, gloves, knee guards, boots, capes and amulets. Equip best selects the highest power in each slot. Each piece changes your keeper’s outfit in the field and during spellcasting. Select **Try on** in Equipment or on a daily market offer, then drag the keeper or use the arrows to turn through 16 angles. Trying on an item leaves your gear and coins unchanged.
 - Visit the striped stall in central Willowbrook or use **Backpack → Go to market**. Earn coins from battles, repeat links, quests and exploration. Daily stock and prices rotate at midnight UTC using the device clock. The real-money tab is a noninteractive preview. No payments, account or server are involved. Rest for free at an inn or buy berry potions.
 - B opens the backpack, C your companions, J the field guide, M the map, L the device instructions and Esc settings. Toggle the close exploration camera with Z or in settings. Reduced effects lowers terrain resolution, caps the animation rate and reduces combat particles. It also disables menu idle animations, kicked-up dust and camera shake, as does the system preference for reduced motion.
 
 ## Graphics and audio
 
 The game draws its pixel art in code. The layered renderer uses a WebGL height field, buildings, foliage and bridges, with Canvas 2D for actors and effects. The river shader uses depth-dependent absorption, underwater detail, displaced reflections, surface highlights and projected shadows. It approximates water volume. Canvas-only mode provides a flat map when WebGL is unavailable.
+
+Trees, fences, buildings, bridges, pillars and other props cast shadows from their mesh silhouettes. A shared light map is built once on the GPU. It shades the ground, grass, water and scenery, and a compact copy lets moving characters pick up the shade beneath a canopy. The light direction stays fixed to match the highlights in the pixel art. Color and intensity follow the game clock. After sunset, lit windows and lanterns illuminate the village and a small pool of light follows the keeper. The flat map uses a simpler painted shadow layer.
+
+Biome transitions blend ground, grass and foliage across irregular borders. Quest boundaries, routes and collisions stay fixed. Gusts lift leaves and petals from nearby trees. Watch for butterflies near the flower beds, fireflies after dusk and low mist over Mistwater Bend. Reduced effects and the system preference for reduced motion disable those ambient particles.
 
 There are 37 wild creatures in 22 groups. Grounded grass clumps in each biome respond to nearby feet and spring back after contact. The scene batches visible blades and caches still terrain. Carved pillars use layered stone geometry with inset crystals.
 
@@ -64,6 +68,8 @@ Run `npm run audio:plan` to see which files are present and what remains. The br
 
 | Command | Server | Purpose |
 | --- | --- | --- |
+| `npm run test:wardrobe` | Development | Verify 10,752 equipped poses, individual pieces, portraits and upgrade details across all classes. |
+| `npm run test:lighting` | Development | Check shadows, night illumination, clock transitions and a switch to the flat map. Set `SHOTS` to a screenshot directory. |
 | `npm run test:dialogs` | Development | Check 147 menu layouts, all 16 quest illustrations and archive navigation. Set `ART` to a PNG path to save the chapter art sheet. |
 | `npm run test:effects` | Development | Exercise all 18 techniques, Bolt and Link across 16 directions, with ground contacts and reduced effects. |
 | `npm run test:art` | Development | Check all spawn routes and 24,192 rendered direction samples. Set `SHEET` to a PNG path for the sprite sheet. |

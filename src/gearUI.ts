@@ -1,5 +1,6 @@
 import type {Game} from './game'
 import {icon} from './icons'
+import {sprite} from './sprites'
 import {gearIcon,marketIcon} from './gearArt'
 import {jobs,keeperStats,type KeeperStats} from './progression'
 import {type GearItem,buyPotion,dailyStock,equipBest,gearPower,itemName,itemPower,marketDay,maxRank,owned,potionCost,purchase,qualities,slots,upgrade,upgradeCost} from './gear'
@@ -92,6 +93,87 @@ const grades=(tier?:number)=>tier===undefined?'':`g-tier${tier}`
 const quality=(i:GearItem)=>qualities[i.tier]+(i.rank?' +'+i.rank:'')
 const bestFor=(items:GearItem[],slot:number)=>options(slot,items).sort((a,b)=>itemPower(b.item)-itemPower(a.item))[0]?.k??-1
 const labels: (keyof KeeperStats)[]=['power','stamina','agility','defense']
+
+const hanger=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+  <path d="M9 6a3 3 0 1 1 3 3v2L2 17v2h20v-2l-10-6"/></svg>`
+const itemView=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+  <path d="m3 7 9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10"/></svg>`
+
+/** Previewing a market offer must never buy it, and trying on an owned
+ * piece must never modify the live outfit. Only the slot shown changes. */
+function tryOn(root:HTMLElement,display:HTMLElement,g:Game,piece:GearItem){
+  const {gear,character}=g.save
+  const outfit={items:[...gear.items,piece],equipped:gear.equipped.slice()}
+  outfit.equipped[piece.slot]=gear.items.length
+  // Start a little off axis to show depth. Capes are best seen from behind.
+  let step=Number(root.dataset.turn??(piece.slot===6||piece.slot===0?10:3))
+  const p=canvas(208,158)
+  const model=p.canvas
+  model.className='g-model'
+  model.setAttribute('role','img')
+  model.setAttribute('aria-label','Outfit preview · drag to turn')
+  display.append(model)
+  function draw(){
+    p.clearRect(0,0,208,158)
+    oval(p,'#0313217d',105,131,40,7)
+    oval(p,'#031321bd',105,131,29,5)
+    // The lit brass inlay follows the keeper's facing around the platform.
+    for(let i=0;i<16;i++){
+      const angle=i*Math.PI/8,x=104+65*Math.cos(angle),y=129+7*Math.sin(angle)
+      if(i===step){
+        glow(x,y,9,p,'#ffd775aa')
+        for(let j=-3;j<=3;j++)rect(p,'#ffb944',x-3+Math.abs(j),y+j,7-2*Math.abs(j))
+        rect(p,'#ffffcd',x-1,y-1,3,3)
+      }else rect(p,i%4?'#64eee1':'#fff19c',x-1,y,3)
+    }
+    sprite(p,-1,104,129,2,step*Math.PI/8,animate?performance.now()/1000:0,'idle',false,false,0,character,outfit)
+  }
+  // The world simulation is paused behind the popup. Paint this one small
+  // canvas at the sprite's native idle cadence, stopping on detachment.
+  const animate=!g.save.low&&!matchMedia('(prefers-reduced-motion: reduce)').matches
+  draw()
+  if(animate){
+    const timer=window.setInterval(()=>{
+      if(!model.isConnected)clearInterval(timer)
+      else if(!document.hidden)draw()
+    },125)
+  }
+  function turn(target:number){
+    step=target&15
+    root.dataset.turn=String(step)
+    draw()
+  }
+  for(const delta of [1,-1]){
+    const side=delta===1?'left':'right'
+    const button=document.createElement('button')
+    button.className='g-rotate '+side
+    button.title='Turn '+side
+    button.setAttribute('aria-label',button.title)
+    button.onclick=e=>{
+      e.stopPropagation()
+      turn(step+delta)
+      g.sound.play('tap')
+    }
+    display.append(button)
+  }
+  root.onkeydown=e=>{
+    if(e.altKey||e.ctrlKey||e.metaKey||!['ArrowLeft','ArrowRight'].includes(e.key))return
+    e.preventDefault()
+    turn(step+(e.key==='ArrowLeft'?1:-1))
+  }
+  let origin=0,start=0
+  model.onpointerdown=e=>{
+    if(!e.isPrimary||e.button!==0)return
+    model.setPointerCapture(e.pointerId)
+    origin=e.clientX
+    start=step
+  }
+  model.onpointermove=e=>{
+    if(!model.hasPointerCapture(e.pointerId))return
+    const target=start-Math.round((e.clientX-origin)/14)
+    if((target&15)!==step)turn(target)
+  }
+}
 function refreshAtMidnight(modal:HTMLElement,g:Game,root:HTMLElement){
   let timer:number
   const schedule=()=>{
@@ -132,6 +214,7 @@ export function mountGear(modal:HTMLElement,g:Game,mode:'equipment'|'shop'){
   const suggested=stock.filter(i=>!isOwned(i)&&i.price<=s.coins&&itemPower(i)>equippedPower(i.slot)).sort((a,b)=>b.price-a.price)[0]
   const slot=Number(root.dataset.slot??(shop?suggested?.slot??0:0))
   const preview=shop&&root.dataset.preview==='1'
+  const fitting=root.dataset.fitting==='1'
   const potion=shop&&slot===8
   const offer=stock[slot]
   const variants=options(slot,items)
@@ -164,10 +247,11 @@ export function mountGear(modal:HTMLElement,g:Game,mode:'equipment'|'shop'){
     const caption=next?'After upgrade':active?'Equipped':equipDelta?'When equipped':'Same stats'
     const cost=upgradeCost(piece)
     const costHint=shop&&!hasItem?offer.price:!shop&&piece.rank<maxRank?cost:0
-    return `<aside class="g-inspect ${grades(piece.tier)}">
-      <div class="g-display">${image(slot,piece.tier)}</div>
+    return `<aside class="g-inspect g-wearable ${grades(piece.tier)} ${fitting?'g-fitting':''}">
+      <div class="g-display">${fitting?'':image(slot,piece.tier)}</div>
       <small>${quality(piece)} · ${itemPower(piece)} gear power</small>
       <h3>${itemName(job,slot,piece.tier)}</h3>
+      ${action('tryOn',fitting?itemView+'Item view':hanger+'Try on','g-toggle')}
       <div class="g-predict">${caption}</div>
       ${details(next?3:active?0:equipDelta)}
       <div class="g-actions">
@@ -223,6 +307,9 @@ export function mountGear(modal:HTMLElement,g:Game,mode:'equipment'|'shop'){
     const name=node.dataset.art!
     node.append(name==='market'?marketIcon():Number.isNaN(+name)?icon(name):gearIcon(job,+name,+node.dataset.tier!))
   }
+  root.onkeydown=null
+  const modelStage=root.querySelector<HTMLElement>('.g-fitting .g-display')
+  if(modelStage)tryOn(root,modelStage,g,piece)
   root.onclick=e=>{
     e.stopPropagation()
     const target=(e.target as HTMLElement).closest<HTMLButtonElement>('[data-gear]')
@@ -230,7 +317,10 @@ export function mountGear(modal:HTMLElement,g:Game,mode:'equipment'|'shop'){
     const key=target.dataset.gear!
     if(key==='close'){g.sound.play('tap');g.paneTo();return}
     let changed=false,notice=''
-    if(key==='stock'||key==='preview')root.dataset.preview=key==='preview'?'1':'0'
+    if(key==='tryOn'){
+      root.dataset.fitting=fitting?'0':'1'
+      delete root.dataset.turn
+    }else if(key==='stock'||key==='preview')root.dataset.preview=key==='preview'?'1':'0'
     else if(key.startsWith('slot')){
       root.dataset.slot=key.slice(4)
       delete root.dataset.pick
@@ -255,7 +345,7 @@ export function mountGear(modal:HTMLElement,g:Game,mode:'equipment'|'shop'){
       root.dataset.pick=String(selected)
       changed=true
     }
-    const focus=e.detail===0
+    const focus=e.detail===0||key==='tryOn'
     if(changed){
       g.sound.play(key==='upgrade'?'xp':'pickup')
       g.persist()

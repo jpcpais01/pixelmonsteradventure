@@ -30,7 +30,7 @@ export function paintMenu(root:HTMLElement,g:Game){
       p.clearRect(0,0,240,168)
       oval(p,'#08101b60',120,146,43,9)
       oval(p,'#04121a68',120,144,31,6)
-      sprite(p,id,120,145,id===-1?2.18:evo?2.25:2.55,Math.PI*.32,t,'idle',evo,false,0,id===-1?g.save.character:undefined)
+      sprite(p,id,120,145,id===-1?2.18:evo?2.25:2.55,Math.PI*.32,t,'idle',evo,false,0,id===-1?g.save.character:undefined,id===-1?g.save.gear:undefined)
     }
   })
   const paint=()=>cast.forEach((draw,i)=>draw(performance.now()/1000+i*.6))

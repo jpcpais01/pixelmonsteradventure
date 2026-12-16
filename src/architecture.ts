@@ -1,4 +1,4 @@
-import {building} from './buildings'
+import {building,windows} from './buildings'
 import type {Quad, Vec} from './mesh'
 
 type UV=[number,number,number,number]
@@ -16,7 +16,16 @@ function atlas(kind:number) {
   result.width=first.width*3
   result.height=first.height*2
   const p=result.getContext('2d')!
-  layers.forEach((name,i)=>p.drawImage(building(kind,name),i%3*first.width,(i>2?first.height:0)))
+  const mask=document.createElement('canvas')
+  mask.width=result.width;mask.height=result.height
+  const glow=mask.getContext('2d')!
+  layers.forEach((name,i)=>{
+    const sheet=building(kind,name),glass=windows.get(sheet)
+    const x=i%3*first.width,y=i>2?first.height:0
+    p.drawImage(sheet,x,y)
+    if(glass)glow.drawImage(glass,x,y)
+  })
+  windows.set(result,mask)
   atlases.set(kind,result)
   return result
 }

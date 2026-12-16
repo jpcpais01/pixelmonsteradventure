@@ -4,6 +4,7 @@ import {river,width} from './world'
 import {blooms} from './nature'
 import {elevation} from './depth'
 import {stone} from './props'
+import {cover} from './biome'
 
 // A half-pixel lip along sun-facing planes, recessed seams below them.
 // The silhouette and the original plane colours stay on the native grid.
@@ -96,7 +97,7 @@ export function riverbanks(q:Quad){
 
   // The cut bank has a flat grassy lip above its stony face. Each
   // patch projects out over the next so it never looks paper thin.
-  const sod=canvas(256,48)
+  const sod=canvas(256,48*5)
   for(let i=0;i<256;i++){
     const top=round(4+Math.sin(i*.142)*2+s()*3)
     const foot=round(34+Math.sin(i*.17)*3+s()*4)
@@ -115,13 +116,30 @@ export function riverbanks(q:Quad){
   for(let i=0;i<18;i++){
     sod.drawImage(stone(i*983,5+round(s()*6)),s()*250,11+s()*11)
   }
+  // The river mouth and high streams have cooler moss. Recolour the
+  // vegetation while preserving the original bank stone and gaps.
+  const source=sod.getImageData(0,0,256,48)
+  const cooler=sod.createImageData(256,48)
+  for(let level=1;level<=4;level++){
+    const src=source.data,dst=cooler.data
+    for(let i=0;i<src.length;i+=4){
+      const tint=Math.max(0,src[i+1]-src[i+2])*level/4
+      dst[i]=src[i]-tint*.38
+      dst[i+1]=src[i+1]-tint*.05
+      dst[i+2]=src[i+2]+tint*.44
+      dst[i+3]=src[i+3]
+    }
+    sod.putImageData(cooler,0,48*level)
+  }
   for(const d of [-1,1])for(let y=-720;y<720;y+=6){
     if(Math.abs(y-6)<31||Math.abs(y-399)<31)continue
     const x=river(y)+d*width(y),b=river(y+6)+d*width(y+6)
+    const key=cover(x,y,river(y))
+    const row=round(4*(((key>>>4)&15)+.76*(key>>>12))/15)
     // Keep the outer edge clear of the level field at low points.
     const h=(v:number)=>1.3+.89*Math.sin(v*.23)
     q(sod.canvas,[[x+d*17,y,h(y)],[b+d*17,y+6,h(y+6)],[b-d*4,y+6,h(y+6)-2],[x-d*4,y,h(y)-2]],
-       [((y+720)/6%16)*16,0,16,48],d===1?.93:1)
+       [((y+720)/6%16)*16,row*48,16,48],d===1?.93:1)
   }
 
   // Irregular ledges stand proud of the bank. Part of each stone lies

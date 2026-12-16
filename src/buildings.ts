@@ -1,5 +1,8 @@
 /** Native-pixel architecture stamps. Each style is painted just once. */
 const buildings = new Map<number, HTMLCanvasElement>()
+// Glass is captured during painting so mullions, ivy and other later
+// strokes occlude the light in precisely the same pixels as the daylight art.
+export const windows=new WeakMap<HTMLCanvasElement,HTMLCanvasElement>()
 const pigments = new Map<string, number[]>()
 const colors = (hex:string) => hex.split(' ').map(value => '#'+value)
 const ink = '#2c232c'
@@ -36,6 +39,8 @@ export function building(kind:number,layer:Layer='village'):HTMLCanvasElement {
   const {width,height}=canvas
   const pixels=ctx.createImageData(width,height)
   const rgba=pixels.data
+  const panes=new Uint8Array(width*height)
+  let glassPass=false
   let seed = 120 + kind
   function r(n:number) {
     seed = Math.imul(1664525,seed)+1013904223 >>> 0
@@ -55,6 +60,7 @@ export function building(kind:number,layer:Layer='village'):HTMLCanvasElement {
       let a=4*(j*width+left)
       for(let i=left;i<right;i++,a+=4){
         if(alpha===1){
+          panes[a>>2]=glassPass?Math.max(28,rgb[1]):0
           rgba[a]=rgb[0]
           rgba[a+1]=rgb[1]
           rgba[a+2]=rgb[2]
@@ -151,6 +157,7 @@ export function building(kind:number,layer:Layer='village'):HTMLCanvasElement {
     for(let i=-w+2;i<w;i+=4) flower(x+i,y-r(4),r(4)?t:(t+1)%3)
   }
   function pane(x:number,y:number,w:number,h:number,lit=false) {
+    glassPass=true
     const c=lit?colors('592d28 954528 bf6331 e78c31 ffc25b ffe691 fffbc3'):glass
     box(c[0],x,y,w,h)
     for (let i=1;i<w-1;i++)
@@ -163,6 +170,7 @@ export function building(kind:number,layer:Layer='village'):HTMLCanvasElement {
     box(c[5],x+1,y+h-2,w-2)
     box(c[6],x+1,y+2,1,2)
     box('#25192c55',x,y,w,2)
+    glassPass=false
   }
   function windowAt(x:number,y:number,w:number,h:number,shutters:boolean,t:number) {
     box('#49183660',x-w,y+1,w*2+6,h+7)
@@ -403,9 +411,11 @@ export function building(kind:number,layer:Layer='village'):HTMLCanvasElement {
     box(oak[4],x-3,y-1,4)
     box(oak[6],x-2,y-2,2)
     box(oak[4],x-4,y+1,8)
+    glassPass=true
     box('#e68628',x-3,y+2,7,6)
     box('#ffe273',x-2,y+2,4,6)
     box('#fff9dc',x-2,y+3,3,4)
+    glassPass=false
     box(oak[3],x+2,y+2,1,6)
     box(oak[3],x-2,y+9,5,2)
     box(oak[5],x-3,y+9,3)
@@ -941,6 +951,17 @@ export function building(kind:number,layer:Layer='village'):HTMLCanvasElement {
     for (const x of [34,150]) shine(x-4,120,14,kind===2?'#ff8b2757':'#ffc7752b')
   }
   ctx.globalCompositeOperation='source-over'
+  if(panes.some(b=>b)){
+    const mask=document.createElement('canvas')
+    mask.width=width;mask.height=height
+    const q=mask.getContext('2d')!,lit=q.createImageData(width,height)
+    for(let i=0;i<panes.length;i++)if(panes[i]){
+      const light=panes[i]
+      lit.data.set([96+light*1.3,25+light*.98,8+light*light*.0026,255],i*4)
+    }
+    q.putImageData(lit,0,0)
+    windows.set(canvas,mask)
+  }
   buildings.set(key,canvas)
   return canvas
 }

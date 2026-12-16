@@ -276,6 +276,15 @@ function paint(ctx:CanvasRenderingContext2D,name:string){
       etch(g5,5,22,7,23.5,13,21.5,20,23,22,21)
       break
     }
+    case 'moon':{
+      poly(s1,15,1,7,3,2,10,2,17,6,23,14,26,21,24,26,17,20,19,14,17,10,12,10,7)
+      poly(s4,13,2,7,4,3,10,3,17,7,22,14,25,21,23,24,19,19,20,13,17,9,12,9,6)
+      poly(t6,9,5,5,10,5,16,8,21,14,23,19,22,13,19,8,14,7,9)
+      etch(white,10,3,6,7,4,12)
+      glint(g5,19,8,4)
+      glint(white,24,13,2)
+      break
+    }
     case 'sun':{
       for(let i=0;i<8;i++){
         const a=i*Math.PI/4,x=Math.cos(a),y=Math.sin(a)

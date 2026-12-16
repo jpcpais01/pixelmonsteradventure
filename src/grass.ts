@@ -1,4 +1,6 @@
+import {skyShader} from './lighting'
 import {canvas,random,rect,oval,type Ctx} from './pixels'
+import {cover,turf} from './biome'
 import {H,W,road,river,width,type World,type Point} from './world'
 import {cs,sn,focal,elevation,tilt,type Lens} from './depth'
 
@@ -6,10 +8,13 @@ const {sin,cos,min,max,abs,round,sqrt}=Math
 const pitch=32,rows=24,columns=8
 const palettes=[
   '20482e 326036 4a8038 6e9a36 91b33a b3cc4b dbe264 f9f299',
-  '5c492f 806031 a0782a bc902c d9ac32 edcb4e f3df71 fff2ac',
+  '5c4232 805730 a3722b c18b2c dea433 f2c34c f6db71 fff2ac',
   '143d37 1e5646 327252 4e8d58 6ea961 90c36b afdb86 ddf9aa',
   '154839 1b6250 25804b 429c4d 60b951 8acd5a b8e670 ebf6a0',
   '28502c 3e7131 5d8d2c 80a933 9ac636 bdd94c ddeb6c faf69a',
+  '36462d 526631 72832d 929c31 afb538 cad152 e6e36b f8f4ad',
+  '48452e 6e602d 917c2c ae942e c5ac36 e2c44b f5df69 fdf3a3',
+  '1a4436 285d40 3b7546 588f50 7fac55 9bc760 c5da7d eef5b5',
 ].map(p=>p.split(' ').map(c=>'#'+c))
 
 // One sprig has a dark folded side, a broad face and a narrow lit edge.
@@ -84,8 +89,7 @@ function scatter(world:World,ground:Ctx){
     const l=ambient[i+1]*.76+ambient[i]*.24
     const light=min(1.13,max(.58,.42+l*.004))*(.9+s()*.17)
     const phase=s()*Math.PI*2
-    const jitter=sin(x*.024+y*.014)*31+sin(y*.086)*9+s()*12
-    const biome=x+jitter< -420?1:y+jitter< -290?2:x+jitter>320?4:y+jitter>245?3:0
+    const biome=turf(cover(x,y,river(y)),s())
     const uvX=pitch*Math.floor(s()*columns),uvY=rows*biome
     if(abs(x+662)<=19&&y>=-54&&y<=0)return
     const z=elevation(x,y)
@@ -127,13 +131,16 @@ function scatter(world:World,ground:Ctx){
 
 const paintShader=`
 precision highp float;
+${skyShader}
 varying vec2 uv;
 varying float shade;
 varying float haze;
 uniform sampler2D atlas;
 void main(){
  vec4 c=texture2D(atlas,uv);
- gl_FragColor=vec4(mix(c.rgb*shade,vec3(.59,.77,.82)*c.a,haze),c.a);
+ if(c.a<.025)discard;
+ vec3 tint=mix(c.rgb*shade/c.a,vec3(.59,.77,.82),haze);
+ gl_FragColor=vec4(skyLight(tint,1.)*c.a,c.a);
 }`
 const restoreShader=`
 precision highp float;

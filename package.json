@@ -1,6 +1,6 @@
 {
   "name": "wildkin",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -21,7 +21,9 @@
     "audio:remaster": "node scripts/elevenlabs.mjs remaster",
     "test:campaign": "node tests/campaign.mjs",
     "test:dialogs": "node tests/dialogs.mjs",
-    "test:effects": "node tests/effects.mjs"
+    "test:effects": "node tests/effects.mjs",
+    "test:wardrobe": "node tests/wardrobe.mjs",
+    "test:lighting": "node tests/lighting.mjs"
   },
   "devDependencies": {
     "@fontsource/crimson-pro": "^5.3.1",

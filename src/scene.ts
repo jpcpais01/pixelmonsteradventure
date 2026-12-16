@@ -1,3 +1,5 @@
+import {windows} from './buildings'
+import {Skylight,skyShader} from './lighting'
 import {Grass} from './grass'
 import {stall} from './market'
 import {pads,stream,waterShader} from './water'
@@ -16,6 +18,7 @@ attribute vec2 tex;
 attribute float light;
 uniform vec3 focus;
 uniform vec2 size;
+varying vec3 site;
 varying vec2 uv;
 varying float shade;
 varying float haze;
@@ -26,7 +29,7 @@ void main(){
   float nearward=(depth+r.z)*0.70710678;
   float f=1.0-nearward/${focal}.0;
   gl_Position=vec4(2.0*projected/size,0.32-nearward/660.0,f);
-  uv=tex;
+  uv=tex;site=position;
   shade=light;
   haze=clamp((-nearward-55.0)*.00057,0.0,0.56);
 }`
@@ -35,6 +38,7 @@ void main(){
 // to about one screen pixel to preserve the pixel centres when zoomed.
 const groundShader=`
 precision highp float;
+${skyShader}
 varying vec2 uv;
 varying float shade;
 varying float haze;
@@ -47,20 +51,28 @@ void main(){
  vec2 p=(1.-abs(1.-abs(uv)))*texels+.5;
  vec2 samplePosition=floor(p)+clamp((fract(p)-.5)*sharpness,-.5,.5);
  vec3 c=texture2D(atlas,samplePosition/texels).rgb;
- gl_FragColor=vec4(mix(mix(c*shade,vec3(.59,.77,.82),haze),vec3(.36,.52,.52),rim),1.);
+ gl_FragColor=vec4(mix(skyLight(mix(c*shade,vec3(.59,.77,.82),haze),1.),vec3(.36,.52,.52)*(1.-.72*sky.x),rim),1.);
 }`
 const fragment=`
 precision highp float;
+${skyShader}
 varying vec2 uv;
 varying float shade;
 varying float haze;
 uniform sampler2D atlas;
 uniform float opacity;
+uniform sampler2D pane;
+uniform float house;
 void main(){
  vec4 c=texture2D(atlas,uv);
  if(c.a<0.34) discard;
  vec3 tint=mix(c.rgb*(shade/c.a),vec3(.59,.77,.82),haze);
- gl_FragColor=vec4(tint,opacity);
+ vec3 result=skyLight(tint,.71);
+ if(house>.5){
+   vec4 gold=texture2D(pane,uv);
+   result=mix(result,gold.rgb,gold.a*min(1.,sky.x*1.9+sky.y*.47));
+ }
+ gl_FragColor=vec4(result,opacity);
 }`
 type Img=HTMLCanvasElement
 type Material='ground'|'water'|'surface'|'foliage'|'detail'
@@ -82,6 +94,7 @@ const quadIndex=[0,1,2,0,2,3]
  * after upload. The 2D layer above this canvas contains animated actors and FX. */
 export class Scene{
   surface=document.createElement('canvas')
+  lighting:Skylight
   grass!:Grass
   private patchesIndex!:WebGLBuffer
   private nextGrass=0
@@ -93,6 +106,8 @@ export class Scene{
   current!:WebGLProgram
   water!:Section
   nextWave=0
+  private lamps=new Map<WebGLTexture,WebGLTexture>()
+  private house:WebGLUniformLocation
   alpha:WebGLUniformLocation
   focus:WebGLUniformLocation
   size:WebGLUniformLocation
@@ -112,9 +127,10 @@ export class Scene{
     const gl=this.surface.getContext('webgl',{antialias:false,alpha:false,depth:true,preserveDrawingBuffer:true,powerPreference:'low-power'})
     if(!gl)throw Error('WebGL unavailable')
     this.gl=gl
-    const compile=(fragment:string)=>{
+    this.lighting=new Skylight(gl)
+    const compile=(fragment:string,vert=vertex)=>{
       const program=gl.createProgram()!
-      for(const [type,src] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]] as const){
+      for(const [type,src] of [[gl.VERTEX_SHADER,vert],[gl.FRAGMENT_SHADER,fragment]] as const){
         const shader=gl.createShader(type)!
         gl.shaderSource(shader,src);gl.compileShader(shader)
         if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(String(gl.getShaderInfoLog(shader)))
@@ -124,6 +140,7 @@ export class Scene{
       for(const [i,name] of ['position','tex','light'].entries())gl.bindAttribLocation(program,i,name)
       gl.linkProgram(program)
       if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(String(gl.getProgramInfoLog(program)))
+      this.lighting.register(program)
       return program
     }
     const program=this.program=compile(fragment)
@@ -136,6 +153,8 @@ export class Scene{
     this.waveSize=gl.getUniformLocation(this.current,'size')!
     this.waveTime=gl.getUniformLocation(this.current,'time')!
     gl.useProgram(program)
+    gl.uniform1i(gl.getUniformLocation(program,'pane'),3)
+    this.house=gl.getUniformLocation(program,'house')!
     this.alpha=gl.getUniformLocation(program,'opacity')!
     this.focus=gl.getUniformLocation(program,'focus')!
     this.size=gl.getUniformLocation(program,'size')!
@@ -146,6 +165,9 @@ export class Scene{
     gl.clearColor(.36,.52,.52,1)
     gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
     this.build(world,compile)
+    this.bind(this.propBuffer)
+    this.lighting.bake(world,this.sections,compile)
+    gl.useProgram(program)
     this.surface.id='terrain'
     document.body.prepend(this.surface)
   }
@@ -165,6 +187,19 @@ export class Scene{
     const paint=material==='detail'?filterDetail(img):
       material==='surface'||material==='foliage'?finishSurface(img,material==='foliage'):img
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,paint)
+    const glass=windows.get(img)
+    if(glass){
+      const mask=gl.createTexture()!
+      gl.activeTexture(gl.TEXTURE3)
+      gl.bindTexture(gl.TEXTURE_2D,mask)
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,glass)
+      gl.activeTexture(gl.TEXTURE0)
+      this.lamps.set(tex,mask)
+    }
     this.textures.set(img,tex)
     return tex
   }
@@ -184,11 +219,6 @@ export class Scene{
     const ground=canvas(W*2,H*2)
     ground.drawImage(world.p.canvas,0,0)
     ground.globalAlpha=.73;ground.drawImage(world.light,0,0);ground.globalAlpha=1
-    for(let a of spans){
-      ground.globalAlpha=.45
-      rect(ground,'#0b1c34',W+a.x-77,H+a.y-20,167,73)
-      ground.globalAlpha=1
-    }
     this.grass=new Grass(gl,world,ground,compile)
     gl.bindBuffer(gl.ARRAY_BUFFER,this.buffer)
     const section=emit(ground.canvas,'ground')
@@ -347,8 +377,9 @@ export class Scene{
     return changed
   }
 
-  draw(l:Lens,fade:Set<Prop>,width:number,height:number,time:number,low:boolean,actors:readonly Point[]=[]){
-    const changed=this.advanceFade(fade,time)
+  draw(l:Lens,fade:Set<Prop>,width:number,height:number,time:number,low:boolean,actors:readonly Point[]=[],night=0,amber=0){
+    const lightChanged=this.lighting.set(night,amber,actors[0])
+    const changed=this.advanceFade(fade,time)||lightChanged
     const camera=this.drawn
     const sameSize=this.surface.width===width&&this.surface.height===height
     // Keep the last frame once camera easing has settled below a small
@@ -386,7 +417,18 @@ export class Scene{
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,this.patchesIndex)
     const translucent=this.translucent
     translucent.length=0
+    let previous:WebGLTexture|undefined
     const draw=(s:Section)=>{
+      const mask=this.lamps.get(s.texture)
+      if(mask!==previous){
+        if(mask){
+          gl.activeTexture(gl.TEXTURE3)
+          gl.bindTexture(gl.TEXTURE_2D,mask)
+          gl.activeTexture(gl.TEXTURE0)
+        }
+        gl.uniform1f(this.house,mask?1:0)
+        previous=mask
+      }
       gl.bindTexture(gl.TEXTURE_2D,s.texture);gl.drawArrays(gl.TRIANGLES,s.start,s.count)
     }
     gl.bindTexture(gl.TEXTURE_2D,this.sections[0].texture)
@@ -403,6 +445,7 @@ export class Scene{
     }
     if(count)gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_SHORT,start)
     gl.useProgram(this.program)
+    gl.uniform1f(this.house,0)
     gl.uniform3f(this.focus,l.cx,l.cy,l.cz)
     gl.uniform2f(this.size,l.w,l.h);gl.uniform1f(this.alpha,1)
     this.bind(this.propBuffer)

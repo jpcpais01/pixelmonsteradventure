@@ -1,7 +1,9 @@
 import {choreography} from './poses'
 import {castPose} from './casting'
-import {appearanceKey,HAIR_RAMPS,SKIN_RAMPS,SCARF_RAMPS,COAT_RAMPS} from './characterArt'
+import {appearanceKey,HAIR_RAMPS,SKIN_RAMPS,SCARF_RAMPS,COAT_RAMPS,GEAR_RAMPS} from './characterArt'
 import type {Character} from './progression'
+import type {Gear} from './gear'
+import {outfitKey,wornGear} from './wornGear'
 const shadows=new WeakMap<HTMLCanvasElement,HTMLCanvasElement>()
 /** Coordinates are world units, relative to the feet. One pixel = 0.5 units.
  * The nine authored angles run from south through east to north, in 22.5°
@@ -11,7 +13,7 @@ type Ramp = number[]
 const size = 224
 const originX = 112, originY = 144
 interface Frame { canvas:HTMLCanvasElement; left:number; top:number }
-const frames = new Map<number, Frame>()
+const frames = new Map<number|string, Frame>()
 let scratch: ImageData | undefined
 const palette = (s:string) => s.split(' ').map(value => {
   const c = parseInt(value,16)
@@ -33,6 +35,8 @@ const brown = palette('361927 592535 874134 b96036 e48343 fdc975')
 const complexions=SKIN_RAMPS.map(palette), hairColors=HAIR_RAMPS.map(palette)
 const scarves=SCARF_RAMPS.map(palette), coats=COAT_RAMPS.map(palette)
 const defaultCoat=blue, defaultScarf=red
+const materials=GEAR_RAMPS.map(palette)
+const travelCloth=palette("18182e 292537 414157 62647c 989bae cdcfc3")
 const steel=palette('1d1935 354269 566689 788ca4 b4d4e2 eef9ff')
 const gold = palette('581f2d 993d20 ce711c f3ad28 ffde59 ffffbc')
 const ember = palette('481d2e 812738 c43820 ed5016 ff9839 fff3a2')
@@ -71,7 +75,7 @@ function stridePose(cycle:number, stance:number, distance:number, height:number)
   }
 }
 
-function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:0|1|2|3=0,character?:Character) {
+function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:0|1|2|3=0,character?:Character,gear?:Gear) {
   // putImageData copies the pixels into the frame, so all poses can reuse one buffer.
   const image = scratch ??= new ImageData(size,size)
   const data = new Uint32Array(image.data.buffer)
@@ -164,10 +168,10 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
   }
 
   if(id===-1){
-    const job=character?.job, style=character?.style??0
+    const job=character?.job??(gear?0:undefined), style=character?.style??0
     const hair=hairColors[character?.hair??0]
     const skin=complexions[character?.skin??0]
-    const blue=job===undefined?defaultCoat:coats[job]
+    const blue=job===undefined?defaultCoat:gear&&gear.equipped[2]<0?travelCloth:coats[job]
     const red=job===undefined?defaultScarf:scarves[job]
     const spell=attacking?castPose(job??0,skill,frame):undefined
     const hue=[mint,gold,aqua,plum][skill]
@@ -183,11 +187,15 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
     const shoulder=belt-11+(idle?snap(.5*cos):walking?snap(dy*1.5+.5*footfall):0)
     const breadth=[6,6,5,4,2][oblique]+(job===0?1:0)
     const wind=walking?4:spell?snap(spell.release*4+spell.energy):0
+    const kit=gear?wornGear(gear,job??0,d,phase,wind,{line,poly,oval,box,gem},
+      {ink,white,skin,cloth:red,coat:blue,materials,jewel:[red,aqua,green][job??0]}):undefined
+    const hasCape=!kit||kit.tier(6)>=0
     // Let the two fabric layers trail the body at slightly different phases.
     const tail=[-17,-18,-19,-20,-21][oblique]-wind+snap(cos*1.5)
     const tip=11+bob-wind*2
     function mantle(){
       move(torso,shoulder)
+      if(kit)return kit.cape()
       // Split, lined travelling cloak, tapered over the trailing leg.
       const lean=[-3,-4,-6,-8,-10][oblique]+snap(Math.cos(phase-.35)*(walking?1.5:.5))
       const hem=19+snap(1.6*Math.sin(phase-.65))-wind
@@ -209,6 +217,7 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
     // edge peeks above the far shoulder even when seen from the front.
     function regalia(){
       move(torso,shoulder)
+      if(kit)return kit.weapon()
       const offset=-[5,7,8,8,8,7,5,3,0][d]
       if(job===0){
         const r=[3,3,3,2,2,3,4,6,7][d]
@@ -265,6 +274,7 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
     }
     function scarf(){
       move(torso,shoulder)
+      if(!hasCape)return
       const fold=tip-3, lift=snap(Math.sin(phase+.3))
       poly(red[0],-7,3,tail+9,tip+2+lift,tail+3,tip+5,tail+8,tip+5+lift,-6,5)
       poly(red[2],-7,3.5,tail+9,tip+2.5+lift,tail+4,tip+5,tail+8,tip+4+lift,-7,4.5)
@@ -336,6 +346,7 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
         thread(brown[3],a-1.5,h-2,a+1,h-2)
         dot(gold[2],a,h-2)
       }
+      kit?.leg(knee,a,h,toe,tip)
     }
     leg(1)
     leg(-1)
@@ -360,54 +371,60 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
         line(blue[3],u-1,0,elbow-1,middle-2)
         thread(blue[4],u-1,1,elbow-1.5,middle-2)
         thread(blue[0],elbow-1.5,middle-3,elbow+.5,middle-2.5)
-        // Lacquered shoulder guard with gilt lip and rivets.
-        poly(ink,u-2,2,u-2,-.5,u, -1.5,u+2,0,u+2.5,2,u,3)
-        poly(brown[2],u-2,1,u-1.5,0,u,-1,u+1.5,0,u+2,1.5,u,2)
-        poly(brown[3],u-2,1,u-1,0,u,-.5,u+1,1)
-        thread(gold[2],u-2,1.5,u,2)
-        thread(gold[3],u,2,u+2,1.5)
-        thread(brown[4],u-1.5,.5,u,-.5)
-        dot(gold[5],u-1,.5)
-        dot(gold[4],u+.5,.5)
-        if(job===0){
-          poly(steel[0],u-4,2,u-3,-1,u,-3,u+3,-2,u+4,2,u+2,4,u-3,4)
-          poly(steel[2],u-3.5,2,u-2,-1,u,-2.5,u+2.5,-1.5,u+3.5,2,u+1.5,3.5,u-2.5,3)
-          poly(steel[4],u-3,1,u-2,-1,u,-2,u+2,-1.5,u+2.5,.5,u,-.5)
-          thread(steel[5],u-2,-.5,u,-2)
-          thread(gold[4],u-3,1.5,u+2.5,2)
-          thread(gold[2],u-3,2,u+2,2.5)
-          dot(gold[5],u-2,1.5)
-          poly(steel[0],u-3.5,2,u+3,2,u+3.5,4.5,u,5.5,u-3.5,4)
-          poly(steel[3],u-3,2.5,u+2.5,2.5,u+3,4,u,5,u-3,3.5)
-          thread(steel[5],u-3,2.5,u,3.5)
-          thread(gold[4],u-2.5,4,u,5)
-          dot(gold[5],u+1,4)
-        }else if(job===1){
-          poly(red[1],u-3,-1,u+2,-1,elbow+3,middle+3,elbow,middle+6,elbow-3,middle+4)
-          poly(red[3],u-2,-1,u+1,-1,elbow+2,middle+2,elbow,middle+4,elbow-2,middle+3)
-          thread(red[4],u-1,0,elbow-1,middle+3)
-          thread(gold[4],elbow-2,middle+3,elbow,middle+4)
-        }else if(job===2){
-          poly(green[1],u-3,0,u,-3,u+3,0,u+4*s,5,u+2*s,4,u+2*s,6,u-2,3)
-          poly(red[3],u-2,0,u,-2,u+2,0,u+3*s,4,u+s,3,u+s,4,u-1,2)
-          thread(green[4],u,0,u+2*s,3)
+        if(kit)kit.shoulder(u,s,elbow,middle)
+        else{
+          // Lacquered shoulder guard with gilt lip and rivets.
+          poly(ink,u-2,2,u-2,-.5,u, -1.5,u+2,0,u+2.5,2,u,3)
+          poly(brown[2],u-2,1,u-1.5,0,u,-1,u+1.5,0,u+2,1.5,u,2)
+          poly(brown[3],u-2,1,u-1,0,u,-.5,u+1,1)
+          thread(gold[2],u-2,1.5,u,2)
+          thread(gold[3],u,2,u+2,1.5)
+          thread(brown[4],u-1.5,.5,u,-.5)
+          dot(gold[5],u-1,.5)
+          dot(gold[4],u+.5,.5)
+          if(job===0){
+            poly(steel[0],u-4,2,u-3,-1,u,-3,u+3,-2,u+4,2,u+2,4,u-3,4)
+            poly(steel[2],u-3.5,2,u-2,-1,u,-2.5,u+2.5,-1.5,u+3.5,2,u+1.5,3.5,u-2.5,3)
+            poly(steel[4],u-3,1,u-2,-1,u,-2,u+2,-1.5,u+2.5,.5,u,-.5)
+            thread(steel[5],u-2,-.5,u,-2)
+            thread(gold[4],u-3,1.5,u+2.5,2)
+            thread(gold[2],u-3,2,u+2,2.5)
+            dot(gold[5],u-2,1.5)
+            poly(steel[0],u-3.5,2,u+3,2,u+3.5,4.5,u,5.5,u-3.5,4)
+            poly(steel[3],u-3,2.5,u+2.5,2.5,u+3,4,u,5,u-3,3.5)
+            thread(steel[5],u-3,2.5,u,3.5)
+            thread(gold[4],u-2.5,4,u,5)
+            dot(gold[5],u+1,4)
+          }else if(job===1){
+            poly(red[1],u-3,-1,u+2,-1,elbow+3,middle+3,elbow,middle+6,elbow-3,middle+4)
+            poly(red[3],u-2,-1,u+1,-1,elbow+2,middle+2,elbow,middle+4,elbow-2,middle+3)
+            thread(red[4],u-1,0,elbow-1,middle+3)
+            thread(gold[4],elbow-2,middle+3,elbow,middle+4)
+          }else if(job===2){
+            poly(green[1],u-3,0,u,-3,u+3,0,u+4*s,5,u+2*s,4,u+2*s,6,u-2,3)
+            poly(red[3],u-2,0,u,-2,u+2,0,u+3*s,4,u+s,3,u+s,4,u-1,2)
+            thread(green[4],u,0,u+2*s,3)
+          }
         }
         if(spell&&active&&!rear)return
       }
-      // Three-quarter leather bracer and glove.
-      line(ink,elbow-2,middle-1,a-2,v-2,4)
-      line(brown[1],elbow-1.5,middle-.5,a-1.5,v-2,3)
-      line(brown[2],elbow-1,middle,a-1,v-2,1.5)
-      thread(brown[3],elbow-1.5,middle,a-1.5,v-2)
-      thread(brown[4],elbow-1.5,middle,elbow+1,middle-.5)
-      thread(brown[0],elbow-1.5,middle+.5,elbow+1,middle)
-      thread(gold[3],a-1.5,v-1,a+1,v-1.5)
-      oval(ink,a,v+.5,1.5,1.5)
-      box(brown[1],a-1,v,2,1.5)
-      box(brown[2],a-1,v,1,1)
-      box(brown[3],a-1.5,v-.5,1,1)
-      dot(brown[4],a-1.5,v-.5)
-      for(let j=0;j<3;j++) dot(brown[3],a-1+j,v+1)
+      if(kit)kit.glove(elbow,middle,a,v)
+      else{
+        // Three-quarter leather bracer and glove.
+        line(ink,elbow-2,middle-1,a-2,v-2,4)
+        line(brown[1],elbow-1.5,middle-.5,a-1.5,v-2,3)
+        line(brown[2],elbow-1,middle,a-1,v-2,1.5)
+        thread(brown[3],elbow-1.5,middle,a-1.5,v-2)
+        thread(brown[4],elbow-1.5,middle,elbow+1,middle-.5)
+        thread(brown[0],elbow-1.5,middle+.5,elbow+1,middle)
+        thread(gold[3],a-1.5,v-1,a+1,v-1.5)
+        oval(ink,a,v+.5,1.5,1.5)
+        box(brown[1],a-1,v,2,1.5)
+        box(brown[2],a-1,v,1,1)
+        box(brown[3],a-1.5,v-.5,1,1)
+        dot(brown[4],a-1.5,v-.5)
+        for(let j=0;j<3;j++) dot(brown[3],a-1+j,v+1)
+      }
       if(active){
         gem(gold,a,v-3,2,2.5)
         poly(crystal[1],a,v-5,a+1.5,v-3,a,v-1,a-1.5,v-3)
@@ -460,7 +477,8 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
       box(gold[3],placket,z,1,.5)
       dot(gold[5],placket,z)
     }
-    if(job===0){
+    if(kit)kit.cuirass(w,placket)
+    else if(job===0){
       poly(steel[1],1-w,2,w-1,2,w-2,8,placket,10,2-w,8)
       poly(steel[3],1-w,2,w-1,2,w-2,6,placket,8,2-w,6)
       poly(steel[4],1-w,2,placket,3,placket,6,2-w,5)
@@ -570,6 +588,7 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
     oval(blue[1],pin,1.5,.5,.5)
     dot(gold[5],pin-.5,1)
     dot(crystal[4],pin,1.5)
+    kit?.amulet()
     if(spell&&!rear)arm(-1,true)
     move(torso+facing-snap(weight*.5)+(walking?snap(dx*1.75):0),shoulder-10-(walking?snap(leanY*.32-.5-dy):0))
     // The part, nose, jaw and ears follow different arcs as the head turns.
@@ -791,6 +810,7 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
         dot(hair[3],5,.5)
       }
     }
+    kit?.helm()
   }
   if(id>=0 && id<=2){
     const fox=id===0, deer=id===1, drake=id===2
@@ -2112,7 +2132,37 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
 const codes={idle:0,walk:1,attack:2,hit:3}
 /** Radians clockwise from east. Pass cycles (distance / strideLength) for walk,
  * elapsed seconds for all other states. */
-export function sprite(ctx:CanvasRenderingContext2D,id:number,x:number,y:number,scale:number,angle:number,time:number,state:Pose,evolved=false,shadow=false,skill:0|1|2|3=0,character?:Character) {
+// Keep at most one shaded copy per source frame. UI artwork always uses
+// the unlit original, even if a field sprite shares its pose and equipment.
+export type Tint={night:number,shade:number,warmth:number}
+const litFrames=new WeakMap<HTMLCanvasElement,{key:number,canvas:HTMLCanvasElement}>()
+function illuminated(frame:HTMLCanvasElement,tint:Tint){
+  const n=Math.round(24*tint.night),d=Math.round(12*tint.shade),w=Math.round(16*tint.warmth)
+  if(!n&&!d&&!w)return frame
+  const key=(n*13+d)*17+w
+  const old=litFrames.get(frame)
+  if(old?.key===key)return old.canvas
+  const c=old?.canvas??document.createElement('canvas')
+  if(!old){c.width=frame.width;c.height=frame.height}
+  const p=c.getContext('2d')!
+  p.globalCompositeOperation='copy';p.drawImage(frame,0,0)
+  p.globalCompositeOperation='source-atop'
+  const grad=p.createLinearGradient(0,0,0,c.height)
+  const dim=n/24*(1-.55*w/16)
+  const shade=d/12
+  grad.addColorStop(0,`rgba(117,181,244,${dim*.27+shade*.11})`)
+  grad.addColorStop(.35,`rgba(35,58,118,${dim*.36+shade*.21})`)
+  grad.addColorStop(1,`rgba(7,18,57,${dim*.55+shade*.24})`)
+  p.fillStyle=grad;p.fillRect(0,0,c.width,c.height)
+  if(w){
+    p.fillStyle=`rgba(255,157,49,${w/16*.21})`
+    p.fillRect(0,0,c.width,c.height)
+  }
+  litFrames.set(frame,{key,canvas:c})
+  return c
+}
+
+export function sprite(ctx:CanvasRenderingContext2D,id:number,x:number,y:number,scale:number,angle:number,time:number,state:Pose,evolved=false,shadow=false,skill:0|1|2|3=0,character?:Character,gear?:Gear,tint?:Tint) {
   const turn=Math.round(angle*8/Math.PI)&15
   const side=((4-turn+24)&15)-8
   const d=Math.abs(side)
@@ -2131,11 +2181,14 @@ export function sprite(ctx:CanvasRenderingContext2D,id:number,x:number,y:number,
     frame=Math.max(0,Math.min(count-1,Math.floor(time*count/(state==='hit'?.16:.40))))
   }
   const variant=id===-1&&character?14+appearanceKey(character):(id+1)*2+Number(evolved)
-  const key=(variant*9+d)*512+codes[state]*32+frame+(state==='attack'?skill*64:0)
+  const base=(variant*9+d)*512+codes[state]*32+frame+(state==='attack'?skill*64:0)
+  // Equipment has 17 choices per slot including rank. Keep its exact code
+  // separate from the body key to stay below JS integer precision limits.
+  const key=id===-1&&gear?base+':'+outfitKey(gear):base
   let image=frames.get(key)
   if(!image){
     if(frames.size>=448)frames.delete(frames.keys().next().value!)
-    image=paint(id,d,frame,state,evolved,skill,character)
+    image=paint(id,d,frame,state,evolved,skill,character,gear)
   } else frames.delete(key)
   frames.set(key,image)
   if(shadow){
@@ -2149,7 +2202,7 @@ export function sprite(ctx:CanvasRenderingContext2D,id:number,x:number,y:number,
       shadows.set(image.canvas,shape)
     }
     image={...image,canvas:shape}
-  }
+  }else if(tint)image={...image,canvas:illuminated(image.canvas,tint)}
   if(scale===2&&side>=0){
     ctx.drawImage(image.canvas,x+image.left,y+image.top)
     return

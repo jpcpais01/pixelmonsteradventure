@@ -1,4 +1,6 @@
 import type {Character} from './progression'
+import type {Gear} from './gear'
+import {portraitGear} from './portraitGear'
 
 // The same six-step ramps are used under the field camera and in portraits.
 export const HAIR_RAMPS=[
@@ -26,21 +28,33 @@ export const COAT_RAMPS=[
   '1f183d 302265 384799 455abd 7b96ed 9ce7ff',
   '202436 303746 365653 487970 68a88d c2ebae'
 ]
+export const GEAR_RAMPS=[
+  '391e2c 713929 a9542e d37b38 f5b966 ffe398',
+  '232639 384266 526990 8daaca c7e3ed f6fff8',
+  '172b4e 194679 257eba 4dc4fc aaeaff fbffff',
+  '552d31 914822 ce782f ffbe55 ffe594 fff6cb'
+]
 export const HAIR_COLORS=HAIR_RAMPS.map(r=>'#'+r.split(' ')[3])
 export const SKIN_COLORS=SKIN_RAMPS.map(r=>'#'+r.split(' ')[4])
 export const HAIR_STYLES=['Windswept','Cropped','High knot','Long']
 
-export function appearanceKey(c:Character){
-  return 1+((c.job*4+c.style)*SKIN_RAMPS.length+c.skin)*HAIR_RAMPS.length+c.hair
+const wornTier=(gear:Gear|undefined,slot:number)=>gear?.items[gear.equipped[slot]]?.tier??-1
+
+export function appearanceKey(c:Character,gear?:Gear){
+  const face=1+((c.job*4+c.style)*SKIN_RAMPS.length+c.skin)*HAIR_RAMPS.length+c.hair
+  if(!gear)return face
+  // Portraits show five pieces. Rank changes affect stats only.
+  const equipped=[0,1,2,6,7].reduce((key,id)=>key*5+wornTier(gear,id)+1,0)
+  return face+equipped*3*HAIR_STYLES.length*SKIN_RAMPS.length*HAIR_RAMPS.length
 }
 
-export function drawHeroPortrait(character:Character):HTMLCanvasElement {
-  return heroPortrait(character)
+export function drawHeroPortrait(character:Character,gear?:Gear):HTMLCanvasElement {
+  return heroPortrait(character,gear)
 }
 
 // Rowan, lit from the left. Scanline fills keep the portrait on a native
 // pixel grid, including the finer hair strands and the edge of the scarf.
-export function heroPortrait(character?:Character): HTMLCanvasElement {
+export function heroPortrait(character?:Character,gear?:Gear): HTMLCanvasElement {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 88
   const ctx = canvas.getContext('2d')!
@@ -97,6 +111,8 @@ export function heroPortrait(character?:Character): HTMLCanvasElement {
       p('bd7043',x+8,y+15,x+19,72,x+17,73)
     }
   }
+  const kit=gear?portraitGear(character?.job??0,id=>wornTier(gear,id),GEAR_RAMPS,scarf,p,dot):undefined
+  kit?.back()
   // Leather and indigo riding coat
   p(ink,0,88,3,78,11,70,23,66,60,65,78,74,87,87)
   p('274078',2,88,6,78,14,72,33,69,69,71,77,76,85,88)
@@ -128,6 +144,7 @@ export function heroPortrait(character?:Character): HTMLCanvasElement {
     p('f9ffff',7,84,12,78,11,82)
     p('ffbe58',67,77,78,81,83,87,75,82)
   }
+  kit?.chest()
   if(style===3){
     p(ink,14,54,18,33,54,18,67,39,71,59,83,72,68,68,58,50,30,57,15,76,2,70)
     p(hair[2],15,54,21,37,29,48,14,70,6,69)
@@ -145,13 +162,16 @@ export function heroPortrait(character?:Character): HTMLCanvasElement {
   p('ff8551',41,77,60,77,56,79)
   p('c92c36',61,65,66,64,64,69,56,74)
   p('ff7847',63,65,66,64,65,67,61,69)
-  // Gold clasp
-  p(ink,25,75,31,68,38,74,32,82)
-  p('df872b',27,75,31,70,36,74,32,80)
-  p('fff29d',27,75,31,70,35,73,31,72,29,76)
-  p('684030',29,75,31,72,34,74,32,78)
-  dot('2fb3b9',30,74,3,2)
-  dot('faffd9',30,74)
+  kit?.mantle()
+  if(wornTier(gear,7)<0){
+    // Gold clasp
+    p(ink,25,75,31,68,38,74,32,82)
+    p('df872b',27,75,31,70,36,74,32,80)
+    p('fff29d',27,75,31,70,35,73,31,72,29,76)
+    p('684030',29,75,31,72,34,74,32,78)
+    dot('2fb3b9',30,74,3,2)
+    dot('faffd9',30,74)
+  }else kit?.amulet()
   // Neck, face and reflected light
   p(ink,29,46,31,60,42,67,55,70,60,68,68,56,67,52,70,50,67,46,69,30,54,21,28,31)
   p(shade,32,48,33,61,42,65,53,68,51,55)
@@ -315,5 +335,6 @@ export function heroPortrait(character?:Character): HTMLCanvasElement {
     dot(high,28,33,2)
     dot(high,67,24,2)
   }
+  kit?.helm()
   return canvas
 }

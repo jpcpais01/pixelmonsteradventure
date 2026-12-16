@@ -1,4 +1,5 @@
-import {market,marketShadow} from './market'
+import {market} from './market'
+import {cover,variation,species,blendRamp} from './biome'
 import {ruinFooting,pillar,paving,thickets,lightMap} from './landscape'
 import {canvas,random,round,rect,oval,line,sin,cos,type Ctx} from './pixels'
 import {tree} from './trees'
@@ -28,7 +29,7 @@ export function road(x:number,y:number){
 const grass=['#225347','#306447','#467d42','#5a9342','#71a646','#89b847','#a3c64f','#bfd866']
 const meadow=['#275946','#316745','#418544','#5e9e44','#7eb447','#99c54d','#b0d65e','#d1e56a']
 const marsh=['#1b4f48','#235f4e','#307653','#408e59','#529f5b','#68af5c','#81bf62','#a4d36a']
-const gold=['#6c4830','#84572b','#976c2c','#ad862d','#c39a30','#d1ab37','#e8bf42','#f3d254']
+const gold=['#624332','#7c5230','#97692d','#af802c','#c89731','#dcab39','#eec046','#f5d365']
 const pine=['#173f43','#215453','#2a6a60','#377e6a','#429772','#5ca97b','#71ba85','#94c88e']
 const sand=['#986242','#ae7649','#bb8752','#cc975d','#d5a567','#e3b478','#ebc083','#f7d097']
 const waterColors=['#195478','#166781','#107b90','#0d9098','#11a7a5','#20bbab','#4bcbb6','#76e1c4']
@@ -37,15 +38,26 @@ function terrain(p:Ctx){
   const rand=random(637)
   const map=p.createImageData(2*W,2*H),pixels=new Uint32Array(map.data.buffer)
   const palettes=[grass,gold,pine,sand,waterColors,meadow,marsh].map(r=>r.map(packed))
+  const ground=[grass,gold,pine,meadow,marsh]
+  const ramps=ground.map(r=>r.map(packed))
+  const colors=new Uint32Array(65536*8)
   const waves=new Float32Array(W*2),field=new Float32Array(W*2)
   for(let x=-W;x<W;x++){waves[x+W]=pathY(x);field[x+W]=sin(x/23)*.5+cos(x/8)*.5}
   const jitter=Array.from({length:256*256},()=>rand()-.5)
   function noise(x:number,y:number){return jitter[(x&255)+((y&255)<<8)]}
-  // Broad irregular seams between habitats. Small grains sit inside larger
-  // shadow and sun patches, keeping the open ground calm during camera pans.
-  const west=new Float32Array(H*2),north=new Float32Array(W*2)
-  for(let y=-H;y<H;y++)west[y+H]=-420+cos(y/44)*23+sin(y/91)*19
-  for(let x=-W;x<W;x++)north[x+W]=-290+sin(x/36)*18+cos(x/102)*25
+  // Sample climate once per four-unit tile, then scatter its edges with
+  // the same fine grain used by the grass blades. Only the terrain colour
+  // changes here. Shorelines, paths and source texture resolution stay put.
+  const stride=W/2,fieldMap=new Uint16Array(stride*H/2)
+  let cell=0
+  for(let y=2-H;y<H;y+=4){
+    const mid=river(y)
+    for(let x=2-W;x<W;x+=4){
+      const key=cover(x,y,mid)
+      fieldMap[cell++]=key
+      if(!colors[8*key])blendRamp(key,ramps,colors)
+    }
+  }
   let idx=0
   for(let y=-H;y<H;y++){
     const mid=river(y),r=width(y),px=pathX(y),branch=600-37*sin(y/58),s=cos(y/19)
@@ -53,7 +65,7 @@ function terrain(p:Ctx){
       const u=x+(y>>2),v=y-(x>>3)
       const n=noise(x>>2,y>>1)*.52+noise(u>>3,v>>2)*.74+noise(u>>5,v>>4)*.84
       let k=4.2+n*1.52+field[x+W]*.67+s*.58+rand()*.51+noise(u>>6,v>>5)*.81
-      let biome=x+n*32<west[y+H]?1:y+n*25<north[x+W]?2:x>mid?5:y+n*38>251?6:0
+      let biome=-1
       const d=r-abs(x-mid)+n*2
       if(d>0){
         biome=4;k=2.1+n*2+max(0,5-d/5)+noise(x>>4,y)*.8
@@ -66,7 +78,13 @@ function terrain(p:Ctx){
         if(edge<0){biome=3;k=4.8+n*1.6+rand()*.9-max(0,4+edge*.55)}
         else if(edge<5) k-=2
       }
-      pixels[idx++]=palettes[biome][max(0,min(7,k|0))]
+      const tone=max(0,min(7,k|0))
+      if(biome>=0)pixels[idx++]=palettes[biome][tone]
+      else{
+        const col=max(0,min(stride-1,(x+W+n*6)>>2))
+        const row=max(0,min(H/2-1,(y+H-n*6)>>2))
+        pixels[idx++]=colors[fieldMap[row*stride+col]*8+tone]
+      }
     }
   }
   p.putImageData(map,0,0)
@@ -89,7 +107,7 @@ function terrain(p:Ctx){
       continue
     }
     if(rand()<.53)continue
-    const a=x<west[y+H]?gold:y<north[x+W]?pine:x>river(y)?meadow:y>245?marsh:grass
+    const a=ground[species(cover(x,y,river(y)),variation(x,y))]
     let h=rand()*2+1
     for(let i=0;i<4;i++){
       const u=x+round(rand()*8-4),v=y+round(rand()*4-2)
@@ -120,7 +138,8 @@ function terrain(p:Ctx){
   }
   for(let i=0;i<160;i++){
     const x=round(rand()*2*W-W),y=round(rand()*2*H-H)
-    flowers(x,y,x< -420?i%2*2:y< -290?i%2*2+1:y>245?3:i%5)
+    const m=species(cover(x,y,river(y)),variation(x,y))
+    flowers(x,y,m===1?i%2*2:m===2?i%2*2+1:m===4?3:m===3?i%2+3:i%5)
   }
   ;[[-132,-32],[-222,-27],[110,74],[-137,117],[148,-39],[-325,92],[318,-70],[-100,168],[38,-37],[152,132],[88,-42],[-97,-35]].forEach(([x,y],i)=>flowers(x,y,i%5))
   for(let y=-H;y<H;y+=3){
@@ -141,7 +160,7 @@ function terrain(p:Ctx){
   }
 
 }
-export type Prop=Point&{img:HTMLCanvasElement,w:number,h:number,kind:string}
+export type Prop=Point&{img:HTMLCanvasElement,w:number,h:number,kind:string,species?:number}
 export class World{
   p=canvas(2*W,2*H)
   light=lightMap()
@@ -164,19 +183,13 @@ export class World{
       oval(p,'#102243',x+2,y-1,round(w*.59),round(min(h/2,10)))
       p.globalAlpha=1
     }
-    const shadow=(x:number,y:number,w:number,h:number)=>{
-      p.globalAlpha=.29
-      for(let i=0;i<h;i++)rect(p,'#18114a',x-w/2+i*.9,y+i,w)
-      p.globalAlpha=1
-    }
     const house=(id:number,x:number,y:number)=>{
       add(building(id),x,y,id===1?116:168,79,'house')
-      shadow(x,y-5,id===1?121:173,18)
     }
     house(0,-174,-62);house(1,11,-108);house(2,-662,-48)
-    marketShadow(p,57,-20);add(market(),57,-20,52,26,'stall')
+    add(market(),57,-20,52,26,'stall')
     function rail(x:number,y:number,n:number){
-      add(fence(n),x,y,n*27+5,9,'fence');shadow(x,y-2,n*27+6,10)
+      add(fence(n),x,y,n*27+5,9,'fence')
     }
     rail(-254,-31,4);rail(-123,-33,2);rail(126,-29,2);rail(-207,79,5)
     rail(476,80,4);rail(-581,360,5);rail(-155,358,5);rail(-739,-22,3)
@@ -190,37 +203,41 @@ export class World{
     const bushes=[0,1,2].map(k=>[1,2,3].map(i=>shrub(i*1381,k)))
     const grow=(x:number,y:number,k:number,scale:number)=>{
       const img=trees[k][Math.floor(s()*3)]
-      p.save();p.globalAlpha=.32
-      p.translate(x+28*scale,y+13*scale);p.scale(scale,.39*scale)
-      // Use the foliage silhouette as a cast shadow.
-      p.drawImage(shade(img),-img.width/2,-img.height*.34)
-      p.restore()
       add(img,x,y,28*scale,23*scale,k===1?'cherry':'tree',scale)
+      this.props[this.props.length-1].species=k
     }
-    const silhouettes=new Map<HTMLCanvasElement,HTMLCanvasElement>()
-    function shade(img:HTMLCanvasElement){
-      if(!silhouettes.has(img)){
-        const q=canvas(img.width,img.height);q.drawImage(img,0,0)
-        q.globalCompositeOperation='source-in';rect(q,'#0a1a48',0,0,img.width,img.height)
-        silhouettes.set(img,q.canvas)
-      }
-      return silhouettes.get(img)!
+    const habitat=(x:number,y:number)=>species(cover(x,y,river(y)),variation(x,y))
+    const canopy=(x:number,y:number,blossom=false)=>{
+      const family=habitat(x,y)
+      if(family===1)return 3
+      if(family===2)return 2
+      return blossom?1:0
     }
     grow(128,-58,1,1.14);grow(-320,-39,0,1.1);grow(-271,178,0,1.14);grow(361,-68,0,1.27)
     grow(342,182,0,1);grow(156,266,1,1.17);grow(-173,281,0,1.25)
     for(let x=-394;x<192;x+=66){
       if(abs(x+89)<33)continue
-      grow(x,-213-round(s()*31),0,1+s()*.38)
+      const y=-213-round(s()*31)
+      grow(x,y,canopy(x,y),1+s()*.38)
     }
-    const bush=(x:number,y:number)=>add(bushes[x< -420?1:y< -290?2:0][Math.floor(s()*3)],x,y,28,13,'bush',.7+s()*.44)
+    const bush=(x:number,y:number)=>{
+      const family=habitat(x,y)
+      const tint=family===1?1:family===2||family===4?2:0
+      add(bushes[tint][Math.floor(s()*3)],x,y,28,13,'bush',.7+s()*.44)
+    }
     for(let [x,y] of [[-274,-40],[-235,-34],[-102,-39],[100,-43],[160,-51],[-295,110],[-236,145],[-324,89],[109,178]])bush(x,y)
     for(let i=0;i<520;i++){
       const x=round(s()*2*W-W),y=round(s()*2*H-H)
       if(abs(x)<386&&y> -260&&y<240||road(x,y)<34||abs(x-river(y))<width(y)+15)continue
       if(this.props.some(a=>abs(a.x-x)<(a.kind==='house'?136:52)&&abs(a.y-y)<50))continue
-      if(i<265)grow(x,y,x< -420?3:y< -290?2:s()<.23?1:0,.74+s()*.48)
+      if(i<265){
+        // Keep the original blossom roll, including which sites consume it.
+        // Later trunk positions and hitboxes depend on the layout seed.
+        const blossom=x>=-420&&y>=-290&&s()<.23
+        grow(x,y,canopy(x,y,blossom),.74+s()*.48)
+      }
       else if(i<420)bush(x,y)
-      else add(stone(i,round(10+s()*16),y< -260),x,y,23,14)
+      else add(stone(i,round(10+s()*16),habitat(x,y)===2),x,y,23,14)
     }
     for(let [x,y] of [[130,115],[154,111],[138,125],[-331,51],[-166,148],[321,-35],[185,-46],[-66,-38]]){
       const r=round(7+s()*13);add(stone(y*y,r),x,y,r*1.4,r*.61)
@@ -228,12 +245,11 @@ export class World{
     for(let i=0;i<120;i++){
       const x=round(s()*2*W-W),y=round(s()*2*H-H)
       if(abs(x)<385&&abs(y)<222)continue
-      if(!water(x,y)&&(abs(x)>870||abs(y)>599))grow(x,y,x< -420?3:y< -290?2:0,1.25)
+      if(!water(x,y)&&(abs(x)>870||abs(y)>599))grow(x,y,canopy(x,y),1.25)
     }
     for(let [x,y,h] of [[-361,-422,78],[-212,-409,42],[-231,-483,75],[-344,-514,29],[568,-416,90],[660,-414,55],[667,-512,92],[576,-511,38],[-659,397,66],[-597,430,45],[-559,352,28],[451,339,51],[509,329,75],[415,272,32],[770,-271,66]]){
       ruinFooting(p,x,y)
       add(pillar(x*x+y*y,h,y<0),x,y,36,19,'ruin')
-      shadow(x,y-2,34,h*.34)
     }
     this.props.sort((a,b)=>a.y-b.y)
   }
