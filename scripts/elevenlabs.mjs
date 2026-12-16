@@ -24,8 +24,15 @@ export async function renderCue(cue, key, send=fetch) {
     headers:{'xi-api-key':key,'Content-Type':'application/json','Accept':'audio/mpeg'},
     body:JSON.stringify(body)
   })
-  // Never log headers, bodies, or untrusted provider error messages.
-  if(!response.ok)throw Error('ElevenLabs returned HTTP '+response.status+' for '+cue.id+'. Check permissions, credits and account limits.')
+  // Expose recognized failure codes and counts only. Avoid writing keys,
+  // HTTP headers or arbitrary response messages into shell logs.
+  if(!response.ok){
+    const detail=(await response.json().catch(()=>({})))?.detail
+    const code=['quota_exceeded','missing_permissions','invalid_api_key','rate_limit_exceeded','too_many_concurrent_requests'].includes(detail?.status)?detail.status:'request_failed'
+    const counts=/(\d+) credits remaining, while (\d+) credits are required/.exec(String(detail?.message))
+    const quota=counts?' ('+counts[1]+' remaining, '+counts[2]+' required)':''
+    throw Error('ElevenLabs returned HTTP '+response.status+' for '+cue.id+' - '+code+quota)
+  }
   if(!response.headers.get('content-type')?.match(/^(audio\/|application\/octet-stream)/i))
     throw Error('Expected audio for '+cue.id)
   const bytes=Buffer.from(await response.arrayBuffer())
@@ -49,11 +56,16 @@ function master(cue,source,out){
     throw Error(cue.id+' has an unexpected duration. Check '+source+' before continuing.')
   const effect=cue.kind==='effect'
   const level=cue.kind==='music'?-18:-23
-  const filter=effect?'aresample=44100':'loudnorm=I='+level+':TP=-2:LRA=9,aresample=44100'
+  // Very low rumble can dominate a normalizer, especially in wind, water
+  // and impact recordings. Remove it before measuring anything.
+  const cutoff=effect?64:cue.kind==='music'?32:92
+  const filter=['highpass=f='+cutoff,'highpass=f='+cutoff]
+  if(!effect)filter.push('loudnorm=I='+level+':TP=-3:LRA=9')
+  filter.push('aresample=44100')
   // Normalize into interleaved floats first, so that loop seams use the
   // decoded sample count and are independent of MP3 padding and timestamps.
   const channels=effect?1:2
-  const pcm=run('ffmpeg',['-v','error','-i',source,'-af',filter,'-vn',
+  const pcm=run('ffmpeg',['-v','error','-i',source,'-af',filter.join(','),'-vn',
     '-ac',String(channels),'-ar','44100','-f','f32le','pipe:1'],undefined,null)
   const samples=new Float32Array(pcm.buffer,pcm.byteOffset,pcm.length/4)
   // Measure transient cues separately. Integrated loudness is unreliable
@@ -61,14 +73,18 @@ function master(cue,source,out){
   let start=0
   if(effect){
     let peak=0,power=0,active=0
+    for(const n of samples)peak=Math.max(peak,Math.abs(n))
     for(const n of samples){
-      peak=Math.max(peak,Math.abs(n))
-      if(Math.abs(n)>.003){power+=n*n;active++}
+      if(Math.abs(n)>peak*.014){power+=n*n;active++}
     }
     if(!active)throw Error('Silent effect '+cue.id)
     const gain=Math.min(.79/peak,.14/Math.sqrt(power/active))
-    for(let i=0;i<samples.length;i++)samples[i]*=gain
-    start=Math.max(0,samples.findIndex(n=>Math.abs(n)>.008)-220)
+    const onset=cue.id==='tap'?.38:.075
+    start=Math.max(0,samples.findIndex(n=>Math.abs(n)>=peak*onset)-220)
+    for(let i=start;i<samples.length;i++){
+      const fade=Math.min(1,(i-start)/48,(samples.length-i)/480)
+      samples[i]*=gain*fade
+    }
   }
   const blend=effect?0:Math.round(44100*(cue.kind==='music'?1.5:.08))
   const frames=samples.length/channels
@@ -80,6 +96,10 @@ function master(cue,source,out){
       samples[end]=samples[end]*Math.cos(angle)+samples[i*channels+c]*Math.sin(angle)
     }
   }
+  // Leave headroom for MP3 reconstruction even at a crossfade peak.
+  let ceiling=0
+  for(const sample of samples)ceiling=Math.max(ceiling,Math.abs(sample))
+  if(ceiling>.78)for(let i=0;i<samples.length;i++)samples[i]*=.78/ceiling
   const tmp=out+'.part'
   run('ffmpeg',['-v','error','-y','-f','f32le','-ac',String(channels),'-ar','44100',
     '-i','pipe:0','-map_metadata','-1','-c:a','libmp3lame','-b:a',effect?'96k':'128k','-f','mp3',tmp],
@@ -90,7 +110,7 @@ function master(cue,source,out){
 
 export async function runBatch(args){
   const [mode,...ids]=args
-  if(!['plan','generate','import'].includes(mode))throw Error('Use plan, generate or import followed by optional cue IDs.')
+  if(!['plan','generate','import','remaster'].includes(mode))throw Error('Use plan, generate, import or remaster followed by optional cue IDs.')
   for(const id of ids)if(!soundtrack.some(c=>c.id===id))throw Error('Unknown cue '+id)
   const selected=soundtrack.filter(c=>!ids.length||ids.includes(c.id))
   const ready=[],local=[],pending=[]
@@ -98,7 +118,8 @@ export async function runBatch(args){
     const out=destination+'/'+cue.id+'.mp3'
     const source=store+'/'+cue.id+'.mp3'
     const job={cue,out,source}
-    if(existsSync(out))ready.push(job)
+    if(mode==='remaster'&&existsSync(source))local.push(job)
+    else if(existsSync(out))ready.push(job)
     else if(existsSync(source))local.push(job)
     else pending.push(job)
   }
@@ -125,6 +146,6 @@ export async function runBatch(args){
   }
 }
 
-if(resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   runBatch(process.argv.slice(2)).catch(error=>{console.error(error.message);process.exitCode=1})
 }
