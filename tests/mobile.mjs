@@ -44,6 +44,25 @@ try{
         fills:Math.abs(box.width-innerWidth)<2&&Math.abs(box.height-innerHeight)<2}
     })
     assert.ok(metrics.landscape&&metrics.fills&&metrics.onscreen&&metrics.overflow<=1,name+JSON.stringify(metrics))
+    if(name.includes('explore')||name.startsWith('roaming-')){
+      const margins=await page.evaluate(()=>{
+        const root=document.documentElement.style,turned=document.body.classList.contains('turned')
+        const {offsetWidth:w,offsetHeight:h}=document.querySelector('#hud')
+        const result=[]
+        for(const [left,right] of [[70,0],[0,70]]){
+          const sides=turned?['top','bottom','right','left']:['left','right','top','bottom']
+          const values=[left,right,31,24]
+          sides.forEach((side,i)=>root.setProperty('--safe-area-inset-'+side,values[i]+'px'))
+          const box=selector=>document.querySelector(selector).getBoundingClientRect()
+          const map=box('.compass'),quest=box('.qTracker'),pet=box('.companion')
+          result.push((turned?map.top:map.left)/w,(turned?w-quest.bottom:w-quest.right)/w,
+            (turned?h-map.right:map.top)/h,(turned?pet.left:h-pet.bottom)/h)
+          sides.forEach(side=>root.removeProperty('--safe-area-inset-'+side))
+        }
+        return result
+      })
+      assert.ok(margins.every(v=>Math.abs(v-.03)<.001),name+' HUD margins '+JSON.stringify(margins))
+    }
     await capture(name)
   }
   await page.goto(url)

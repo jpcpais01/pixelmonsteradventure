@@ -6,7 +6,7 @@ const config: CapacitorConfig = {
   webDir: 'dist',
   backgroundColor: '#141b30',
   plugins: {
-    SystemBars: { hidden: true, initialViewportFitValueHint: 'cover' }
+    SystemBars: { hidden: true, insetsHandling: 'disable' }
   }
 };
 

@@ -64,7 +64,11 @@ try{
   }
   for(const [id,n,width,height] of [[48,3,844,390],[26,5,844,390],[14,3,568,320],[17,5,1440,900]]){
     await page.setViewportSize({width,height})
-    await page.evaluate(([id,n])=>reset(id,n),[id,n])
+    await page.evaluate(([id,n])=>{
+      document.documentElement.style.setProperty('--safe-area-inset-left',id===48?'67px':'0px')
+      document.documentElement.style.setProperty('--safe-area-inset-right',id===48?'0px':'57px')
+      reset(id,n)
+    },[id,n])
     const measure=async frames=>page.evaluate(frames=>{
       const {g,r,ui}=crowd
       const check=(v,msg)=>{if(!v)throw Error(msg)}
@@ -86,6 +90,9 @@ try{
         check(r.scene.fading.size>0,'Missing tree fades')
       }
       const watched=g.watched,foe=watched&&g.fight.opponentOf(watched)
+      const left=document.querySelector('.allies').getBoundingClientRect().left
+      const right=innerWidth-document.querySelector('.opponents').getBoundingClientRect().right
+      check(Math.abs(left-innerWidth*.03)<1&&Math.abs(right-innerWidth*.03)<1,'Uneven HUD margins')
       const cards=[...document.querySelectorAll('[data-unit]')]
       for(const card of cards){
         const {top,left,right,bottom}=card.getBoundingClientRect()

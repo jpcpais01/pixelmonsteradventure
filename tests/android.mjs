@@ -25,6 +25,7 @@ assert.equal(manifest.name,'Wildlands')
 assert.equal(manifest.short_name,'Wildlands')
 assert.equal(manifest.id,'/')
 assert.equal(config.plugins.SystemBars.hidden,true)
+assert.equal(config.plugins.SystemBars.insetsHandling,'disable')
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium'})
 try{
   const page=await browser.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true})

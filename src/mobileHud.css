@@ -1,11 +1,10 @@
 /* The body is the playfield container, including in software landscape.
    Size the artwork independently of each control's touch target. */
 .mobile #hud,.mobile #toast{
-  --inset:clamp(7px,2cqh,15px);
-  --left:calc(var(--safe-left) + var(--inset));
-  --right:calc(var(--safe-right) + var(--inset));
-  --top:calc(var(--safe-top) + var(--inset));
-  --bottom:calc(var(--safe-bottom) + var(--inset));
+  /* Use the landscape playfield even when the browser rotates it in CSS.
+     Keep cutout insets for menus, independent of the HUD margins. */
+  --left:3cqw;--right:3cqw;
+  --top:3cqh;--bottom:3cqh;
   --touch:clamp(40px,9cqh,48px);
   --diameter:clamp(62px,17cqh,104px);
   --title:clamp(14px,3cqh,18px);
@@ -13,6 +12,8 @@
   --glass:linear-gradient(145deg,#18363bed,#071823ed);
   --bevel:0 0 0 1px #11181deb,0 2px 6px #04122470,inset 0 0 0 2px #07182090;
 }
+.mobile #version{right:3cqw;bottom:1px}
+.mobile #hud .passage{bottom:var(--bottom)}
 .mobile #hud .frame,.mobile #hud .tool:before{
   background:var(--glass);border:1px solid #d5af6cda;box-shadow:var(--bevel);border-radius:7px
 }
@@ -20,7 +21,7 @@
 .mobile #hud .tools,.mobile #hud .explore{right:calc(var(--right) - 4px);gap:0}
 .mobile #hud .tools{top:calc(var(--top) - 4px)}
 .mobile #hud .explore,.mobile #hud.battle .tools{
-  top:auto;bottom:calc(max(12px,var(--inset)) + var(--safe-bottom) - 4px);left:auto;transform:none
+  top:auto;bottom:calc(var(--bottom) - 4px);left:auto;transform:none
 }
 .mobile #hud .tool{
   width:var(--touch);height:var(--touch);position:relative;
@@ -30,8 +31,8 @@
 .mobile #hud .tool i{position:relative;width:58%;height:58%}
 .mobile #hud .tool:active:before{border-color:#ffebaa;background:#1a5559}
 .mobile #hud .location{
-  min-width:0;width:max-content;top:var(--safe-top);left:50%;right:auto;
-  transform:translateX(-50%);padding:var(--inset) 14px 8px;pointer-events:none
+  min-width:0;width:max-content;top:0;left:50%;right:auto;
+  transform:translateX(-50%);padding:var(--top) 14px 8px;pointer-events:none
 }
 .mobile #hud .location>div{gap:7px;font-size:clamp(18px,4cqh,25px)}
 .mobile #hud .location b{height:1px;width:clamp(13px,3cqw,38px)}
