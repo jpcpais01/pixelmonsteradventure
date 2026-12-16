@@ -1,0 +1,224 @@
+import {pillar,paving,thickets,lightMap} from './landscape'
+import {canvas,random,round,rect,oval,line,sin,cos,type Ctx} from './pixels'
+import {tree} from './trees'
+import {building} from './buildings'
+import {deck,fence,lamp,shrub,sign,stone} from './props'
+export const W=1000,H=720
+export type Point={x:number,y:number}
+export const dist=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y)
+export const limits=[900,620]
+const {min,max,abs}=Math
+export const zones=['Willowbrook','Amberwood','Starfall Ridge','Bloomfen','Mistwater Bend']
+export function zone(x:number,y:number){
+  return x < -420?1:y< -290?2:x>320?3:y>245?4:0
+}
+export function river(y:number){
+  return 246+sin(y/104)*40+sin(y/38)*9+sin(y/11)*3
+}
+export function width(y:number){return 48+sin(y/22)*4+max(0,1-abs(y-519)/115)*79}
+export function water(x:number,y:number){return abs(x-river(y))<width(y)+4}
+const pathX=(y:number)=>y>0?sin(y/60)*31: -79*(1-Math.exp(y/36))+min(0,y+170)*.22
+const pathY=(x:number)=>sin(x/62)*min(19,abs(x-246)*.13)+8
+function road(x:number,y:number){
+  return min(abs(y-pathY(x))-26,abs(x-pathX(y))-(y>0?21:15),
+    max(-y-88,y-12,abs(x+174)-19),max(-y-132,y-27,abs(x-12)-28),
+    Math.hypot(x*.69,y*.92)-55,abs(y-399)-16,abs(x-600+sin(y/58)*37)-15)
+}
+const grass=['#225347','#336a44','#438344','#60973f','#75a841','#91b949','#aec955','#cad966']
+const gold=['#827c39','#9a8b34','#b1a136','#c1af36','#d4ba3b','#e2c243','#efcf4c','#ffe567']
+const pine=['#236950','#297557','#32885b','#40995e','#51a464','#65b266','#77be64','#8bcf70']
+const sand=['#986242','#ae7649','#bb8752','#cc975d','#d5a567','#e3b478','#ebc083','#f7d097']
+const waterColors=['#195478','#166781','#107b90','#0d9098','#11a7a5','#20bbab','#4bcbb6','#76e1c4']
+function packed(hex:string){let n=parseInt(hex.slice(1),16);return (0xff000000|((n&255)<<16)|(n&0xff00)|n>>16)>>>0}
+function terrain(p:Ctx){
+  const rand=random(637)
+  const map=p.createImageData(2*W,2*H),pixels=new Uint32Array(map.data.buffer)
+  const palettes=[grass,gold,pine,sand,waterColors].map(r=>r.map(packed))
+  const waves=new Float32Array(W*2),field=new Float32Array(W*2)
+  for(let x=-W;x<W;x++){waves[x+W]=pathY(x);field[x+W]=sin(x/23)*.5+cos(x/8)*.5}
+  const jitter=Array.from({length:256*256},()=>rand()-.5)
+  function noise(x:number,y:number){return jitter[(x&255)+((y&255)<<8)]}
+  let idx=0
+  for(let y=-H;y<H;y++){
+    const mid=river(y),r=width(y),px=pathX(y),branch=600-37*sin(y/58),s=cos(y/19)
+    for(let x=-W;x<W;x++){
+      const n=noise(x>>2,y>>1)+noise(x>>3,y>>2)+noise(x>>5,y>>4)
+      let k=4+n*2+field[x+W]+s*.6+rand()*.8,biome=x+n*50< -420?1:y+n*34< -290?2:0
+      const d=r-abs(x-mid)+n*2
+      if(d>0){
+        biome=4;k=2.1+n*2+max(0,5-d/5)+noise(x>>4,y)*.8
+      }else if(d>-6){
+        biome=2;k=d> -2?1:3+n
+      }else{
+        const q=min(abs(y-waves[x+W])-26,abs(x-px)-(y>0?21:15),abs(y-399)-16,abs(x-branch)-15,
+          x> -225&&x<105&&y> -120&&y<80?min(max(-y-88,y-12,abs(x+174)-19),max(-y-132,y-27,abs(x-12)-28),Math.sqrt(x*x*.476+y*y*.846)-55):200)
+        const edge=q+n*6+rand()*2
+        if(edge<0){biome=3;k=4.8+n*1.6+rand()*.9-max(0,4+edge*.55)}
+        else if(edge<5) k-=2
+      }
+      pixels[idx++]=palettes[biome][max(0,min(7,k|0))]
+    }
+  }
+  p.putImageData(map,0,0)
+  p.translate(W,H)
+  // Clumps of blades and wildflowers rise above the low-frequency grass texture.
+  for(let j=0;j<32000;j++){
+    const x=round(rand()*2*W-W),y=round(rand()*2*H-H)
+    if(water(x,y))continue
+    let dist=road(x,y)
+    if(dist< -1){
+      let w=round(rand()*4+1),v=round(rand()*2+1)
+      if(rand()<.15&&dist< -8){
+        w+=2
+        oval(p,'#c38958',x,y+1,w,v+1);oval(p,'#e6aa73',x,y,w,v+1)
+        rect(p,'#ffdb98',x-w+2,y-v,w+1)
+      }else{
+        rect(p,sand[round(rand()*3+1)],x,y,w)
+        rect(p,'#ffda90',x-1,y+1,w+1)
+      }
+      continue
+    }
+    const a=x< -420?gold:y< -290?pine:grass
+    let h=rand()*3+2
+    for(let i=0;i<4;i++){
+      const u=x+round(rand()*8-4),v=y+round(rand()*4-2)
+      const t=round(rand()*h)
+      rect(p,a[1],u,v-t+1,2,t+1)
+      rect(p,a[2],u-1,v-t,1,t)
+      rect(p,a[rand()<.6?6:7],u-1,v-t,1,1+round(rand()))
+      if(i===2)rect(p,a[7],u-2,v-t-1)
+    }
+  }
+  paving(p,road,water)
+  thickets(p,road,water)
+  function flowers(x:number,y:number,m:number){
+    const tones=[['#f65757','#ffb16b'],['#fff2cb','#ffffff'],['#f8b42c','#ffef56'],['#9568ed','#edb5ff'],['#eb549a','#ffbad0']][m]
+    for(let i=0;i<24;i++){
+      const angle=rand()*6.28,rad=rand()*25,u=x+round(rad*cos(angle)),v=y+round(rad*.44*sin(angle))
+      if(water(u,v)||road(u,v)<3)continue
+      const h=round(4+rand()*6)
+      rect(p,'#498432',u-1,v,5,2);rect(p,'#276436',u,v-h,1,h+1)
+      line(p,'#388840',u,v-1,u-3,v-4,2)
+      rect(p,'#c6eb55',u-4,v-4,3)
+      rect(p,'#89cc31',u+1,v-4,2)
+      rect(p,'#9b554b',u-1,v-h,3,2)
+      rect(p,tones[0],u-2,v-h-1,5,2)
+      rect(p,tones[1],u-1,v-h-2,3,2)
+      rect(p,'#ffca27',u,v-h)
+    }
+  }
+  for(let i=0;i<440;i++)flowers(round(rand()*2*W-W),round(rand()*2*H-H),i%5)
+  ;[[-132,-32],[-222,-27],[110,74],[-137,117],[148,-39],[-325,92],[318,-70],[-100,168],[38,-37],[152,132],[88,-42],[-97,-35]].forEach(([x,y],i)=>flowers(x,y,i%5))
+  for(let y=-H;y<H;y+=3){
+    const mid=river(y),r=width(y)
+    for(let dir of [-1,1]){
+      const x=round(mid+dir*r)
+      rect(p,'#6be8ca',x-2,y,5,1)
+      rect(p,'#ddffcc',x-1,y+1,2)
+      if(rand()<.62)p.drawImage(stone(y*y,round(4+rand()*7)),x-12+dir*6,y+5)
+    }
+    if(rand()<.3){
+      const x=round(mid+(rand()-.5)*r*1.36)
+      oval(p,'#0a6a67',x,y,6,3);oval(p,'#7bb938',x,y-1,6,3)
+      rect(p,'#c5ec4f',x-4,y-3,6)
+      rect(p,'#199694',x+2,y-1,5)
+      if(rand()<.4){oval(p,'#ff6fb7',x,y-3,3,2);rect(p,'#ffdeb9',x-2,y-5,3)}
+    }
+  }
+
+}
+export type Prop=Point&{img:HTMLCanvasElement,w:number,h:number,kind:string}
+export class World{
+  p=canvas(2*W,2*H)
+  light=lightMap()
+  props:Prop[]=[]
+  solid=new Uint8Array(2*W*2*H)
+  walkable=(x:number,y:number)=> abs(x)<=900&&abs(y)<=620&&!this.solid[(round(y)+H)*2*W+round(x)+W]
+  constructor(){
+    const p=this.p,s=random(781)
+    terrain(p)
+    const solid=(x:number,y:number,w:number,h:number)=>{
+      for(let j=max(-H,round(y));j<min(H,y+h);j++)
+        this.solid.fill(1,(j+H)*2*W+max(0,W+round(x)),(j+H)*2*W+min(W*2,W+round(x+w)))
+    }
+    for(let y=-H;y<H;y++)if(abs(y-6)>19&&abs(y-399)>19)solid(river(y)-width(y)-7,y,width(y)*2+14,1)
+    const add=(img:HTMLCanvasElement,x:number,y:number,w:number,h:number,kind='',scale=1)=>{
+      const pw=round(img.width*scale),ph=round(img.height*scale)
+      this.props.push({img,x,y,w:pw,h:ph,kind})
+      solid(x-w/2-5,y-h,w+10,h+5)
+      p.globalAlpha=.28
+      oval(p,'#102243',x+2,y-1,round(w*.59),round(min(h/2,10)))
+      p.globalAlpha=1
+    }
+    const shadow=(x:number,y:number,w:number,h:number)=>{
+      p.globalAlpha=.29
+      for(let i=0;i<h;i++)rect(p,'#18114a',x-w/2+i*.9,y+i,w)
+      p.globalAlpha=1
+    }
+    const house=(id:number,x:number,y:number)=>{
+      add(building(id),x,y,id===1?116:168,79,'house')
+      shadow(x,y-5,id===1?121:173,18)
+    }
+    house(0,-174,-62);house(1,11,-108);house(2,-662,-48)
+    function rail(x:number,y:number,n:number){
+      add(fence(n),x,y,n*27+5,9,'fence');shadow(x,y-2,n*27+6,10)
+    }
+    rail(-254,-31,4);rail(-123,-33,2);rail(113,-29,3);rail(-207,79,5)
+    rail(476,80,4);rail(-581,360,5);rail(-155,358,5);rail(-739,-22,3)
+    add(sign(),-76,-21,14,12,'sign');add(sign(),-17,376,13,12,'sign')
+    add(lamp(),163,-17,9,9,'lamp');add(lamp(),333,40,9,9,'lamp');add(lamp(),-308,-17,9,9,'lamp')
+    for(let [x,y] of [[161,7],[round(river(399))-85,399]]){
+      this.props.push({x:x+85,y:y+37,w:171,h:26,img:fence(6,true),kind:'rail'})
+      for(let j=y-18;j<=y+18;j++)this.solid.fill(0,(j+H)*2*W+W+x,(j+H)*2*W+W+x+170)
+    }
+    const trees=[0,1,2,3].map(k=>[1,2,3].map(i=>tree(k,99321*i+123)))
+    const bushes=[0,1,2].map(k=>[1,2,3].map(i=>shrub(i*1381,k)))
+    const grow=(x:number,y:number,k:number,scale:number)=>{
+      const img=trees[k][Math.floor(s()*3)]
+      p.save();p.globalAlpha=.32
+      p.translate(x+28*scale,y+13*scale);p.scale(scale,.39*scale)
+      // Use the foliage silhouette as a cast shadow.
+      p.drawImage(shade(img),-img.width/2,-img.height*.34)
+      p.restore()
+      add(img,x,y,28*scale,23*scale,k===1?'cherry':'tree',scale)
+    }
+    const silhouettes=new Map<HTMLCanvasElement,HTMLCanvasElement>()
+    function shade(img:HTMLCanvasElement){
+      if(!silhouettes.has(img)){
+        const q=canvas(img.width,img.height);q.drawImage(img,0,0)
+        q.globalCompositeOperation='source-in';rect(q,'#0a1a48',0,0,img.width,img.height)
+        silhouettes.set(img,q.canvas)
+      }
+      return silhouettes.get(img)!
+    }
+    grow(128,-58,1,1.14);grow(-320,-39,0,1.1);grow(-271,178,0,1.14);grow(361,-68,0,1.27)
+    grow(342,182,0,1);grow(156,266,1,1.17);grow(-173,281,0,1.25)
+    for(let x=-394;x<192;x+=66){
+      if(abs(x+89)<33)continue
+      grow(x,-213-round(s()*31),0,1+s()*.38)
+    }
+    const bush=(x:number,y:number)=>add(bushes[x< -420?1:y< -290?2:0][Math.floor(s()*3)],x,y,28,13,'bush',.7+s()*.44)
+    for(let [x,y] of [[-274,-40],[-235,-34],[-102,-39],[80,-39],[160,-51],[-295,110],[-236,145],[-324,89],[109,178]])bush(x,y)
+    for(let i=0;i<520;i++){
+      const x=round(s()*2*W-W),y=round(s()*2*H-H)
+      if(abs(x)<386&&y> -260&&y<240||road(x,y)<34||abs(x-river(y))<width(y)+15)continue
+      if(this.props.some(a=>abs(a.x-x)<(a.kind==='house'?136:52)&&abs(a.y-y)<50))continue
+      if(i<265)grow(x,y,x< -420?3:y< -290?2:s()<.23?1:0,.74+s()*.48)
+      else if(i<420)bush(x,y)
+      else add(stone(i,round(10+s()*16),y< -260),x,y,23,14)
+    }
+    for(let [x,y] of [[130,115],[154,111],[138,125],[-331,51],[-166,148],[321,-35],[185,-46],[-66,-38]]){
+      const r=round(7+s()*13);add(stone(y*y,r),x,y,r*1.4,r*.61)
+    }
+    for(let i=0;i<120;i++){
+      const x=round(s()*2*W-W),y=round(s()*2*H-H)
+      if(abs(x)<385&&abs(y)<222)continue
+      if(!water(x,y)&&(abs(x)>870||abs(y)>599))grow(x,y,x< -420?3:y< -290?2:0,1.25)
+    }
+    for(let [x,y,h] of [[-361,-422,78],[-212,-409,42],[-231,-483,75],[-344,-514,29],[568,-416,90],[660,-414,55],[667,-512,92],[576,-511,38],[-659,397,66],[-597,430,45],[-559,352,28],[451,339,51],[509,329,75],[415,272,32],[770,-271,66]]){
+      add(pillar(x*x+y*y,h,y<0),x,y,36,19,'ruin')
+      shadow(x,y-2,34,h*.34)
+    }
+    this.props.sort((a,b)=>a.y-b.y)
+  }
+}

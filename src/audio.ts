@@ -1,0 +1,287 @@
+// Notes are MIDI pitches. Each bar starts with the bass and three upper voices.
+// The melody is a separate line of [eighth, pitch, length in eighths] phrases.
+type Phrase = [number, number, number][]
+const chords = {
+  G: [43, 59, 62, 67], D: [38, 57, 62, 66], E: [40, 55, 59, 64],
+  C: [36, 55, 60, 64], A: [45, 57, 60, 64], B: [35, 54, 59, 62],
+  F: [42, 57, 62, 66], S: [38, 57, 62, 67], I: [47, 55, 62, 67],
+  H: [35, 54, 59, 63]
+}
+type Chord = keyof typeof chords
+const valley: Chord[] = [
+  'G','F','E','C','A','I','C','D', 'G','D','E','C','I','A','S','G',
+  'B','C','G','D','A','C','S','D', 'E','C','I','D','E','A','D','G'
+]
+const song: Phrase[] = [
+  [[2,67,2],[4,71,3],[7,74,1]], [[0,76,2],[2,74,4],[6,69,2]],
+  [[0,71,5],[5,69,1],[6,67,2]], [[0,64,5]],
+  [[1,64,1],[2,67,1],[3,69,2],[5,72,3]], [[0,71,4],[4,67,2],[6,62,2]],
+  [[0,64,3],[3,67,1],[4,69,3]], [[0,66,4],[6,62,1],[7,64,1]],
+  [[0,67,3],[3,69,1],[4,71,2],[6,74,2]], [[0,76,2],[2,74,3],[5,69,2]],
+  [[0,71,3],[3,74,1],[4,79,3]], [[0,76,5],[6,72,2]],
+  [[0,71,3],[3,69,1],[4,67,3]], [[0,64,3],[3,67,1],[4,69,3]],
+  [[0,62,2],[2,67,2],[4,66,3]], [[0,67,6]],
+  [], [[4,67,1],[5,72,1],[6,76,2]], [], [[3,69,2],[5,74,1],[6,78,2]],
+  [[0,76,5],[6,72,2]], [[0,67,3],[3,64,1],[4,62,3]],
+  [[2,69,2],[4,67,3]], [[0,66,4],[5,62,1],[6,66,2]],
+  [[0,67,2],[2,71,2],[4,76,3]], [[0,74,3],[3,72,1],[4,67,3]],
+  [[2,71,2],[4,74,2],[6,79,2]], [[0,78,5],[6,74,2]],
+  [[0,76,3],[3,74,1],[4,71,2]], [[0,72,3],[3,71,1],[4,69,3]],
+  [[0,66,2],[2,62,2],[4,69,3]], [[0,67,6]]
+]
+const chase: Chord[] = ['E','C','G','D','E','A','C','H','E','G','A','D','C','A','E','H']
+const call: Phrase[] = [
+  [[0,64,2],[3,71,1],[4,76,3]], [[0,74,2],[2,72,2],[5,67,2]],
+  [[0,71,3],[3,69,1],[4,67,2]], [[0,66,4],[6,62,2]],
+  [[0,64,2],[3,71,1],[4,76,2],[6,79,2]], [[0,76,3],[3,72,1],[4,69,2]],
+  [[0,67,2],[2,72,2],[4,76,2]], [[0,75,4],[6,71,1],[7,69,1]],
+  [[0,67,4],[4,64,2]], [[0,62,2],[3,67,1],[4,71,2]],
+  [[0,72,2],[3,76,1],[4,81,3]], [[0,78,4],[4,74,2]],
+  [[0,76,3],[3,74,1],[4,72,2]], [[0,69,2],[3,72,1],[4,76,2]],
+  [[0,71,3],[3,67,1],[4,64,2]], [[0,63,4],[5,59,1],[6,63,2]]
+]
+const hz = (note: number) => 440 * 2 ** ((note - 69) / 12)
+type Cue = 'tap'|'heal'|'buff'|'bolt'|'capture'|'fail'|'summon'|'win'|'lose'|'xp'|'evolve'|'hit'|'step'|'attack'|'pickup'|'open'
+const jingles: Partial<Record<Cue, number[]>> = {
+  tap: [74], open: [67,74], pickup: [76,83], xp: [79,83,86],
+  heal: [67,71,74,79], buff: [57,64,69,76], summon: [59,66,71,74],
+  capture: [67,74,79,83,86], fail: [65,62], win: [67,71,74,79,78,81,79],
+  lose: [67,66,62,59], evolve: [55,62,67,71,74,76,79,83,86,91]
+}
+
+type Voice = OscillatorType | PeriodicWave
+
+/** Safe to construct before the first gesture. Audio never gates gameplay. */
+export class Sound {
+  private ctx?: AudioContext
+  private score!: GainNode
+  private effects!: GainNode
+  private wind!: GainNode
+  private noise!: AudioBuffer
+  private reed!: PeriodicWave
+  private string!: PeriodicWave
+  private music = true
+  private sfx = true
+  private fight = false
+  private timer?: number
+  private phase = 0
+  private next = 0
+  private bird = 0
+  private lastStep = -1
+  private lastHit = -1
+
+  unlock(): void {
+    if (!this.ctx) {
+      if (typeof AudioContext === 'undefined') return
+      try {
+        this.init(new AudioContext({ latencyHint: 'interactive' }))
+      } catch {
+        return
+      }
+    }
+    const ctx = this.ctx
+    if (ctx && ctx.state !== 'running' && !document.hidden && (this.music || this.sfx))
+      void ctx.resume().catch(() => {})
+  }
+
+  set(music: boolean, sfx: boolean): void {
+    this.music = music
+    this.sfx = sfx
+    this.sync()
+  }
+
+  battle(active: boolean): void {
+    if (active === this.fight) return
+    this.fight = active
+    this.phase = 0
+    // Allow the previous harmony to decay into the new downbeat.
+    this.next = (this.ctx?.currentTime ?? 0) + .21
+    this.sync()
+  }
+
+  private init(ctx: AudioContext) {
+    this.ctx = ctx
+    const master = ctx.createGain()
+    master.gain.value = .52
+    master.connect(ctx.destination)
+    // Short, dark stereo echoes give the plucked strings a little space.
+    this.score = ctx.createGain()
+    this.effects = ctx.createGain()
+    this.wind = ctx.createGain()
+    for (const bus of [this.score, this.effects, this.wind]) {
+      bus.gain.value = 0
+      bus.connect(master)
+    }
+    for (const side of [-1, 1]) {
+      const delay = ctx.createDelay()
+      delay.delayTime.value = .161 + side * .038
+      const damp = ctx.createBiquadFilter()
+      damp.frequency.value = 1950
+      const send = ctx.createGain()
+      send.gain.value = .16
+      const pan = ctx.createStereoPanner()
+      pan.pan.value = side * .7
+      this.score.connect(delay)
+      this.effects.connect(delay)
+      delay.connect(damp).connect(send).connect(pan).connect(master)
+      send.connect(delay)
+    }
+    const wave = (harmonics: number[]) =>
+      ctx.createPeriodicWave(new Float32Array(harmonics.length), Float32Array.from(harmonics))
+    this.reed = wave([0,1,.16,.085,.02,.018])
+    this.string = wave([0,1,.46,.24,.14,.08,.04,.018])
+    this.noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate)
+    const data = this.noise.getChannelData(0)
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+    document.addEventListener('visibilitychange', this.sync)
+    this.sync()
+  }
+
+  private sync = () => {
+    const ctx = this.ctx
+    if (!ctx) return
+    const now = ctx.currentTime
+    this.score.gain.setTargetAtTime(this.music ? .76 : 0, now, .05)
+    this.effects.gain.setTargetAtTime(this.sfx ? 1 : 0, now, .012)
+    this.wind.gain.setTargetAtTime(this.sfx && !this.fight ? .6 : 0, now, .22)
+    if (document.hidden || !(this.music || this.sfx)) {
+      window.clearInterval(this.timer)
+      this.timer = undefined
+      void ctx.suspend().catch(() => {})
+    } else if (this.timer === undefined) {
+      void ctx.resume().catch(() => {})
+      this.timer = window.setInterval(this.schedule, 85)
+      this.schedule()
+    }
+  }
+
+  private tone(bus: GainNode, at: number, freq: number, length: number, level: number,
+               voice: Voice = 'sine', attack = .008, end = freq, sustain = 0) {
+    const ctx = this.ctx!
+    const osc = ctx.createOscillator()
+    if (typeof voice === 'string') osc.type = voice as OscillatorType
+    else osc.setPeriodicWave(voice)
+    osc.frequency.setValueAtTime(freq, at)
+    if (end !== freq) osc.frequency.exponentialRampToValueAtTime(end, at + length)
+    const amp = ctx.createGain()
+    amp.gain.setValueAtTime(0, at)
+    amp.gain.linearRampToValueAtTime(level, at + attack)
+    if (sustain) amp.gain.linearRampToValueAtTime(level * .76, at + sustain)
+    amp.gain.exponentialRampToValueAtTime(.0001, at + length)
+    osc.connect(amp).connect(bus)
+    osc.start(at)
+    osc.stop(at + length)
+  }
+
+  private rustle(bus: GainNode, at: number, length: number, freq: number, level: number, rise = .008) {
+    const ctx = this.ctx!
+    const noise = ctx.createBufferSource()
+    noise.buffer = this.noise
+    const filter = ctx.createBiquadFilter()
+    filter.type = 'bandpass'
+    filter.frequency.value = freq
+    filter.Q.value = .73
+    const env = ctx.createGain()
+    env.gain.setValueAtTime(0, at)
+    env.gain.linearRampToValueAtTime(level, at + rise)
+    env.gain.exponentialRampToValueAtTime(.0001, at + length)
+    noise.connect(filter).connect(env).connect(bus)
+    noise.start(at, Math.random() * .4, length)
+  }
+
+  // Schedule against the audio clock so rendering hitches don't change the tempo.
+  private schedule = () => {
+    const now = this.ctx!.currentTime
+    if (this.next < now) this.next = now + .025
+    while (this.next < now + .2) {
+      const step = this.phase % 8
+      const length = 30 / (this.fight ? 124 : 82)
+      if (this.music) this.bar(Math.floor(this.phase / 8), step, this.next, length)
+      if (this.sfx && !this.fight) {
+        if (step % 3 === 0)
+          this.rustle(this.wind, this.next, 1.52, 460 + Math.random() * 400, .065, .68)
+        if (this.bird < this.next) {
+          this.bird = this.next + 6 + Math.random() * 13
+          const pitch = 1320 + Math.random() * 510
+          this.tone(this.wind, this.next, pitch, .18, .018, 'sine', .032, pitch * 1.43)
+          this.tone(this.wind, this.next + .19, pitch * 1.27, .23, .015, 'sine', .03, pitch * .89)
+        }
+      }
+      this.next += length
+      this.phase++
+    }
+  }
+
+  private bar(index: number, step: number, at: number, length: number) {
+    const fast = this.fight
+    const bus = this.score
+    const progression = fast ? chase : valley
+    const n = index % progression.length
+    const chord = chords[progression[n]]
+    const phrase = (fast ? call : song)[n]
+    if (step === 0 || step === 4 || (fast && step === 6)) {
+      const bass = chord[0] + (step === 4 && n % 2 ? 12 : 0)
+      this.tone(bus, at, hz(bass), length * (fast ? 2 : 5), fast ? .133 : .09, this.reed, .028)
+    }
+    const pattern = fast ? [1,2,3,1,2,3,1,2] : n % 2 ? [1,3,2,0,1,2,3,0] : [1,2,3,0,2,0,1,3]
+    const voice = pattern[step]
+    if (voice && (fast || n % 8 !== 7 || step < 3)) {
+      const note = chord[voice] + (!fast && n >= 16 && n < 24 && step % 2 ? 12 : 0)
+      this.tone(bus, at + .008, hz(note), length * (fast ? 2.4 : 4), step % 2 ? .05 : .068, this.string)
+    }
+    for (const [pos, pitch, beats] of phrase) {
+      if (pos !== step) continue
+      const f = hz(pitch)
+      const hold = length * beats * .7
+      this.tone(bus, at, f * .991, hold + .37, fast ? .076 : .059, this.reed, .061, f * 1.005, hold)
+      if (beats > 2) this.tone(bus, at, f * .501, hold + .49, .03, 'triangle', .12, f * .499, hold)
+    }
+    if (fast) {
+      if (step === 0 || step === 3 || step === 6)
+        this.tone(bus, at, 143, .39, step ? .13 : .21, 'sine', .004, 47)
+      if (step === 2 || step === 6) this.rustle(bus, at, .23, 1000, .13)
+      if (step % 2) this.rustle(bus, at, .12, 3400, .036)
+    }
+  }
+
+  play(id: Cue, species = 0): void {
+    if (!this.ctx || !this.sfx || document.hidden) return
+    const at = this.ctx.currentTime + .004
+    const bus = this.effects
+    const line = jingles[id]
+    if (line) {
+      const fanfare = id === 'win' || id === 'lose' || id === 'evolve'
+      const pace = id === 'lose' ? .24 : fanfare ? .137 : .066
+      line.forEach((note, i) => {
+        const start = at + i * pace
+        const quiet = id === 'tap' || id === 'xp'
+        const volume = quiet ? .053 : .1
+        const length = id === 'tap' ? .115 : fanfare ? .86 : .5
+        this.tone(bus, start, hz(note), length, volume, this.reed)
+        this.tone(bus, start, hz(note) * .5, length, volume * .68, 'triangle')
+      })
+      if (id === 'summon' || id === 'heal' || id === 'evolve')
+        this.rustle(bus, at, 1.18, 1230, .116, .2)
+    } else if (id === 'step') {
+      if (at - this.lastStep < .115) return
+      this.lastStep = at
+      this.rustle(bus, at, .14, 640 + Math.random() * 340, .082)
+      this.tone(bus, at, 140 + Math.random() * 24, .083, .04, 'sine', .006, 78)
+    } else if (id === 'hit') {
+      if (at - this.lastHit < .055) return
+      this.lastHit = at
+      this.tone(bus, at, 203, .18, .18, 'triangle', .003, 54)
+      this.rustle(bus, at, .17, 890, .24, .004)
+    } else if (id === 'bolt') {
+      this.tone(bus, at, 1090, .34, .095, 'triangle', .023, 139)
+      this.rustle(bus, at, .35, 2600, .14, .053)
+    } else if (id === 'attack') {
+      const [from, to, filter] = [
+        [230,75,970], [329,587,650], [380,112,1480],
+        [730,1050,2150], [415,196,540], [101,48,325]
+      ][species] ?? [226,93,800]
+      this.rustle(bus, at, .42, filter, .21, .075)
+      this.tone(bus, at, from, .31, .092, this.reed, .04, to)
+    }
+  }
+}

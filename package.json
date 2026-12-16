@@ -1,0 +1,26 @@
+{
+  "name": "wildkin",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 3000",
+    "build": "tsc && vite build && node scripts/offline.mjs",
+    "preview": "vite preview --host 0.0.0.0 --port 3000",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "icons": "node scripts/icons.mjs",
+    "test:art": "node tests/art.mjs",
+    "test:play": "node tests/play.mjs"
+  },
+  "devDependencies": {
+    "@fontsource/crimson-pro": "^5.3.1",
+    "@fontsource/jersey-10": "^5.3.1",
+    "@fontsource/nunito-sans": "^5.3.1",
+    "playwright": "^1.66.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4"
+  },
+  "engines": {
+    "node": "24.x"
+  }
+}
