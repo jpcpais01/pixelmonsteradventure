@@ -45,7 +45,7 @@ Sprite frames are generated on demand and cached. The character and creature rig
 
 ## ElevenLabs soundtrack
 
-The game mixes audio locally with Web Audio. The soundtrack has three instrumental scores, five daytime environments, a night loop, a spatial river layer and 30 one-shot effects including calls and attacks for each species. Music, ambience and effects can be switched independently. The synth supplies a fallback for missing music, ambient beds and core actions. There are no ElevenLabs calls from the PWA or the Vercel build.
+The game mixes audio locally with Web Audio. The soundtrack has three instrumental scores, five daytime environments, a night loop, a spatial river layer and 30 one-shot effects including calls and attacks for each species. Settings has independent 0–100% sliders for music, ambience and sound effects. Tap a speaker to mute or restore the previous volume. Levels are saved locally under `wildkin/audio`, including during battle and before starter selection. The synth supplies a fallback for missing music, ambient beds and core actions. There are no ElevenLabs calls from the PWA or the Vercel build.
 
 Run `npm run audio:plan` to see which files are present and what remains. The briefs live in `scripts/soundtrack.mjs`. Generation and mastering require Node 24, FFmpeg with libmp3lame, and ffprobe.
 
@@ -66,6 +66,7 @@ Run `npm run audio:plan` to see which files are present and what remains. The br
 | `npm run test:meadow` | Development | Check grass recovery for all four actor groups, placement, WebGL errors and population. |
 | `npm run test:motion` | Development | Check the companion on straight paths and turns across five refresh rates, including bridge and collision tests. |
 | `npm run test:play` | Production preview | Recruit a companion, reload offline, cross the river and test touch controls. |
+| `npm run test:volume` | Production preview | Verify slider gain, mute restore, touch and keyboard controls and saved preferences. |
 | `npm run test:audio` | Production preview with all 40 MP3s | Decode the full bank offline and check scene changes, combat and mute controls. |
 | `node tests/team.mjs` | Production preview | Exercise a three-on-three encounter from a seeded test save. |
 | `node scripts/capture.mjs` | Production preview | Capture the village and bridge directly at 3840 × 2160. |

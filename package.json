@@ -16,6 +16,7 @@
     "audio:plan": "node scripts/elevenlabs.mjs plan",
     "audio:generate": "node --use-env-proxy --env-file-if-exists=.env.local scripts/elevenlabs.mjs generate",
     "audio:import": "node scripts/elevenlabs.mjs import",
+    "test:volume": "node tests/volume.mjs",
     "test:audio": "node tests/soundbank.mjs",
     "audio:remaster": "node scripts/elevenlabs.mjs remaster"
   },

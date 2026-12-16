@@ -347,3 +347,34 @@ kbd{font:700 13px 'Nunito Sans',sans-serif;border:1px solid #e4d6ae88;border-rad
  .atlas{grid-column:1;grid-row:1/3;line-height:0}
  .legend p{flex-direction:column;align-items:start;gap:9px;width:fit-content;margin:0 auto 30px}
 }
+
+/* Sound mixer */
+.mixer{margin:0 2% 12px;padding:4px 14px;border:1px solid #57636a;border-radius:8px;background:#0a1422a8;box-shadow:inset 0 2px 6px #03081673}
+.volume-row{display:grid;grid-template-columns:44px 1fr auto;grid-template-rows:24px 32px;align-items:center;text-align:left;column-gap:12px;padding:8px 0 2px}
+.volume-row+.volume-row{border-top:1px solid #b0bfce33}
+.volume-row label{font-size:16px;cursor:pointer}
+.volume-row output{color:var(--gold);font-variant-numeric:tabular-nums}
+.panel .volume-row button.mute{grid-row:1/3;padding:0;margin:0 0 6px;color:#ffdd91;border-color:#ac8b59;background:linear-gradient(#364552,#1e2936);box-shadow:inset 0 0 0 2px #121e2c,0 2px 2px #090e17}
+.mute svg{width:24px;height:24px}
+.mute[aria-pressed=false] .cross,.mute[aria-pressed=true] .waves{display:none}
+.panel .volume-row button.mute[aria-pressed=true]{color:#b4c0cd;background:#202c3b;border-color:#536278}
+.volume-row input{
+  grid-column:2/4;width:100%;margin:0;min-width:0;height:36px;border:0;cursor:pointer;touch-action:pan-y;
+  appearance:none;-webkit-appearance:none;outline-offset:1px;border-radius:4px;
+  background:linear-gradient(to right,#f5c769 var(--level),#354657 var(--level)) center / calc(100% - 14px) 7px no-repeat,
+    linear-gradient(#060b17,#263648) center / calc(100% - 10px) 11px no-repeat;
+  --thumb:linear-gradient(#fff5c3 0 23%,#f2bf59 23% 77%,#cd8c37 77%);
+}
+.volume-row input:focus-visible{outline:2px solid #ffdf99}
+.volume-row input::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:18px;height:22px;border-radius:4px;background:var(--thumb);border:2px solid #392819;box-shadow:0 0 0 1px #ffda84,0 2px 4px #0009}
+.volume-row input::-moz-range-thumb{box-sizing:border-box;width:18px;height:22px;border-radius:4px;background:var(--thumb);border:2px solid #392819;box-shadow:0 0 0 1px #ffda84,0 2px 4px #0009}
+@media (max-width:380px){
+  .mixer{padding:3px 9px}
+  .volume-row{column-gap:9px}
+  .volume-row label,.volume-row output{font-size:14px}
+}
+@media (max-height:650px){
+  .panel:has(.mixer) h2{margin-bottom:10px;font-size:26px}
+  .panel:has(.mixer) p{font-size:13px;margin:6px auto 10px}
+  .volume-row{padding:4px 0 0}
+}

@@ -1,4 +1,9 @@
 import {Soundbank} from './soundbank'
+
+export const channels=['music','ambience','sfx'] as const
+export type Channel=typeof channels[number]
+const settingsKey='wildkin/audio'
+
 // Notes are MIDI pitches. Each bar starts with the bass and three upper voices.
 // The melody is a separate line of [eighth, pitch, length in eighths] phrases.
 type Phrase = [number, number, number][]
@@ -95,11 +100,49 @@ export class Sound {
       void ctx.resume().catch(() => {})
   }
 
-  set(music: boolean, sfx: boolean, ambience: boolean): void {
-    this.ambience=ambience
-    this.music = music
-    this.sfx = sfx
+  // Keep the last audible level for one-tap unmute. The old mix is 100%.
+  private levels={music:100,ambience:100,sfx:100}
+
+  restore(defaults:Record<Channel,boolean>){
+    let saved:Partial<Record<Channel,{level:number,enabled:boolean}>>={}
+    try{saved=JSON.parse(localStorage.getItem(settingsKey)??'{}')??{}}catch{}
+    for(const channel of channels){
+      const entry=saved[channel]
+      this[channel]=typeof entry?.enabled==='boolean'?entry.enabled:defaults[channel]
+      if(entry&&Number.isInteger(entry.level)&&entry.level>0&&entry.level<=100)
+        this.levels[channel]=entry.level
+    }
     this.sync()
+  }
+
+  remember(){
+    // Audio preferences are independent of checkpoints and party state.
+    const entries=channels.map(key=>[key,{level:this.levels[key],enabled:this[key]}])
+    try{localStorage.setItem(settingsKey,JSON.stringify(Object.fromEntries(entries)))}catch{}
+  }
+
+  volume(key:Channel){return this[key]?this.levels[key]:0}
+
+  toggle(key:Channel){
+    this.setVolume(key,this[key]?0:this.levels[key])
+  }
+
+  setVolume(key:Channel,percent:number){
+    const value=Math.max(0,Math.min(100,Math.round(percent)))
+    if(!Number.isFinite(value)||this.volume(key)===value)return
+    const enabled=value>0,changed=enabled!==this[key]
+    this[key]=enabled
+    if(enabled)this.levels[key]=value
+    if(changed)this.sync()
+    else this.adjust(key)
+  }
+
+  private adjust(key:Channel){
+    if(!this.ctx)return
+    const bus=key==='music'?this.score:key==='ambience'?this.wind:this.effects
+    const base=key==='music'?.76:key==='ambience'?(this.fight?.16:.64):1
+    const gain=base*this.volume(key)/100
+    bus.gain.setTargetAtTime(gain,this.ctx.currentTime,.018)
   }
 
   battle(active: boolean): void {
@@ -160,10 +203,7 @@ export class Sound {
   private sync = () => {
     const ctx = this.ctx
     if (!ctx) return
-    const now = ctx.currentTime
-    this.score.gain.setTargetAtTime(this.music ? .76 : 0, now, .05)
-    this.effects.gain.setTargetAtTime(this.sfx ? 1 : 0, now, .012)
-    this.wind.gain.setTargetAtTime(this.ambience ? (this.fight ? .16 : .64) : 0, now, .22)
+    for(const key of channels)this.adjust(key)
     this.samples?.update(this.music,this.ambience,this.fight)
     if(this.sfx)this.samples?.warm()
     if (document.hidden || !(this.music || this.sfx || this.ambience)) {

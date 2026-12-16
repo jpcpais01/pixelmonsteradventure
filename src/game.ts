@@ -70,7 +70,7 @@ export class Game{
       if(data?.party?.length)this.save={...this.save,...data,ambience:data.ambience??data.sfx??true}
     }catch{}
     Object.assign(this.hero,nearby(this.world,this.save.pos))
-    this.sound.set(this.save.music,this.save.sfx,this.save.ambience)
+    this.sound.restore(this.save)
     this.updateSoundscape()
     this.resetPet()
     const wanderSeed=random(480)

@@ -1,3 +1,4 @@
+import {channels,type Channel} from './audio'
 import {Minimap} from './minimap'
 import {Game,starters,moves,places} from './game'
 import {Renderer,portrait} from './render'
@@ -16,6 +17,21 @@ const title=(m:Mon)=>`<span class="row"><strong>${nameOf(m)}</strong><small>Lv. 
 const movesText=['Mend','Rally','Bolt','Link']
 const skillCopy=['Heal your party by 35%','Raise attack and speed for 6s','Strike the marked enemy','Link a wild creature to your team']
 const typeIcon=(id:number)=>icon(species[id].type.toLowerCase())
+const channelLabels={music:'Music',ambience:'Ambience',sfx:'Sound effects'}
+function volumeRow(g:Game,key:Channel){
+  const level=g.sound.volume(key),label=channelLabels[key]
+  return `<div class="volume-row" style="--level:${level}%">
+    <button class="mute" data-do="${key}" aria-label="Mute ${label.toLowerCase()}" aria-pressed="${!level}">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+        <path d="M2 9h4V7h2V5h2V3h2v18h-2v-2H8v-2H6v-2H2z"/>
+        <path class="waves" d="M14 8h2v2h2v4h-2v2h-2v-2h2v-4h-2zm4-4h2v3h2v3h1v4h-1v3h-2v3h-2v-3h2V7h-2z"/>
+        <path class="cross" fill="none" stroke="currentColor" stroke-width="2.5" d="M15 8l8 8m0-8-8 8"/>
+      </svg>
+    </button>
+    <label for="volume-${key}">${label}</label><output for="volume-${key}">${level}%</output>
+    <input id="volume-${key}" type="range" min="0" max="100" step="1" value="${level}" data-volume="${key}" aria-valuetext="${level}%">
+  </div>`
+}
 function drawIcons(el:HTMLElement){
   for(const node of el.querySelectorAll<HTMLElement>('[data-pic]')){
     const name=node.dataset.pic!
@@ -103,7 +119,31 @@ export class UI{
       else if(e.target===this.modal)this.close()
     }
     this.hud.onclick=click;this.modal.onclick=click
+    this.modal.oninput=e=>{
+      const input=e.target as HTMLInputElement
+      const key=input.dataset.volume as Channel|undefined
+      if(!key)return
+      g.sound.setVolume(key,input.valueAsNumber)
+      this.showVolume(key)
+    }
+    this.modal.onchange=e=>{
+      const key=(e.target as HTMLInputElement).dataset.volume
+      if(!key)return
+      g.sound.remember()
+      if(key==='sfx')g.sound.play('tap')
+    }
     this.draw()
+  }
+  private showVolume(key:Channel){
+    // Update in place to keep focus and pointer capture throughout a drag.
+    const level=this.g.sound.volume(key)
+    const input=this.modal.querySelector<HTMLInputElement>('#volume-'+key)!
+    const row=input.parentElement!
+    row.style.setProperty('--level',level+'%')
+    row.querySelector('output')!.value=level+'%'
+    row.querySelector('button')!.setAttribute('aria-pressed',String(!level))
+    input.value=String(level)
+    input.setAttribute('aria-valuetext',level+'%')
   }
   draw(){
     const g=this.g
@@ -242,7 +282,8 @@ export class UI{
         ${g.starter?'Choose a companion to start exploring.':g.fight?'':'Tap the map to travel.'}</div>`;break
       case 'settings':
         heading='Settings'
-        body=`<div class="prefs">${[['music','Music',s.music],['ambience','Ambience',s.ambience],['sfx','Sound effects',s.sfx],['closeView','Close camera (Z)',s.close],['low','Reduced effects',s.low]].map(([k,l,v])=>btn(String(k),l+'<span>'+(v?'On':'Off')+'</span>')).join('')}</div>
+        body=`<div class="mixer">${channels.map(key=>volumeRow(g,key)).join('')}</div>
+        <div class="prefs">${[['closeView','Close camera (Z)',s.close],['low','Reduced effects',s.low]].map(([k,l,v])=>btn(String(k),l+'<span>'+(v?'On':'Off')+'</span>')).join('')}</div>
         <p>Move with WASD, arrows or touch. Hold Shift to angle a keyboard step 22.5° clockwise. Press E to interact, C for companions and 1–4 for spells. The close camera applies while exploring.</p>
         <p>Progress saves on this device.</p>${btn('guide','How to play')}${btn('close','Resume','primary')}`;break
       case 'encounter':{
@@ -295,8 +336,14 @@ export class UI{
       if(g.team.includes(i))g.team=g.team.filter(n=>n!==i)
       else if(g.team.length<3)g.team.push(i)
       else g.notify('Three companions already selected')
-    }else if(action==='music'||action==='ambience'||action==='sfx'||action==='low'){
-      s[action]=!s[action];g.sound.set(s.music,s.sfx,s.ambience)
+    }else if(action==='music'||action==='ambience'||action==='sfx'){
+      g.sound.toggle(action)
+      g.sound.remember()
+      this.showVolume(action)
+      g.sound.play('tap')
+      return
+    }else if(action==='low'){
+      s.low=!s.low
     }else{
       if(action==='party'&&g.starter)return
       g.detail=0;return g.paneTo(action)

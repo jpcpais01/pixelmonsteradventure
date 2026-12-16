@@ -55,6 +55,7 @@ r.view.onpointerup=e=>{
 window.onkeydown=e=>{
   if(e.metaKey||e.ctrlKey||e.altKey||e.key==='Tab')return
   const k=e.key.toLowerCase()
+  if(e.target instanceof HTMLInputElement&&e.target.type==='range'&&k!=='escape')return
   if(e.target instanceof HTMLButtonElement&&(k==='enter'||k===' '))return
   if(k.startsWith('arrow')||k===' ')e.preventDefault()
   if(e.repeat)return
