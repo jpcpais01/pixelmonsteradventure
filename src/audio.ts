@@ -1,3 +1,4 @@
+import {Soundbank} from './soundbank'
 // Notes are MIDI pitches. Each bar starts with the bass and three upper voices.
 // The melody is a separate line of [eighth, pitch, length in eighths] phrases.
 type Phrase = [number, number, number][]
@@ -41,7 +42,7 @@ const call: Phrase[] = [
   [[0,71,3],[3,67,1],[4,64,2]], [[0,63,4],[5,59,1],[6,63,2]]
 ]
 const hz = (note: number) => 440 * 2 ** ((note - 69) / 12)
-type Cue = 'tap'|'heal'|'buff'|'bolt'|'capture'|'fail'|'summon'|'win'|'lose'|'xp'|'evolve'|'hit'|'step'|'attack'|'pickup'|'open'
+type Cue = 'call'|'step-wood'|'link'|'dodge'|'tap'|'heal'|'buff'|'bolt'|'capture'|'fail'|'summon'|'win'|'lose'|'xp'|'evolve'|'hit'|'step'|'attack'|'pickup'|'open'
 const jingles: Partial<Record<Cue, number[]>> = {
   tap: [74], open: [67,74], pickup: [76,83], xp: [79,83,86],
   heal: [67,71,74,79], buff: [57,64,69,76], summon: [59,66,71,74],
@@ -54,6 +55,16 @@ type Voice = OscillatorType | PeriodicWave
 /** Safe to construct before the first gesture. Audio never gates gameplay. */
 export class Sound {
   private ctx?: AudioContext
+  private samples?: Soundbank
+  private ambience=true
+  private environment:[number,boolean,number,number]=[0,false,300,0]
+
+  // Distance is measured from the nearest bank, not the river centre.
+  scene(area:number,night:boolean,riverDistance:number,side:number){
+    this.environment=[area,night,riverDistance,side]
+    this.samples?.position(...this.environment)
+    this.samples?.update(this.music,this.ambience,this.fight)
+  }
   private score!: GainNode
   private effects!: GainNode
   private wind!: GainNode
@@ -80,11 +91,12 @@ export class Sound {
       }
     }
     const ctx = this.ctx
-    if (ctx && ctx.state !== 'running' && !document.hidden && (this.music || this.sfx))
+    if (ctx && ctx.state !== 'running' && !document.hidden && (this.music || this.sfx || this.ambience))
       void ctx.resume().catch(() => {})
   }
 
-  set(music: boolean, sfx: boolean): void {
+  set(music: boolean, sfx: boolean, ambience: boolean): void {
+    this.ambience=ambience
     this.music = music
     this.sfx = sfx
     this.sync()
@@ -103,7 +115,13 @@ export class Sound {
     this.ctx = ctx
     const master = ctx.createGain()
     master.gain.value = .52
-    master.connect(ctx.destination)
+    const limiter=ctx.createDynamicsCompressor()
+    limiter.threshold.value=-8
+    limiter.ratio.value=8
+    limiter.knee.value=6
+    limiter.attack.value=.004
+    limiter.release.value=.15
+    master.connect(limiter).connect(ctx.destination)
     // Short, dark stereo echoes give the plucked strings a little space.
     this.score = ctx.createGain()
     this.effects = ctx.createGain()
@@ -133,6 +151,8 @@ export class Sound {
     this.noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate)
     const data = this.noise.getChannelData(0)
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+    this.samples=new Soundbank(ctx,this.score,this.effects,this.wind)
+    this.samples.position(...this.environment)
     document.addEventListener('visibilitychange', this.sync)
     this.sync()
   }
@@ -143,8 +163,10 @@ export class Sound {
     const now = ctx.currentTime
     this.score.gain.setTargetAtTime(this.music ? .76 : 0, now, .05)
     this.effects.gain.setTargetAtTime(this.sfx ? 1 : 0, now, .012)
-    this.wind.gain.setTargetAtTime(this.sfx && !this.fight ? .6 : 0, now, .22)
-    if (document.hidden || !(this.music || this.sfx)) {
+    this.wind.gain.setTargetAtTime(this.ambience ? (this.fight ? .16 : .64) : 0, now, .22)
+    this.samples?.update(this.music,this.ambience,this.fight)
+    if(this.sfx)this.samples?.warm()
+    if (document.hidden || !(this.music || this.sfx || this.ambience)) {
       window.clearInterval(this.timer)
       this.timer = undefined
       void ctx.suspend().catch(() => {})
@@ -196,8 +218,8 @@ export class Sound {
     while (this.next < now + .2) {
       const step = this.phase % 8
       const length = 30 / (this.fight ? 124 : 82)
-      if (this.music) this.bar(Math.floor(this.phase / 8), step, this.next, length)
-      if (this.sfx && !this.fight) {
+      if (this.music && !this.samples?.hasScore) this.bar(Math.floor(this.phase / 8), step, this.next, length)
+      if (this.ambience && !this.fight && !this.samples?.hasArea) {
         if (step % 3 === 0)
           this.rustle(this.wind, this.next, 1.52, 460 + Math.random() * 400, .065, .68)
         if (this.bird < this.next) {
@@ -244,9 +266,24 @@ export class Sound {
     }
   }
 
-  play(id: Cue, species = 0): void {
+  play(id: Cue, species = 0, pan = 0, delay = 0): void {
     if (!this.ctx || !this.sfx || document.hidden) return
-    const at = this.ctx.currentTime + .004
+    const at = this.ctx.currentTime + .004 + delay
+    if(id==='step'||id==='step-wood'){
+      if(at-this.lastStep<.115)return
+      this.lastStep=at
+    }
+    if(id==='hit'){
+      if(at-this.lastHit<.055)return
+      this.lastHit=at
+    }
+    const key=id==='attack'||id==='call'?id+'-'+species:id
+    if(this.samples?.play(key,pan,delay))return
+    if(id==='step-wood')id='step'
+    if(id==='dodge'||id==='link'){
+      this.rustle(this.effects,at,.23,id==='link'?1850:740,.12)
+      return
+    }
     const bus = this.effects
     const line = jingles[id]
     if (line) {
@@ -263,13 +300,9 @@ export class Sound {
       if (id === 'summon' || id === 'heal' || id === 'evolve')
         this.rustle(bus, at, 1.18, 1230, .116, .2)
     } else if (id === 'step') {
-      if (at - this.lastStep < .115) return
-      this.lastStep = at
       this.rustle(bus, at, .14, 640 + Math.random() * 340, .082)
       this.tone(bus, at, 140 + Math.random() * 24, .083, .04, 'sine', .006, 78)
     } else if (id === 'hit') {
-      if (at - this.lastHit < .055) return
-      this.lastHit = at
       this.tone(bus, at, 203, .18, .18, 'triangle', .003, 54)
       this.rustle(bus, at, .17, 890, .24, .004)
     } else if (id === 'bolt') {

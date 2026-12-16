@@ -179,7 +179,7 @@ export class UI{
       case 'map':heading='Willow Vale';body=`<div class="atlas"></div><p>Blue marks your position. Red marks wild creatures.</p>${g.starter?'Choose a companion to start exploring.':g.fight?'':'Tap the map to travel.'}`;break
       case 'settings':
         heading='Settings'
-        body=`<div class="prefs">${[['music','Music',s.music],['sfx','Sound effects',s.sfx],['closeView','Close camera (Z)',s.close],['low','Reduced effects',s.low]].map(([k,l,v])=>btn(String(k),l+'<span>'+(v?'On':'Off')+'</span>')).join('')}</div>
+        body=`<div class="prefs">${[['music','Music',s.music],['ambience','Ambience',s.ambience],['sfx','Sound effects',s.sfx],['closeView','Close camera (Z)',s.close],['low','Reduced effects',s.low]].map(([k,l,v])=>btn(String(k),l+'<span>'+(v?'On':'Off')+'</span>')).join('')}</div>
         <p>Move with WASD, arrows or touch. Hold Shift to angle a keyboard step 22.5° clockwise. Press E to interact, C for companions and 1–4 for spells. The close camera applies while exploring.</p>
         <p>Progress saves on this device.</p>${btn('guide','How to play')}${btn('close','Resume','primary')}`;break
       case 'encounter':{
@@ -222,8 +222,8 @@ export class UI{
       if(g.team.includes(i))g.team=g.team.filter(n=>n!==i)
       else if(g.team.length<3)g.team.push(i)
       else g.notify('Three companions already selected')
-    }else if(action==='music'||action==='sfx'||action==='low'){
-      s[action]=!s[action];g.sound.set(s.music,s.sfx)
+    }else if(action==='music'||action==='ambience'||action==='sfx'||action==='low'){
+      s[action]=!s[action];g.sound.set(s.music,s.sfx,s.ambience)
     }else{
       if(action==='party'&&g.starter)return
       g.detail=0;return g.paneTo(action)

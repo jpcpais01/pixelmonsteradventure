@@ -38,11 +38,22 @@ Progress lives in the current browser's local storage under `wildkin/1`. Changin
 
 The game draws its pixel art in code. The layered renderer uses a WebGL height field, buildings, foliage and bridges, with Canvas 2D for actors and effects. The river shader uses depth-dependent absorption, underwater detail, displaced reflections, surface highlights and projected shadows. It approximates water volume. Canvas-only mode provides a flat map when WebGL is unavailable.
 
-Sprite frames are generated on demand and cached. The character and creature rigs use nine facing views with mirrored side angles for 16 headings. Attacks are rasterized at 16 angles. Portraits use their own artwork. Music and effects are synthesized with Web Audio. Fonts are bundled locally through Fontsource.
+Sprite frames are generated on demand and cached. The character and creature rigs use nine facing views with mirrored side angles for 16 headings. Attacks are rasterized at 16 angles. Portraits use their own artwork. Fonts are bundled locally through Fontsource.
+
+## ElevenLabs soundtrack
+
+The game mixes audio locally with Web Audio. The soundtrack has three instrumental scores, five daytime environments, a night loop, a spatial river layer and 30 one-shot effects including calls and attacks for each species. Music, ambience and effects can be switched independently. The synth supplies a fallback for missing music, ambient beds and core actions. There are no ElevenLabs calls from the PWA or the Vercel build.
+
+Run `npm run audio:plan` to see which files are present and what remains. The briefs live in `scripts/soundtrack.mjs`. Generation and mastering require Node 24, FFmpeg with libmp3lame, and ffprobe.
+
+1. For new recordings, configure a private `ELEVENLABS_API_KEY` environment secret with Music Generation and Sound Effects permissions for `api.elevenlabs.io`. Never use a `VITE_` prefix or commit the key. Local authoring also supports a Git-ignored `.env.local`.
+2. Run `npm run audio:generate -- tap` to generate one sound or `npm run audio:generate` to produce the remaining set. These commands consume ElevenLabs credits. Existing masters and downloaded originals are reused. After an interrupted request, check provider history for a completed recording before resuming.
+3. For existing ElevenLabs files, place the MP3 originals in `audio-input/`, named by cue ID (for example `river.mp3`). Run `npm run audio:import` to master them without making network calls.
+4. Check the mix in the game and run `npm run build`. Vite hashes the masters in `src/sounds/`, and the service worker caches them for offline playback. Commit only the finished MP3s for release. Keep originals and credentials private.
 
 ## Verification and captures
 
-`npm test` runs the combat and heading checks. Browser tests use Playwright with Chromium at `/usr/bin/chromium`. Set `CHROMIUM` to override the executable. For browser tests, run the corresponding server in another terminal first.
+`npm test` runs the combat, heading and audio request checks. Browser tests use Playwright with Chromium at `/usr/bin/chromium`. Set `CHROMIUM` to override the executable. For browser tests, run the corresponding server in another terminal first.
 
 | Command | Server | Purpose |
 | --- | --- | --- |
@@ -50,6 +61,7 @@ Sprite frames are generated on demand and cached. The character and creature rig
 | `npm run icons` | Development | Rebuild the install icons from the Link artwork before building. |
 | `node scripts/field-guide.mjs` | Development | Draw the 4K portrait and sprite reference sheet. |
 | `npm run test:play` | Production preview | Recruit a companion, reload offline, cross the river and test touch controls. |
+| `npm run test:audio` | Production preview with all 40 MP3s | Decode the full bank offline and check scene changes, combat and mute controls. |
 | `node tests/team.mjs` | Production preview | Exercise a three-on-three encounter from a seeded test save. |
 | `node scripts/capture.mjs` | Production preview | Capture the village and bridge directly at 3840 × 2160. |
 

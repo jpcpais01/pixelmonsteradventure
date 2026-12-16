@@ -25,7 +25,7 @@ const habitats=[
   [124,-357,3,5,2],[-556,-518,4,4,5],[-788,-391,4,0,3,5],[579,-398,4,4,5,3],[816,-550,5,4,5,1]
 ]
 export type Wild=Point&{mon:Mon,home:Point,angle:number,group:number,away:number,moving:boolean,timer:number}
-type Save={party:Mon[],pos:Point,coins:number,potions:number,wins:number,music:boolean,sfx:boolean,time:number,close:boolean,low:boolean,loot:number[],defeated:number[]}
+type Save={party:Mon[],pos:Point,coins:number,potions:number,wins:number,music:boolean,ambience:boolean,sfx:boolean,time:number,close:boolean,low:boolean,loot:number[],defeated:number[]}
 export type Effect={kind:string,source:Point,target:Point,age:number,life:number,id:number,label?:string,special?:boolean}
 export const saveKey='wildkin/1'
 export class Game{
@@ -35,7 +35,7 @@ export class Game{
   time=0
   hero={x:0,y:0,angle:Math.PI/2,moving:false}
   pet={...this.hero}
-  save:Save={party:[],pos:{x:0,y:0},coins:60,potions:3,wins:0,music:true,sfx:true,time:0,close:false,low:false,loot:[],defeated:[]}
+  save:Save={party:[],pos:{x:0,y:0},coins:60,potions:3,wins:0,music:true,ambience:true,sfx:true,time:0,close:false,low:false,loot:[],defeated:[]}
   keys=new Set<string>()
   path:Point[]=[]
   stick={x:0,y:0}
@@ -64,10 +64,11 @@ export class Game{
   constructor(){
     try{
       const data=JSON.parse(localStorage.getItem(saveKey)||'null')
-      if(data?.party?.length)this.save={...this.save,...data}
+      if(data?.party?.length)this.save={...this.save,...data,ambience:data.ambience??data.sfx??true}
     }catch{}
     Object.assign(this.hero,nearby(this.world,this.save.pos))
-    this.sound.set(this.save.music,this.save.sfx)
+    this.sound.set(this.save.music,this.save.sfx,this.save.ambience)
+    this.updateSoundscape()
     this.resetPet()
     const rand=random(480)
     habitats.forEach(([x,y,level,...ids],group)=>{
@@ -80,6 +81,13 @@ export class Game{
       const x=rand()*1660-830,y=rand()*1100-550
       if(this.world.walkable(x,y)&&Math.abs(x-river(y))>width(y)+19)this.loot.push({x,y})
     }
+  }
+  private nextSoundscape=0
+  private updateSoundscape(){
+    const hour=(this.save.time/24+9)%24
+    const offset=river(this.hero.y)-this.hero.x
+    this.sound.scene(this.area,hour>=18||hour<6,Math.abs(offset)-width(this.hero.y),offset)
+    this.nextSoundscape=this.time+.16
   }
   get party(){return this.save.party}
   get starter(){return !this.party.length}
@@ -102,6 +110,7 @@ export class Game{
     Object.assign(this.pet,starters[this.selected])
     this.trail=[{x:this.hero.x+(this.selected===0?-37:37),y:this.hero.y+5}]
     this.sound.play('summon')
+    this.sound.play('call',this.party[0].id,0,.54)
     for(let a of starters)this.fx('summon',a,a,1,a.mon.id)
     this.persist();this.render()
     this.notify(nameOf(this.party[0])+' joined you · Tap a wild creature to meet it')
@@ -114,7 +123,7 @@ export class Game{
   lead(i:number){
     if(this.party[i].hp<=0)return this.notify('Use a potion first')
     const m=this.party.splice(i,1)[0];this.party.unshift(m);this.detail=0
-    this.sound.play('summon');this.fx('summon',this.pet,this.pet,.8,m.id)
+    this.sound.play('summon');this.sound.play('call',m.id,0,.44);this.fx('summon',this.pet,this.pet,.8,m.id)
     this.persist();this.paneTo()
   }
   healAll(){for(const m of this.party)m.hp=stats(m).hp;this.persist();this.sound.play('heal');this.paneTo();this.notify('All companions restored')}
@@ -141,7 +150,7 @@ export class Game{
       const w=target as Wild
       if(w.away)return
       this.group=this.wild.filter(other=>other.group===w.group)
-      this.team=[0];this.detail=this.group.indexOf(w);this.paneTo('encounter')
+      this.team=[0];this.detail=this.group.indexOf(w);this.paneTo('encounter');this.sound.play('call',w.mon.id,0,.16)
     }else{
       const place=places.find(p=>p===target)
       if(place)this.paneTo(place.panel)
@@ -180,6 +189,7 @@ export class Game{
     if(move==='link'){
       const m=this.target.mon
       if(!m.hp)return
+      this.sound.play('link')
       if(Math.random()*100<this.odds){
         this.fx('summon',this.target,this.target,.7,m.id)
         this.fx('link',this.target,this.hero,.55,m.id)
@@ -191,9 +201,9 @@ export class Game{
           this.party.push({...m,hp:stats(m).hp})
           this.captureLog.push(nameOf(m)+' joined your team')
         }
-        m.hp=0;this.notify(this.captureLog.at(-1)!);this.sound.play('capture')
+        m.hp=0;this.notify(this.captureLog.at(-1)!);this.sound.play('capture',0,0,.29)
       }else{
-        this.sound.play('fail');this.notify('Link slipped · Weaken it first')
+        this.sound.play('fail',0,0,.25);this.notify('Link slipped · Weaken it first')
         this.fx('link',this.hero,this.target,.4,m.id)
       }
     }else{
@@ -208,13 +218,15 @@ export class Game{
   }
   combatFX(e:CombatEvent){
     const {kind,source,target,amount,critical,duration,special}=e
+    const pan=(a:Point)=>((a.x-this.hero.x)*cs-(a.y-this.hero.y)*sn)/185
+    if(kind==='dodge')this.sound.play('dodge',0,pan(target))
     if(kind==='attack'||kind==='bolt'){
       this.fx(kind,kind==='bolt'?this.hero:source,target,Math.max(duration,.18),source.mon.id,'',special)
-      if(kind==='attack')this.sound.play('attack',source.mon.id)
+      if(kind==='attack')this.sound.play('attack',source.mon.id,pan(source))
     }else{
       const text=kind==='damage'?(critical?'Crit! ':'')+amount:kind==='dodge'?'Dodge':kind==='heal'?'+'+amount:kind==='buff'?'Power up':''
       this.fx(kind,source,target,.72,source.mon.id,text,critical)
-      if(kind==='damage'){this.shake=critical?.16:.06;this.sound.play('hit')}
+      if(kind==='damage'){this.shake=critical?.16:.06;this.sound.play('hit',0,pan(target))}
     }
   }
   endIn=0
@@ -239,6 +251,7 @@ export class Game{
         else if(m.level>old){rewards.push(nameOf(m)+' reached Lv. '+m.level);gained=Math.max(1,gained)}
       }
       this.sound.play(gained===2?'evolve':'win')
+      if(gained===1)this.sound.play('xp',0,0,1.55)
       this.save.coins+=10*this.group.length
       this.result=['+'+xp+' XP per fighter   ·   +'+10*this.group.length+' coins',...this.captureLog,...rewards].join('\n')
       this.fx('summon',this.hero,this.hero,1,this.party[0].id)
@@ -258,6 +271,7 @@ export class Game{
     if(this.pane)return
     this.time+=dt
     this.save.time+=dt
+    if(this.time>=this.nextSoundscape)this.updateSoundscape()
     this.shake=Math.max(0,this.shake-dt)
     for(let i=this.effects.length-1;i>=0;i--){
       const e=this.effects[i];e.age+=dt;if(e.age>e.life)this.effects.splice(i,1)
@@ -304,7 +318,10 @@ export class Game{
       else if(Math.abs(dx)>.001&&can(x,hero.y)){hero.x=x;hero.moving=true}
       else if(Math.abs(dy)>.001&&can(hero.x,y)){hero.y=y;hero.moving=true}
       else this.path=[]
-      if(this.time-this.lastStep>.27&&hero.moving){this.sound.play('step');this.lastStep=this.time}
+      if(this.time-this.lastStep>.27&&hero.moving){
+        const deck=spans.some(a=>Math.abs(a.x-hero.x)<85&&Math.abs(a.y-hero.y)<33)
+        this.sound.play(deck?'step-wood':'step');this.lastStep=this.time
+      }
       if(!this.trail.length||dist(this.trail.at(-1)!,hero)>5)this.trail.push({x:hero.x,y:hero.y})
     }
     if(this.pending){

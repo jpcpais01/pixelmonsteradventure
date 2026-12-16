@@ -1,0 +1,1 @@
+MP3 masters in this directory are bundled into the offline game by Vite. File names match the cue IDs in `scripts/soundtrack.mjs`. See the root README for generation and import. Never put API keys or .env files in this directory.
