@@ -75,6 +75,8 @@ There are 126 wild creatures in 67 groups. Grounded grass clumps in each biome r
 
 The three keeper classes and all 18 creature forms use articulated meshes in `src/actors`. Each model has its own joints, motion and materials. The GPU transforms indexed geometry with one joint per vertex. Grounded strides follow distance travelled, flying companions keep beating their wings while hovering, and a short local pose blend smooths transitions. Gale and the rider share a skeleton and depth buffer during flight.
 
+The keeper's running cycle in `src/runner.ts` drives both the articulated rig and the sprite fallback. Each step covers 36.8 world units. The heel and toe act as pivots during contact, and the knees solve toward each boot as the hips shift. Footsteps and dust use the same distance clock.
+
 The renderer batches visible poses into a nearest-filtered atlas with a fixed 256 × 256 cell per actor. At two samples per world unit, the model keeps the same pixel grid through camera movement and zoom. A height map aligned to the sun supplies moving ground shadows and self-shadowing. The ink pass uses normals, depth samples, neighbouring actors and six-tone material ramps to draw contact shading, metal highlights and coloured contours. Buildings and foliage use the existing world depth and fade rules. If WebGL 2 is unavailable or its context is lost, the original 16-direction sprites take over.
 
 Combat uses a fixed 60 Hz simulation, interpolated positions, and 16-direction art for all 27 techniques. Portraits use their own artwork. Fonts are bundled locally through Fontsource.
@@ -92,7 +94,7 @@ Run `npm run audio:plan` to see which files are present and what remains. The br
 
 ## Verification and captures
 
-`npm test` runs the frame pacing, combat, heading and audio request checks. Browser tests use Playwright with Chromium at `/usr/bin/chromium`. Set `CHROMIUM` to override the executable. For browser tests, run the corresponding server in another terminal first.
+`npm test` runs the frame pacing, running gait, combat, heading and audio request checks. Browser tests use Playwright with Chromium at `/usr/bin/chromium`. Set `CHROMIUM` to override the executable. For browser tests, run the corresponding server in another terminal first.
 
 | Command | Server | Purpose |
 | --- | --- | --- |

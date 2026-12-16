@@ -1,8 +1,9 @@
+import {runningBody,runningLeg,solveLeg} from '../runner'
 import type {Gear} from '../gear'
 import {defaultCharacter, type Character} from '../progression'
 import {HAIR_RAMPS, SKIN_RAMPS, SCARF_RAMPS} from '../characterArt'
 import {castPose} from '../casting'
-import type {Rig,Bone,Motion} from './rig'
+import type {Rig,Bone,Motion,Transition} from './rig'
 import {wardrobe} from './keeperGear'
 
 const sides=[-1,1]
@@ -105,17 +106,6 @@ function features(head:Bone,c:Character,helmet:boolean){
   }
 }
 
-/** Target a sole in sagittal space. Supporting feet cancel world travel
- * exactly, then roll off the toes and recover in a smooth airborne arc. */
-function step(phase:number){
-  const stance=.306
-  if(phase<stance)return [52*(stance*.5-phase),0,0]
-  const u=(phase-stance)/(1-stance),arc=sin(PI*u)
-  const past=sin(TAU*u)
-  return [52*stance*(u*u*(3-2*u)-.5)-52*(1-stance)*u*(1-u)*(1-2*u),
-    8*arc*arc*(1.29-.58*u),arc*(.54+.61*past)]
-}
-
 export function keeper(r:Rig,c:Character=defaultCharacter(),gear?:Gear,root:Bone=r.root){
   const kit=wardrobe(c.job,gear)
   const skin=complexions[c.skin],scarf=SCARF_RAMPS[c.job]
@@ -148,7 +138,9 @@ export function keeper(r:Rig,c:Character=defaultCharacter(),gear?:Gear,root:Bone
   tail.tube(scarf,[1,-3,-1.13],[-.65,-8.32,-1.8],1.29,0,6)
 
   const limbs=sides.map(s=>{
-    const thigh=waist.joint(s*2.39,0,0), shin=thigh.joint(0,-7.94,0), foot=shin.joint(0,-7.94,0)
+    const thigh=waist.joint(s*2.39,0,0), shin=thigh.joint(0,-7.94,0)
+    const ankle=shin.joint(0,-7.94,0), foot=ankle.joint(0,0,0)
+    thigh.solved=shin.solved=ankle.solved=foot.solved=true
     thigh.loft(cloth,'y',[[0,-8,0,1.69,1.96],[0,-6.96,0,1.97,2.21],[0,-3.8,0,2.25,2.4],
       [0,-1.53,0,2.57,2.72],[0,1,0,2.06,2.55]],8)
     shin.tube(cloth,[0,1.33,0],[0,-4.4,0],2.04,1.79)
@@ -160,45 +152,82 @@ export function keeper(r:Rig,c:Character=defaultCharacter(),gear?:Gear,root:Bone
     const mitten=kit.tier(3)<0?skin:'leather'
     hand.ball(mitten,0,-.56,0,1.74,1.86,1.83,8)
     hand.ball(mitten,-.59*s,0,1.24,1.05,1.32,1.15,6)
-    return {s,thigh,shin,foot,arm,forearm,hand}
+    return {s,thigh,shin,ankle,foot,arm,forearm,hand}
   })
-  return (m:Motion)=>{
+  return (m:Motion,transition?:Transition,t=1)=>{
     const phase=m.phase,run=m.state==='walk',ride=m.state==='ride',cast=m.state==='attack'
     const spell=cast?castPose(c.job,m.skill,min(15.999,m.time*40)):gestureAtRest
-    const sway=sin(phase),push=cos(phase),stride=sin(phase-1)
+    const sway=sin(phase),push=cos(phase)
+    const body=run?runningBody(phase):undefined
     const wind=run?.91:ride?1:.18+.1*sway+.52*spell.energy
-    waist.dy=(run?-.69+.94*cos(phase*2+1.55):ride?.32*push:0)-spell.bend
-    waist.dx=run?-.51*cos(phase-.61):.16*sway
-    chest.ry=spell.turn*.103+(run?.28*stride:.045*push)
-    chest.rx=(run?.2:ride?.31:.024*sway)+spell.lean*.078-.32*m.hit
-    chest.rz=(run?.05*cos(phase-.76):.021*push)-.04*spell.energy
-    chest.sy=run?1:1+.018*sway
-    head.rx=-.207-chest.rx*.78-.025*sway-.08*m.hit
-    head.ry=-chest.ry*.67+.036*sin(phase-.4)
+    waist.dy=(body?body.lift:ride?.32*push:0)-spell.bend
+    waist.dx=body?body.shift:.16*sway
+    waist.ry=body?.pelvis??0
+    // Hips carry the leading leg forward. Counter-rotate the shoulders
+    // above the belt, with a much smaller residual motion at eye level.
+    chest.ry=spell.turn*.103+(body?body.shoulders-body.pelvis:.045*push)
+    chest.rx=(body?body.lean:ride?.31:.024*sway)+spell.lean*.078-.32*m.hit
+    chest.rz=(body?body.bank+.155*m.bank:.021*push)-.04*spell.energy
+    chest.sy=body?1+.011*cos(2*phase-1.74):1+.018*sway
+    head.rx=body?-.139-chest.rx*.75+.016*sin(2*phase-.85):-.207-chest.rx*.78-.025*sway-.08*m.hit
+    head.ry=body?-.85*body.shoulders-.29*m.bank:-chest.ry*.67+.036*sin(phase-.4)
     head.rz=-chest.rz*.68
     face(m,run,wind)
-    cape.rx=.06+.68*wind+.047*sin(phase-.4)
-    cape.rz=.056*sin(phase-.41)
-    ribbon.rx=.04+.86*wind+.21*sin(phase-.32)
-    ribbon.rz=.24*sin(phase-.51)
-    tail.rx=.11+.09*wind+.26*sin(phase-1.61)
+    // Follow-through travels down the loose ends a fraction of a step
+    // later than the shoulder. Keep heavy equipment closer to the spine.
+    cape.rx=run?.653+.082*sin(phase*2-1.85):.06+.68*wind+.047*sin(phase-.4)
+    cape.ry=body?-.72*body.shoulders+.24*m.bank:0
+    cape.rz=run?.064*sin(phase-1.2):.056*sin(phase-.41)
+    ribbon.rx=run?.93+.099*sin(phase*2-1.24):.04+.86*wind+.21*sin(phase-.32)
+    ribbon.ry=body?-.55*body.shoulders+.11*cos(phase-.3):0
+    ribbon.rz=run?.102*sin(phase-.51):.24*sin(phase-.51)
+    tail.rx=run?.26+.19*sin(phase*2-2.37):.11+.09*wind+.26*sin(phase-1.61)
     tail.ry=.17*cos(phase-.48)
-    for(const {s,thigh,shin,foot,arm,forearm,hand} of limbs){
-      // Bend the knees toward the heading. Two equal links keep the sole
-      // level through the support interval even on the deep casting crouch.
-      const [z,lift,roll]=run?step((phase/TAU+(s<0?.5:0))%1):[s*1.1,0,0]
-      const drop=14.1+waist.dy-lift
-      // A soft reach limit avoids snapping straight for one sample on
-      // either side of the airborne phase.
-      const distance=hypot(drop,z)
-      const reachLimit=distance>15.44?15.88-.44*Math.exp((15.44-distance)/.44):distance
-      const curl=acos(reachLimit/15.88)
-      thigh.rx=ride?-1.08:-atan2(z,drop)-curl
-      thigh.rz=s*(ride?.91:run?.038:.092)
-      shin.rx=ride?1.21:2*curl
-      foot.rx=ride?.12:roll-thigh.rx-shin.rx
-      foot.ry=run?.03*s:.16*s
-
+    pouch.rx=run?.07*cos(phase*2+.21):0
+    for(const {s,thigh,shin,ankle,foot,arm,forearm,hand} of limbs){
+      if(ride){
+        thigh.dy=thigh.ry=ankle.rx=foot.rz=0
+        thigh.rx=-1.08;thigh.rz=s*.91;shin.rx=1.21
+        foot.rx=.12;foot.ry=.16*s
+      }else{
+        const target=body?runningLeg((phase/TAU+(s<0?.5:0))%1,s,body):{
+          pitch:0,tilt:0,pelvis:0,yaw:.16*s,across:1.29*s,forward:s*1.1,
+          height:16.3+waist.dy,clearance:0
+        }
+        if(transition){
+          const i=9*thigh.id
+          target.pitch=transition.sample(i,target.pitch,t)
+          target.pelvis=transition.sample(i+1,target.pelvis,t)
+          target.yaw=transition.sample(i+2,target.yaw,t)
+          target.tilt=transition.sample(i+3,target.tilt,t)
+          target.across=transition.sample(i+4,target.across,t)
+          target.forward=transition.sample(i+5,target.forward,t)
+          target.height=transition.sample(i+6,target.height,t)
+          target.clearance=transition.sample(i+7,target.clearance,t)
+        }
+        const leg=solveLeg(target)
+        thigh.dy=target.tilt
+        thigh.ry=-target.pelvis
+        thigh.rx=leg.thigh
+        thigh.rz=leg.bank
+        shin.rx=leg.knee
+        ankle.rx=-leg.thigh-leg.knee
+        foot.rz=-leg.bank
+        foot.rx=leg.pitch
+        foot.ry=target.yaw
+      }
+      if(body){
+        // Elbow drives back as the same-side knee comes forward. Fold
+        // the arm on the upswing and bring the wrist toward the midline.
+        const back=s*cos(phase+.54),follow=s*sin(phase+.54)
+        arm.rx=.154+.793*back
+        arm.rz=s*(.216+.04*back)
+        arm.ry=-s*(.196-.126*back)
+        forearm.rx=-1.52+.22*back+.115*follow
+        hand.rx=.114+.09*follow
+        hand.rz=-s*.12
+        continue
+      }
       const lead=s<0
       const forward=lead?spell.lead:spell.counter
       const spread=lead?spell.spread:spell.open
@@ -206,14 +235,14 @@ export function keeper(r:Rig,c:Character=defaultCharacter(),gear?:Gear,root:Bone
       const angle=atan2(forward+2,11.3-reach)
       const flex=acos(min(.995,hypot(forward+2,11.3-reach)/12.1))
       // Elbows lead the return stroke and trail the hand during a cast.
-      arm.rx=run?.48-.73*s*stride:ride?-.67:-angle+flex+.04*s*push
+      arm.rx=ride?-.67:-angle+flex+.04*s*push
       // Transfer the outward swing to yaw as the arm passes horizontal.
       // Keep the hand clear of the cheek on the overhead Rally gesture.
       const outward=spread*.096+.12
-      arm.rz=s*(run?.25:ride?.32:outward*cos(angle))
+      arm.rz=s*(ride?.32:outward*cos(angle))
       arm.ry=cast?s*outward*sin(angle):0
-      forearm.rx=run?-1.17+.28*s*cos(phase-1.24):ride?-.57:-2*flex
-      hand.rx=run?.16*push:.07*cos(phase+.2)+spell.energy*.21
+      forearm.rx=ride?-.57:-2*flex
+      hand.rx=.07*cos(phase+.2)+spell.energy*.21
       hand.rz=-arm.rz*.52
     }
   }

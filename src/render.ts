@@ -1,3 +1,4 @@
+import {keeperScale,keeperCycle} from './runner'
 import {circles} from './outlands'
 import {needed} from './quests'
 import {paintFlight,flightAltitude} from './ride'
@@ -72,7 +73,7 @@ export class Renderer{
   scene?:Scene
   blockers:{x:number,y:number,w:number,h:number}[]=[]
   lens=new Lens()
-  private gait=new WeakMap<Point,{x:number,y:number,distance:number,cycles:number,angle:number}>()
+  private gait=new WeakMap<Point,{x:number,y:number,distance:number,cycles:number,angle:number,bank:number}>()
   private aim={x:0,y:0,z:0}
   private reduced=matchMedia('(prefers-reduced-motion: reduce)')
   private labelOffsets=new WeakMap<Effect,Point>()
@@ -362,11 +363,12 @@ export class Renderer{
     const shadows:(()=>void)[]=[]
     const entity=(a:Point,id:number,angle:number,state:'idle'|'walk'|'attack'|'hit',time:number,evo=false,scale=1,starter=false,move:0|1|2|3=0,alpha=1,boss?:string)=>{
       const actor=a
+      let bank=0
       if(!starter){
         const distance='distance' in a?Number(a.distance):0
         let run=this.gait.get(actor)
         if(!run){
-          run={x:a.x,y:a.y,distance,cycles:id===3||id===4||id===8?time%1:0,angle:NaN}
+          run={x:a.x,y:a.y,distance,cycles:id===3||id===4||id===8?time%1:0,angle:NaN,bank:0}
           this.gait.set(actor,run)
         }
         // Grounded feet use actual travel. Wings keep beating while hovering.
@@ -376,14 +378,17 @@ export class Renderer{
         const minimum=state==='walk'?(id===3?1.65:id===8?1.4:2.3):flight/16
         run.cycles+=flight?Math.max(dt*minimum,advance):advance
         run.x=a.x;run.y=a.y;run.distance=distance
-        if(state==='walk')time=run.cycles
+        if(state==='walk')time=id===-1?keeperCycle(distance):run.cycles
         else if(state==='idle'&&flight)time=run.cycles*16/flight
         else if(state==='attack'&&id>=0&&move!==3)time=time*.40/moveTimings[move].duration
         const q=this.at(a)
         scale*=q.scale
         if(this.scene){
           const dx=cos(angle),dy=sin(angle)
-          angle=Math.atan2(tilt*(sn*dx+cs*dy),cs*dx-sn*dy)
+          // The 3D keeper projects actual forward and lateral distances
+          // onto the same ground plane as the camera.
+          const compress=actors&&id===-1?1:tilt
+          angle=Math.atan2(compress*(sn*dx+cs*dy),cs*dx-sn*dy)
         }
         // Follow the shortest arc, including turns through north. A quick
         // change of course can now pass through every intermediate heading.
@@ -393,6 +398,11 @@ export class Renderer{
           else{
             const rate=state==='attack'?38:id===-1?28:20
             const gap=Math.atan2(sin(delta),cos(delta))
+            if(id===-1){
+              const aim=state==='walk'?Math.max(-1,Math.min(1,gap*1.35)):0
+              run.bank+=(aim-run.bank)*(1-Math.exp(-dt*13))
+              bank=run.bank
+            }
             run.angle+=Math.abs(gap)<.005?gap:gap*(1-Math.exp(-dt*rate))
           }
         }else if(!Number.isFinite(delta)||Math.abs(Math.atan2(sin(delta),cos(delta)))>Math.PI/16+.037||state==='attack')
@@ -427,7 +437,7 @@ export class Renderer{
       const dx=this.scene?cs*sun.x-sn*sun.y:sun.x
       const dy=this.scene?tilt*(sn*sun.x+cs*sun.y-slope):sun.y
       const length=1.13/(1+slope)
-      const slot=actors?.add({id,angle,time,state,evo,skill:move,tint,site:alpha>.98?{x,y,scale}:undefined},actor,dt,character,gear)??0
+      const slot=actors?.add({id,angle,time,state,evo,skill:move,tint,bank,grounded:id===-1&&!!this.scene,site:alpha>.98?{x,y,scale}:undefined},actor,dt,character,gear)??0
       shadows.push(()=>{
         p.save()
         p.translate(x,y)
@@ -475,7 +485,7 @@ export class Renderer{
       const {windup,recovery}=spellInfo[casting.spell]
       poseTime=.2*(casting.age<=windup?casting.age/windup:1+(casting.age-windup)/recovery)
     }
-    if(!ride||ride.mount===0)entity(h,-1,g.starter?Math.PI*.38:h.angle,casting?'attack':h.moving?'walk':'idle',poseTime,false,1.15,false,
+    if(!ride||ride.mount===0)entity(h,-1,g.starter?Math.PI*.38:h.angle,casting?'attack':h.moving?'walk':'idle',poseTime,false,keeperScale,false,
       casting?moves.indexOf(casting.spell) as 0|1|2|3:0)
     if(g.starter){
       for(let i=0;i<3;i++){

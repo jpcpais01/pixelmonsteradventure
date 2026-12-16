@@ -1,3 +1,4 @@
+import {ankle,runningBody,runningLeg,solveLeg,stride} from './runner'
 import {actorCast} from './actors/cast'
 import {companionHead} from './companionArt'
 import {airframe} from './flightArt'
@@ -60,14 +61,18 @@ const ember = palette('481d2e 812738 c43820 ed5016 ff9839 fff3a2')
 const jade = palette('132b31 214345 1b7261 2e9771 67cc7e d6ed94')
 const tide = palette('101f43 243970 29599d 2b8fab 6ecbea e0fffb')
 
-const strideDistances = [52,53,56,60,52,36,36,56,27,64]
-// One lap from heel strike to the next heel strike. On frames 0–5 the sole
-// travels precisely -52/16 on each sample. Heel and toe roll separately.
-const runFoot=[8,4.75,1.5,-1.75,-5,-8.25,-10.5,-11,-10,-8,-5,-1,3,7,9.5,10]
-const runLift=[0,0,0,0,0,.5,2,4.5,7,8.5,9,8,7,5.5,4,2]
-const runKnee=[5.5,4,3.5,2.5,1,0,-1.5,-2,-1,.5,3,5,7,8,7.5,6.5]
-const runThigh=[6,6.5,6.5,7,7.5,8,8,8,8,8,7.5,6.5,5,4,4.5,5.5]
-const runRoll=[-.75,0,0,0,.5,1,2.5,3,3,3,2.5,2,1.5,1,0,-1]
+const strideDistances = [stride,53,56,60,52,36,36,56,27,64]
+// Sample the articulated run once for the 16-frame sprite fallback.
+const runFrames=Array.from({length:16},(_,i)=>{
+  const t=i/16,body=runningBody(t*2*Math.PI),leg=solveLeg(runningLeg(t,1,body))
+  const foot=ankle(t)
+  return {
+    forward:foot.forward,lift:foot.height-2.2,roll:3*Math.sin(foot.pitch),
+    knee:-7.94*Math.sin(leg.thigh)-2.39*Math.sin(body.pelvis),
+    thigh:7.94*Math.cos(leg.thigh)*Math.cos(leg.bank),
+    rise:body.lift,shift:body.shift
+  }
+})
 const runElbow=[3,2,1,-1,-3,-5,-6.5,-7,-7,-6,-5,-3,-1,1,2.5,3.5]
 const runHand=[9,8,6,3,.5,-2,-4,-5,-5,-4,-2,1,4,6.5,8.5,9.5]
 const runWrist=[2.5,4,6.5,9,10.5,11,10.5,9,8,8,9,10,9,7,4.5,2.5]
@@ -242,10 +247,10 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
     const dot=(c:number,a:number,b:number)=>box(c,a,b,.5,.5)
     const facing=[0,0,1,1,1][oblique]
     const bob=snap(walking?2*Math.sin(phase*2-1.6)+sin:Math.sin(phase-.85))
-    const weight=walking?snap(Math.sin(phase+.35)*dy*1.25):0
+    const weight=walking?snap(runFrames[frame&15].shift*dy):0
     const torso=riding?snap(dx*2.6):spell?snap(spell.lean*dx+spell.turn*dy):x+weight+(walking?snap(dx*(2.5+.45*footfall)):0)
     // Plant the caster's feet while the upper body leans into the gesture.
-    const leanY=spell?snap(spell.bend+spell.lean*dy*.4):walking?[0,1,1.5,1,.5,-.5,-1.5,-1][frame&7]:Math.max(-2,Math.min(2,y))
+    const leanY=spell?snap(spell.bend+spell.lean*dy*.4):walking?snap(-runFrames[frame&15].rise):Math.max(-2,Math.min(2,y))
     const belt=leanY-17
     const shoulder=belt-11+(idle?snap(.5*cos):walking?snap(dy*1.5+.5*footfall):0)
     const breadth=[6,6,5,4,2][oblique]+(job===0?1:0)
@@ -361,15 +366,16 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
       const base=spell?0:x+weight
       move(base,belt)
       const step=(frame+(s<0?8:0))&15
-      const stride=walking?runFoot[step]*ground:2*s
+      const sample=runFrames[step]
+      const stride=walking?sample.forward*ground:2*s
       const u=s*(walking?[3,3,2.5,1.5,0]:[3,3,3,2,1])[oblique]
       const a=riding?snap(u*1.85+1.5*dx+s):walking?u+snap(stride*dx)-weight:u+Math.round(stride*dx)+s
       // On the receding half of a stride the toe is already foreshortened
       // into the hip. Preserve the boot silhouette as the heel comes up.
-      const heel=runLift[step]*(1-.30*dy*dy)+.55*Math.max(0,runRoll[step])*dx
+      const heel=sample.lift*(1-.30*dy*dy)+.55*Math.max(0,sample.roll)*dx
       const floor=riding?12+s*dx:16-leanY+(walking?snap(Math.max(-9,stride*dy-heel)-s*dx):Math.min(1,Math.round(stride*dy*.54)))
-      const knee=riding?snap(u*1.85+dx*6+s):walking?u+snap(dx*ground*runKnee[step]):u+Math.round(stride*dx*.4)+facing+(spell?snap((spell.bend+spell.lean)*dx*.6+dy*spell.turn*.5):0)
-      const bend=riding?-3:walking?snap(Math.max(floor-19,runThigh[step]-7+dy*ground*runKnee[step]*.58-s*dx*.65)):0
+      const knee=riding?snap(u*1.85+dx*6+s):walking?u+snap(dx*ground*sample.knee):u+Math.round(stride*dx*.4)+facing+(spell?snap((spell.bend+spell.lean)*dx*.6+dy*spell.turn*.5):0)
+      const bend=riding?-3:walking?snap(Math.max(floor-19,sample.thigh-7+dy*ground*sample.knee*.58-s*dx*.65)):0
       poly(ink,u-3,-1,u+2,0,knee+2,9+bend,a+1,floor,a-2,floor,knee-2,9+bend)
       poly(blue[1],u-2,0,u+1,1,knee+1,8+bend,a,floor-2,knee-2,8+bend)
       line(blue[2],u-1.5,2,knee-1.5,7+bend,1.5)
@@ -395,7 +401,7 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
       thread(brown[0],a-2,ankle-1,a+1.5,ankle)
       thread(brown[3],a-2,ankle-1.5,a,ankle-1)
       dot(gold[3],a-.5,ankle-1)
-      const pitch=walking?snap(runRoll[step]*dx):0
+      const pitch=walking?snap(sample.roll*dx):0
       const toe=a+1.5+facing-snap(Math.max(0,pitch)*.35)
       const tip=h+pitch
       poly(ink,a-2,ankle,a+1,ankle,toe+1,tip-1,toe+1,tip,a-2,h)

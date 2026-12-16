@@ -1,3 +1,4 @@
+import {footstrike} from './runner'
 import {lodges,outlyingPacks,caches,circles,district} from './outlands'
 import {Flight,flightRange,landing} from './flight'
 import {signals,nextSignal,coastPacks,coastLoot,spire,mill,prize} from './coastStory'
@@ -73,7 +74,7 @@ export class Game{
   tracking=false
   effects:Effect[]=[]
   shake=0
-  lastStep=0;grace=0
+  grace=0
   nextSave=0
   render=()=>{}
   notify=(_text:string)=>{}
@@ -399,7 +400,6 @@ export class Game{
     if(this.fight?.result&&outcome==='flee')return
     this.endIn=0
     this.keeper=undefined;this.fight=null;this.grace=this.time+3
-    this.lastStep=this.hero.distance
     this.sound.battle(false)
     this.hero.moving=false
     const win=outcome==='win'
@@ -548,13 +548,14 @@ export class Game{
         hero.angle+=Math.max(-dt*24,Math.min(dt*24,turn))
       }else hero.moving=false
       hero.distance+=travel
-      if(hero.distance-this.lastStep>=30&&hero.moving){
+      const stepAt=footstrike(hero.distance,travel)
+      if(stepAt&&hero.moving){
         const deck=spans.some(a=>Math.abs(a.x-hero.x)<85&&Math.abs(a.y-hero.y)<33)
-        this.sound.play(deck?'step-wood':'step');this.lastStep=hero.distance
+        this.sound.play(deck?'step-wood':'step')
         if(!deck&&!this.save.low){
-          const foot=Math.floor(hero.distance/30)%2?3:-3
-          const x=hero.x-foot*sin(hero.angle)-3*cos(hero.angle)
-          const y=hero.y+foot*cos(hero.angle)-3*sin(hero.angle)
+          const {lateral,forward}=stepAt
+          const x=hero.x+lateral*sin(hero.angle)+forward*cos(hero.angle)
+          const y=hero.y-lateral*cos(hero.angle)+forward*sin(hero.angle)
           this.effects.push({kind:'step',source:{x:hero.x,y:hero.y},target:{x,y},age:0,life:.32,id:this.area})
         }
       }

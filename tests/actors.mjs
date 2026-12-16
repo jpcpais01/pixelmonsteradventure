@@ -10,7 +10,8 @@ try{
   await page.route('**/src/main.ts*',r=>r.fulfill({contentType:'text/javascript',body:''}))
   await page.goto(process.env.DEV_URL||'http://localhost:3000')
   const result=await page.evaluate(async()=>{
-    const {Cast}=await import('/src/actors/cast.ts')
+    const {Cast,buildModel}=await import('/src/actors/cast.ts')
+    const {motion,Transition}=await import('/src/actors/rig.ts')
     const cast=new Cast(),s=cast.studio
     const canvas=document.createElement('canvas'),p=canvas.getContext('2d',{willReadFrequently:true})
     canvas.width=canvas.height=256
@@ -53,7 +54,8 @@ try{
       function sweep(state,skill,time,angle,count,step){
         const label=[row,state,skill,time,angle].join('/')
         const batch=Array.from({length:count},(_,i)=>cast.instance({
-          id,evo,state,skill,time,angle:angle+i*step
+          id,evo,state,skill,time,angle:angle+i*step,grounded:id===-1,
+          bank:id===-1&&state==='walk'?Math.sin(i*step):0
         },c,c?gear:undefined))
         const model=batch[0].model
         triangles=Math.max(triangles,model.count/3)
@@ -82,6 +84,25 @@ try{
       if(new Set(steps).size<10)issues.push(['frozen',row])
       if(s.gl.getError())issues.push(['GL error',row])
     }
+    // Measure the actual mesh, including the toe caps, during sudden stops
+    // and restarts. A local angle blend can sink a boot even with valid IK
+    // poses on both sides of the transition.
+    const rig=buildModel(-1,false,false,{job:0,hair:1,skin:0,style:1},gear)
+    const v=rig.vertices
+    let floor=Infinity
+    for(let i=0;i<96;i++){
+      const blend=new Transition()
+      blend.dt=1/60
+      for(let j=0;j<=16;j++){
+        const walking=j===0||j>8
+        const m=rig.update(motion(-1,false,walking?'walk':'idle',i/96+Math.max(0,j-8)/37,0),undefined,blend)
+        for(let k=0;k<v.length;k+=8){
+          const a=v[k+6]*16
+          floor=Math.min(floor,v[k]*m[a+1]+v[k+1]*m[a+5]+v[k+2]*m[a+9]+m[a+13])
+        }
+      }
+    }
+    if(!Number.isFinite(floor)||Math.abs(floor)>.1)issues.push(['boot clearance',floor])
     // Neighbouring creatures must produce the same result regardless of
     // batch order. There should be fewer visible pixels inside the overlap.
     const demo=[0,1].map(i=>cast.instance({id:i,evo:true,state:'idle',time:.33,skill:0,angle:1.04}))

@@ -40,6 +40,7 @@ export function palette(colors:string[]){
 const axes=`
 const vec2 sun=vec2(.672,.544);
 const vec2 pitch=vec2(.8910065,.4539905);
+uniform float groundPitch;
 const vec2 pivot=vec2(128.,92.);
 `
 export const meshVertex=`#version 300 es
@@ -58,7 +59,7 @@ void main(){
   vec3 p=yaw*(bone*vec4(position,1.)).xyz;
   n=yaw*mat3(bone)*(normal/max(vec3(.0001),vec3(dot(bone[0],bone[0]),dot(bone[1],bone[1]),dot(bone[2],bone[2]))));
   ink=binding.y+1.;
-  vec2 pixel=shadow?128.+(p.xz+sun*p.y)*1.6:pivot+2.*vec2(p.x,dot(vec2(pitch.x,-pitch.y),p.yz));
+  vec2 pixel=shadow?128.+(p.xz+sun*p.y)*1.6:pivot+2.*vec2(p.x,dot(vec2(pitch.x,-groundPitch),p.yz));
   gl_Position=vec4(pixel/128.-1.,-(shadow?p.y:dot(pitch.yx,p.yz))/96.,1.);
 }`
 export const meshFragment=`#version 300 es
@@ -125,9 +126,10 @@ void main(){
     vec3 n=normalize(s.rgb*2.-1.);
     float d=depth(p);
     vec2 pos=(vec2(cell)+.5-pivot)*.5;
-    vec3 w=vec3(pos.x,pos.y*pitch.x+d*pitch.y,d*pitch.x-pos.y*pitch.y);
+    float det=pitch.x*pitch.x+groundPitch*pitch.y;
+    vec3 w=vec3(pos.x,(pos.y*pitch.x+d*groundPitch)/det,(d*pitch.x-pos.y*pitch.y)/det);
     vec3 l=normalize(vec3(-sun.x,1.,-sun.y));
-    vec3 eye=vec3(0.,pitch.y,pitch.x);
+    vec3 eye=normalize(vec3(0.,groundPitch,pitch.x));
     float key=dot(l,n);
     float edge=dot(eye,n);
     vec2 q=(w.xz+sun*w.y)*1.6+128.;

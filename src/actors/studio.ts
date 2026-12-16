@@ -2,6 +2,8 @@ import {Rig,motion,maxBones,type State,type Motion,type Transition} from './rig'
 import {palette,meshVertex,meshFragment,screenVertex,resolveFragment} from './ink'
 
 export interface Look {
+  grounded?:boolean
+  bank?:number
   transition?:Transition
   site?:{x:number,y:number,scale:number}
   id:number
@@ -57,7 +59,9 @@ function bindBounds(rig:Rig){
   }
   return boxes.filter(b=>Number.isFinite(b.min[0]))
 }
-function project(boxes:ReturnType<typeof bindBounds>,m:Float32Array,angle:number){
+const groundPitch=(look:Look)=>look.grounded?Math.SQRT1_2:.4539905
+function project(boxes:ReturnType<typeof bindBounds>,m:Float32Array,look:Look){
+  const {angle}=look,depth=groundPitch(look)
   const s=Math.sin(angle),c=Math.cos(angle)
   let l=256,r=0,b=256,t=0,sl=256,sr=0,sb=144,st=0
   for(const {offset:i,min,max} of boxes)for(let k=0;k<8;k++){
@@ -66,7 +70,7 @@ function project(boxes:ReturnType<typeof bindBounds>,m:Float32Array,angle:number
     const y=u*m[i+1]+v*m[i+5]+w*m[i+9]+m[i+13]
     const f=u*m[i+2]+v*m[i+6]+w*m[i+10]+m[i+14]
     const x=a*s+f*c,z=f*s-a*c
-    const px=128+x*2,py=92+2*(y*.8910065-z*.4539905)
+    const px=128+x*2,py=92+2*(y*.8910065-z*depth)
     const sx=128+1.6*(x+y*.672),sy=72-.9*(z+y*.544)
     l=Math.min(l,px);r=Math.max(r,px);b=Math.min(b,py);t=Math.max(t,py)
     sl=Math.min(sl,sx);sr=Math.max(sr,sx);sb=Math.min(sb,sy);st=Math.max(st,sy)
@@ -160,8 +164,8 @@ export class Studio {
     for(let i=0;i<batch.length;i++){
       const {id,model,time,state,evo,skill}=batch[i]
       const matrices=this.joints[i]??=new Float32Array(maxBones*16)
-      model.rig.update(motion(id,evo,state,time,skill),matrices,batch[i].transition)
-      this.boxes[i]=project(model.bounds,matrices,batch[i].angle)
+      model.rig.update(motion(id,evo,state,time,skill,batch[i].bank),matrices,batch[i].transition)
+      this.boxes[i]=project(model.bounds,matrices,batch[i])
     }
     gl.enable(gl.DEPTH_TEST)
     gl.enable(gl.SCISSOR_TEST)
@@ -176,6 +180,7 @@ export class Studio {
         const x=i%this.cols*256,y=Math.floor(i/this.cols)*256
         gl.viewport(x,y,256,256);gl.scissor(x,y,256,256)
         gl.bindVertexArray(model.vao)
+        gl.uniform1f(mesh.u.groundPitch,groundPitch(batch[i]))
         gl.uniform2f(mesh.u.facing,Math.cos(angle),Math.sin(angle))
         gl.uniformMatrix4fv(mesh.u.bones,false,this.joints[i],0,model.rig.bones.length*16)
         gl.drawElements(gl.TRIANGLES,model.count,gl.UNSIGNED_SHORT,0)
@@ -196,6 +201,7 @@ export class Studio {
       const {model,tint}=batch[i]
       const x=i%this.cols*256,y=Math.floor(i/this.cols)
       gl.bindTexture(gl.TEXTURE_2D,model.pigment)
+      gl.uniform1f(u.groundPitch,groundPitch(batch[i]))
       gl.uniform2i(u.origin,x,y*256)
       gl.uniform3f(u.tint,tint?.night??0,tint?.shade??0,tint?.warmth??0)
       const a=batch[i].site

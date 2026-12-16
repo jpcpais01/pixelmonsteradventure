@@ -9,15 +9,16 @@ export interface Motion {
   time:number
   blink:number
   hit:number
+  bank:number
   skill:0|1|2|3
   a:ReturnType<typeof choreography>
 }
 const idle=choreography(-1,0,0,false)
-export function motion(id:number,evo:boolean,state:State,time:number,skill:Motion['skill']):Motion{
+export function motion(id:number,evo:boolean,state:State,time:number,skill:Motion['skill'],bank=0):Motion{
   const rate=id===3?18:id===4?26:id===8?16:8
   const cycle=state==='idle'?time*rate/16:state==='attack'?Math.min(1,time/.4):state==='hit'?Math.min(1,time/.16):time
   const tick=time*rate%(id===3||id===8?64:id===4?96:32)
-  return {state,skill,time,phase:(cycle%1)*Math.PI*2,
+  return {state,skill,time,bank,phase:(cycle%1)*Math.PI*2,
     blink:state==='idle'?Math.max(0,Math.min(1,1.65-Math.abs(tick-11.5)*2)):0,
     hit:state==='hit'?Math.sin(cycle*Math.PI)*(1.3-.6*cycle):0,
     a:state==='attack'&&id>=0&&skill<3?choreography(id,skill as 0|1|2,Math.min(15,cycle*16),evo):idle}
@@ -69,12 +70,12 @@ export class Rig {
   indices:number[]=[]
   colors:string[]=[]
   root=new Bone(this,null,0,0,0)
-  pose!:(m:Motion)=>void
+  pose!:(m:Motion,transition?:Transition,t?:number)=>void
   matrices=new Float32Array(16*maxBones)
   update(m:Motion,out:Float32Array=this.matrices,transition?:Transition){
-    this.pose(m)
     const t=transition?.begin(m.state)??1
-    for(const bone of this.bones)bone.update(out,transition,t)
+    this.pose(m,transition,t)
+    for(const bone of this.bones)bone.update(out,bone.solved?undefined:transition,t)
     return out
   }
   material(color:string){
@@ -86,6 +87,9 @@ export class Bone {
   rx=0;ry=0;rz=0
   dx=0;dy=0;dz=0
   sx=1;sy=1;sz=1
+  // IK chains blend their controls in the same history slots before
+  // solving. Interpolating the resulting angles again would move the foot.
+  solved=false
   readonly id:number
   constructor(private rig:Rig,private parent:Bone|null,private x:number,private y:number,private z:number){
     this.id=rig.bones.push(this)-1
