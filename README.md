@@ -102,7 +102,7 @@ Run `npm run audio:plan` to see which files are present and what remains. The br
 | `npm run test:expansion` | Development | Check routes to every pack, lodge and compass, survey rewards and long-distance movement. |
 | `npm run test:coast` | Development | Travel to every landmark, recruit three species in battle, restore the lighthouse, reload progress and check responsive layouts. |
 | `npm run test:effects` | Development | Exercise all 27 techniques, Bolt and Link across 16 directions, with ground contacts and reduced effects. |
-| `npm run test:art` | Development | Check all spawn routes and 33,792 rendered direction samples. Set `SHEET` to a PNG path for the sprite sheet. |
+| `npm run test:art` | Development | Check all spawn routes and 35,152 rendered direction samples, including blinks, flight and connected creature silhouettes. Set `SHEET` to a PNG path for the sprite sheet. |
 | `npm run icons` | Development | Rebuild the install icons from the Link artwork before building. |
 | `node scripts/field-guide.mjs` | Development | Draw the 4K portrait and sprite reference sheet. |
 | `npm run test:meadow` | Development | Check grass recovery for all four actor groups, placement, WebGL errors and population. |

@@ -27,7 +27,7 @@ export function eastCreature(id:number,
   {line,poly,oval,box,move,gem}:Pens,
   {white,ink,black,cream,gold,crystal,plum,blue,tide,fur,red}:Pigments
 ){
-  const E=+evo, rear=d>4, side=d===4, turn=Math.min(d,8-d)
+  const E=+evo, rear=d>4, turn=Math.min(d,8-d)
   const wave=sin(phase),charge=a?.charge??0
   const thin=(c:number,x:number,y:number,u:number,v:number)=>line(c,x,y,u,v,.5)
   const dot=(c:number,x:number,y:number)=>box(c,x,y,.5,.5)
@@ -103,7 +103,10 @@ export function eastCreature(id:number,
     function ear(s:number){
       const u=s*(2.5*abs(dy)+1.2)-dx*2
       const tilt=(walking?7+fly*3:0)+(a?.tail??0)+sin(phase+.65*s)*2.2
-      const t=u-dx*(6+tilt+E*2)+s*(3+abs(dy)*(3+E)+tilt*.3)
+      // Each ear pivots independently at rest, including head-on where
+      // the forward component of its sweep is fully foreshortened.
+      const twitch=idle?sin(phase*2+s*.8)*.8:0
+      const t=u-dx*(6+tilt+E*2)+s*(3+abs(dy)*(3+E)+tilt*.3+twitch)
       const h=-20-E*3+tilt*.5+s*dx*2+cos(phase-.6*s)
       const m=(u+t)/2,n=(h-4)/2
       poly(ink,u-2,-2,m-3.5,n+1,m-3,n-3,t,h,t+2,h+3,m+3,n,u+2,-2)
@@ -133,8 +136,29 @@ export function eastCreature(id:number,
       thin(cream[5],t,h,t+4,h+2)
       thin(gold[5],t+4,h,crest+2,-5)
       if(rear){
-        tuft(gold,1,1,0,7,3)
-        thin(gold[5],-2,1,0,3)
+        // The pale throat is on the other side of the neck. Continue
+        // the crown into the nape, showing a sliver of muzzle as it turns.
+        const n=-dx*3
+        for(const s of both){
+          const u=n+4*s
+          tuft(gold,u,0,n+s*1.5,6.5,2.4)
+          thin(gold[5],u,-2,n+s*1.5,1.5)
+          if(turn<3||s<0)tuft(cream,s*5,2,s*9-dx*2,4,1.6)
+        }
+        tuft(gold,n,1,n,7.5,2)
+        thin(gold[5],n-1,-1,n,2)
+        if(d===5){
+          const edge=7+E
+          oval(cream[2],edge,2,3,2)
+          oval(cream[4],edge,1.5,3,1.5)
+          oval(fur[0],edge+2.5,1,1,.75)
+          if(!blink){
+            oval(ink,edge-2,-1,1.25,2)
+            thin(crystal[3],edge-2.5,0,edge-2,0)
+            dot(white,edge-2.5,-2)
+          }else thin(ink,edge-3,-1,edge-1,-.5)
+        }
+        if(evo)gem(crystal,n,1,1.25,2)
         return
       }
       for(const s of both){
@@ -178,18 +202,48 @@ export function eastCreature(id:number,
       gem(crystal,crest,-4,1.5+charge,2.25+E)
     }
     if(!rear)tail()
-    paw(1,true);paw(1,false)
-    if(rear)face()
-    move(0,0)
+    if(!rear||turn>=2)paw(1,true)
+    paw(1,false)
+    if(rear){
+      paw(-1,false)
+      line(gold[1],neck-4,ny-4,head-4,top-4,8)
+    }
     const w=6.5+E
-    line(gold[0],hip-w,hy-w,neck-w,ny-w,2*w)
-    line(gold[2],hip-w+.5,hy-w+.5,neck-w+.5,ny-w+.5,2*w-1)
-    line(gold[3],hip-w+1,hy-w+1,neck-w+1,ny-w+1,2*w-3)
-    line(gold[4],hip-w+1.5,hy-w+1,neck-w+1,ny-w+1,4)
+    // Rounded rib cage. A square-ended thick stroke leaves a vertical
+    // cut below the cheek in a rear three-quarter view.
+    for(let layer=0;layer<3;layer++){
+      const c=[gold[0],gold[2],gold[3]][layer]
+      for(let j=0;j<=6;j++){
+        const t=j/6,u=hip+(neck-hip)*t,v=hy+(ny-hy)*t
+        const r=w+.45-t*.65-layer*.65
+        oval(c,u,v-layer*.45,r,r)
+      }
+    }
+    const flank=hip+(neck-hip)*.6,mid=hy+(ny-hy)*.6
+    oval(gold[4],flank-1,mid-3,4+E,2.25)
+    thin(gold[5],flank-3,mid-4,flank,mid-5)
+    thin(gold[2],flank+1,mid+3,flank+3,mid+2)
+    thin(gold[4],flank+1,mid+2,flank+2,mid+1)
     oval(gold[3],hip,hy,7+E,6+E)
     oval(gold[4],hip-1,hy-3,5+E,3+E)
     thin(gold[5],hip-5,hy-4,hip,hy-6)
-    if(!rear)paw(-1,true)
+    if(rear){
+      // A folded collar follows the shoulders instead of obscuring the skull.
+      face()
+      move(0,0)
+      const u=neck-dx*3,v=ny-3
+      for(const s of both){
+        tuft(cream,u,v-1,u+s*(6+E)-dx*2,v+2,2.5)
+        tuft(cream,u,v,u+s*3-dx*2,v+3,1.75)
+        thin(cream[5],u,v,u+4*s,v+.5)
+        if(evo)tuft(crystal,u+3*s,v+1,u+8*s-dx*3,v-2,1.5)
+      }
+      if(turn<2)paw(1,true)
+      paw(-1,true)
+      tail()
+      return
+    }
+    paw(-1,true)
     paw(-1,false)
     line(cream[2],neck-4,ny-4,head-4,top-4,8)
     oval(cream[2],neck,ny-1,6.5+E,7+E)
@@ -201,9 +255,7 @@ export function eastCreature(id:number,
     }
     tuft(cream,neck,ny-1,neck,ny+7,2.5)
     thin(white,neck-3,ny,neck,ny+4)
-    if(rear){
-      paw(-1,true);tail()
-    }else face()
+    face()
     return
   }
   if(id===7){
@@ -319,6 +371,14 @@ export function eastCreature(id:number,
       oval(fur[2],0,-.5,9.5+E*2,6+E)
       oval(fur[3],-.5,-2,9+E*2,4+E)
       oval(fur[4],-1,-4,6+E,2)
+      if(rear){
+        for(let i=0;i<3;i++){
+          const u=dx*(4-i),v=2*i
+          thin(fur[1],u-4,v+2,u+4,v)
+          thin(fur[4],u-4,v+1.5,u+3,v-.5)
+        }
+        return
+      }
       const mid=dx*6
       oval(red[0],mid,0,5,2)
       oval(fur[2],mid,0,4,.9)
@@ -331,9 +391,9 @@ export function eastCreature(id:number,
     function eyes(){
       move(cx,cy)
       for(const s of both){
-        if(side&&s===1)continue
-        const u=dx*7+s*(1+abs(dy)*2.75),v=-7-s*dx*1.25+sin(phase+s)*.9
-        const b=u+s*1.25
+        if(turn>=3&&s===1||d>5)continue
+        const u=dx*7+s*(1+abs(dy)*2.75)*(rear?-1:1),v=-7-s*dx*1.25+sin(phase+s)*.9
+        const b=u+s*1.25*(rear?-1:1)
         thin(fur[4],u,-2,b+dx*3+s*3,v-4)
         thin(fur[5],b+dx*3+s*3,v-4,b+dx*4+s*5,v-5)
         line(red[0],u-1.75,-3,b-1.75,v-1,3.5)
@@ -341,7 +401,7 @@ export function eastCreature(id:number,
         oval(red[0],b,v,3.75,4)
         oval(fur[4],b,v-.5,3.25,3.25)
         thin(cream[4],b-2.5,v-2,b,v-3.5)
-        const eye=b+.5*dx
+        const eye=b+(rear?1.5:.5)*dx
         if(blink)line(ink,eye-2,v,eye+1.5,v)
         else{
           oval(ink,eye,v,2.75,3)
@@ -354,6 +414,9 @@ export function eastCreature(id:number,
       }
     }
     function claw(s:number){
+      // Arms start in world space, even after a claw or the face was
+      // drawn relative to its own pivot.
+      move(0,0)
       const heavy=s===-1
       const open=1.5+cos(phase+s*.7)*.8+(a?.jaw??0)*2.5
       const f=12+E*2+(a?.punch??0)*(heavy?1:.6)
@@ -361,11 +424,15 @@ export function eastCreature(id:number,
       const u=cx+dy*s*6,v=cy-dx*s*3
       const ax=bx+dx*f+dy*span*s
       const h=by+(dy*f-dx*span*s)*.45-2+sin(phase+.8*s)*1.5-(a?.raise??0)*(heavy?1:.7)
-      line(red[0],u-2.5,v-2.5,ax-2.5,h-1,5)
-      line(fur[2],u-2,v-2,ax-2,h-.5,4)
-      thin(fur[4],u-1,v-2,ax,h)
+      const elbowX=(u+ax)*.5+s*dy*2,elbowY=(h+v)*.5+3
+      for(const [color,w] of [[red[0],5],[fur[2],4],[fur[3],2]]){
+        const r=w/2
+        line(color,u-r,v-r,elbowX-r,elbowY-r,w)
+        line(color,elbowX-r,elbowY-r,ax-r,h-r,w)
+      }
+      thin(fur[4],elbowX-1,elbowY-1,ax,h-1)
       move(ax,h)
-      const sign=turn>=3?1:s
+      const sign=turn>=3?1:rear?-s:s
       const w=(heavy?6:5)+E
       const tip=sign*(w+4+E)
       poly(red[0],0,2,tip,2+open*.5,tip-sign*2,5,0,6)
@@ -391,13 +458,14 @@ export function eastCreature(id:number,
         gem(crystal,-sign*2,0,2,2.5)
       }
     }
-    if(turn>=2)claw(1)
+    if(turn>=2||rear)claw(1)
+    if(d>=7)claw(-1)
     move(0,0)
     for(const s of both)for(let i=-1;i<=1;i++)leg(s,i)
     if(!rear)shell()
     body()
-    if(turn<2)claw(1)
-    claw(-1)
+    if(!rear&&turn<2)claw(1)
+    if(d<7)claw(-1)
     eyes()
     if(rear)shell()
     return
@@ -468,8 +536,8 @@ export function eastCreature(id:number,
     const base=by-3-s*dx*3+s*bank*.45
     move(root,base)
     const reach=24+E*5+(a?.spread??0)-abs(flap)*.35
-    const span=far?reach*(1-dx*.81):reach*(1-dx*.23)
-    const end=s*span-dx*13
+    const span=far?reach*(1-dx*.72):reach*(1-dx*.23)
+    const end=s*span-dx*(far?10:13)
     const lift=-10+flap+s*bank*.45-(far?dx*6:0)
     const wrist=end*.52,arch=lift*.55-3-3*wave
     // Each primary narrows to a swept tip. The longest feathers are
@@ -575,9 +643,29 @@ export function eastCreature(id:number,
       thin(cream[5],u,2,u+3*s-dx*2,4)
     }
     if(rear){
-      tuft(cream,0,1,-dx*2,7,3)
-      for(const s of both)thin(gold[3],s*4,-4,-dx*2,2)
-      gem(plum,-dx*2,0,1.5,2)
+      const n=-dx*2.5
+      for(const s of both){
+        const u=n+4*s
+        tuft(cream,u,-.5,n+3*s,5,2)
+        thin(cream[5],u,-1,n+s,3)
+        thin(gold[3],u,-4,n,1)
+        thin(gold[4],u,-4.5,n,-.5)
+      }
+      tuft(cream,n,.5,n,6.5,2.75)
+      thin(white,n-1,1,n,4)
+      gem(plum,n,0,1.5,2)
+      if(d===5){
+        const tip=11+E
+        poly(fur[0],5,0,tip,1,tip-1,3.5,6,3)
+        poly(gold[3],5.5,.5,tip-.5,1,tip-1,2.5,6,2)
+        thin(cream[5],6,.5,tip-1,1)
+        poly(plum[1],.5,-3,6,-1.5,6,1,4,2)
+        thin(gold[3],0,-3.5,6,-2)
+        if(!blink){
+          oval(blue[0],4.5,-.5,1.5,1.5)
+          dot(crystal[4],4.5,.5);dot(white,4,-1)
+        }
+      }
       return
     }
     const bill=dx*(6+E)

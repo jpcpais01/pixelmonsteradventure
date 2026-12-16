@@ -159,6 +159,12 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
   function line(c:number,x:number,y:number,u:number,v:number,w=1) {
     stroke(c,Math.round(2*x),Math.round(2*y),Math.round(2*u),Math.round(2*v),Math.round(2*w))
   }
+  // A glint belongs to the feather or membrane it is painted on.
+  // At grazing angles a folded wing can pass underneath its accent.
+  function glint(c:number,x:number,y:number) {
+    const i=ox+Math.round(x*2)+(oy+Math.round(y*2))*size
+    if(data[i])data[i]=c
+  }
   // Polygon fill with an explicit border so tapered feathers and flame tips stay connected.
   const xs:number[]=[]
   function poly(c:number,...p:number[]) {
@@ -369,6 +375,7 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
       thread(blue[3],u-1.5,3,knee-1.5,6+bend)
       move(base,belt+bend)
       const h=floor-bend
+      if(riding)line(blue[1],knee-1.5,4,knee-1.5,7,3)
       thread(blue[0],knee-1,4.5,knee+1,6)
       thread(blue[3],knee-.5,5,knee+1,5.5)
       thread(slate[2],knee-2,7,knee+1,7)
@@ -621,6 +628,12 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
     arm(-1)
     if(rear)scarf()
     move(torso,shoulder-1)
+    // Bridge the extra separation between head and shoulders at full stride.
+    if(walking){
+      const offset=facing-snap(weight*.5)+snap(dx*1.75)
+      line(ink,-2, -3,offset-2,-7,4.5)
+      line(rear?red[1]:skin[1],-1.5,-3,offset-1.5,-6,3)
+    }
     // Collar folds meet under the jaw. A miniature compass pins the scarf.
     const wrap=rear?0:oblique*.5
     poly(red[0],-7,-3,5,-3,7,1,1+wrap,5,-7,2)
@@ -960,14 +973,77 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
     }
     function tail(){
       move(0,0)
-      const sideShift=[11,10,8,8,8,8,8,6,4][d]
+      // Looking straight down the spine, the tail comes toward the viewer.
+      // Keep the tip close to the midline so it doesn't swap sides in a turn.
+      if(d===8){
+        move(hind,back)
+        const swing=swish+snap((attack?.bank??0)*.35)
+        if(fox){
+          const tip=swing*2.15, lift=-2.5-snap((attack?.tail??0)*.55)
+          const r=5+E
+          oval(fur[0],0,2,r,r+1)
+          oval(fur[2],0,1.5,r-.5,r)
+          for(const s of both){
+            const u=tip+(r+1)*s,v=lift+2+snap(s*sin)
+            poly(ember[1],0,-1,u,v-2,u-s,v+2,3*s,7,0,8)
+            poly(fur[3],0,-1,u-s,v,u-2*s,v+2,2*s,6,0,7)
+            line(ember[4],2*s,5,u-2*s,v+1,.5)
+            if(evo){
+              poly(ember[2],0,3,u+s,v-8,u+2*s,v-3,4*s,5)
+              poly(fur[4],s,3,u+s,v-5,u+s,v-2,3*s,4)
+            }
+          }
+          for(let j=0;j<=7;j++){
+            const t=j/7,r=3.5+E+Math.sin(t*Math.PI)*1.25
+            const u=tip*t,v=4+(lift-3)*t
+            oval(ember[2],u,v,r,r)
+            oval(fur[3],u,v-.5,r-.6,r-.7)
+          }
+          poly(fur[2],0,7,tip-4,lift+1,tip-2,lift+2,tip,lift-5,tip+2,lift+1,tip+4,lift-1,tip+3,lift+4)
+          poly(fur[4],0,6,tip-3,lift+2,tip-1,lift+3,tip,lift-3,tip+2,lift+3,tip+3,lift+1,tip+2,lift+5)
+          poly(cream[5],0,5,tip-1,lift+4,tip,lift,tip+1,lift+4)
+          line(ember[3],-2,6,0,7,.5)
+          line(ember[4],-3,4,0,6,.5)
+          line(fur[5],tip-2,lift+2,tip,lift-3,.5)
+          line(cream[5],tip,lift-1,tip+.5,lift+2,.5)
+        }else if(deer){
+          for(const s of both){
+            leaf(hind,back,s,-3+s*swish)
+            if(evo)leaf(hind,back-1,s,-6+s*swish)
+          }
+          move(hind,back)
+          oval(cream[2],0,0,3,3.5)
+          oval(cream[4],0,-.5,2.5,3)
+          poly(cream[5],-2,0,swing,-5,2,-1,0,1)
+          line(cream[3],-1,1,0,2,.5)
+        }else{
+          const tip=8+snap(2*cos-(attack?.tail??0)*.42)
+          for(let layer=0;layer<3;layer++){
+            const scaleColor=[blue[0],tide[2],aqua[3]][layer]
+            for(let i=0;i<=8;i++){
+              const t=i/8,r=4.5-2*t-layer*.65
+              oval(scaleColor,swing*t,tip*t-layer*.5,r,r)
+            }
+          }
+          for(let i=0;i<3;i++){
+            const u=swing*i/3,v=i*2
+            line(tide[2],u-2,v,u,v+1,.5)
+            line(tide[4],u,v+1,u+1,v,.5)
+          }
+          for(const s of both)fin(hind+swing,back+tip,s,2+s*swish*.5)
+          move(hind+swing,back+tip)
+          gem(evo?gold:crystal,0,0,2,2.5)
+        }
+        return
+      }
+      const sideShift=[11,10,8,8,8,8,6,3,0][d]
       const u=hind-sideShift+swish+snap(attack?.bank??0)+(fox&&!attack?-1:0)
-      const v=back+[-3,-3,-2,-1,0,2,4,5,6][d]+snap(Math.cos(phase-.45)*(walking?2:1))-snap(attack?.tail??0)+(fox&&!attack?snap(-3+sin*2):0)
+      const v=back+[-3,-3,-2,-1,0,2,3,3,6][d]+snap(Math.cos(phase-.45)*(walking?2:1))-snap(attack?.tail??0)+(fox&&!attack?snap(-3+sin*2):0)
       if(fox){
         // A brush with a soft curved root. Its white-hot tip trails the
         // main swing by a quarter beat, even when the fox is at rest.
         const sweep=snap(2*Math.cos(phase-1.3)),lift=snap(Math.sin(phase-1.6)*2)
-        const endX=u-10+sweep,endY=v-7+lift
+        const endX=u-(d===7?6:10)+sweep,endY=v-(d===7?4:7)+lift
         if(evo){
           blaze(u+5,v-3,-1,1,true)
           blaze(u-3,v+5,-1,3)
@@ -1037,7 +1113,7 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
       move(0,0)
       const far=s===1
       const fore=e>0
-      const offset=s*(walking?[3,3,2.5,1.5,0][oblique]:[4,4,4,2,1][oblique])
+      const offset=s*(walking?[3.5,3.5,2.5,1.5,0][oblique]:[4,4,4,2,1][oblique])*(rear&&!drake&&!fore?1.12:1)
       // Stagger the leading and trailing foot. In a bound the back pair
       // contact as the front pair tuck, then push into the extended flight.
       const t=cycle+(fore?0:.5)+(far?(deer?.185:.125):0)
@@ -1056,10 +1132,10 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
         const sweep=Math.sin(theta), curl=Math.cos(theta)
         const wing=fore?15:8
         const length=wing+E*4
-        const lateral=s*(1-dx*.64)
-        const finX=snap(lateral*length*(.85+.14*curl)-dx*(fore?9:6))
+        const lateral=s*(1-dx*(rear?.43:.64))
+        const finX=snap(lateral*length*(.85+.14*curl)-dx*(fore?(rear?5:9):6))
         const finY=snap((fore?1:2)+sweep*(fore?6:4)-s*dx*3+(attack?.bank??0)*s*.45-(attack?.fore??0)*.6)
-        const tx=finX-snap(4*dx),ty=finY+snap(5-2*curl)
+        const tx=finX-snap((rear?2:4)*dx),ty=finY+snap(5-2*curl)
         move(a,b)
         // Overlapping fins have distinct value groups and a broad
         // opalescent leading edge instead of four equally bright spines.
@@ -1136,7 +1212,7 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
       line(hoof[0],jx+.5,jy+1,u+.5,v-1,.5)
       box(p[3],jx-.5,jy,1,.5)
       box(hoof[1],jx,jy+1,.5,.5)
-      const toe=deer?1:2
+      const toe=straight?.5:deer?1:2
       poly(ink,u-1,v-1,u+.5,v-2,u+toe+.5,v-.5,u+toe+.5,v+.5,u-1,v+.5)
       line(hoof[1],u-.5,v-1,u+toe-1,v-1)
       line(hoof[3],u-.5,v-1,u+toe-1,v-1,.5)
@@ -1192,13 +1268,20 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
         box(mint[1],x,pelvisY+1,2)
         box(green[5],hind-4,back-3)
         // A train of folded linden leaves fans from the withers.
-        for(let i=0;i<(evo?5:3);i++){
+        for(let i=0;i<(straight?2:evo?5:3);i++){
           const u=front-1-i*2.5*dx
           const v=chest-2-Math.abs(i-2)*.5
           const r=6+i*.75
           const wave=snap(Math.cos(phase-i*.55)*1.5)
           const ty=v-5+wave+i*.65
-          const tx=u-r
+          const sign=straight&&i%2===1?1:-1
+          const tx=u+sign*r
+          if(sign===1){
+            leaf(u,v,1,ty-v)
+            move(0,0)
+            if(evo)flower(u+3,v-2,1.5)
+            continue
+          }
           poly(jade[0],u+1,v+2,u-5,v,tx-3,ty-3,tx+2,ty-2,u-1,v-3)
           poly(jade[2],u,v+1,u-5,v-.5,tx-2,ty-2,tx+2,ty-1.5,u-1,v-2)
           poly(green[3],u,v,tx-1,ty-1.5,tx+1,ty-1.5,u-2,v-2)
@@ -1224,8 +1307,13 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
         line(fur[4],hind+.5,back-4.5,hind+3.5,back-3,.5)
       } else {
         for(let i=0;i<4;i++){
-          const a=hind+Math.round(spine*.5*i)
-          const b=back-3+Math.round(rise*.5*i)
+          const a=hind+snap((front-hind)*i*.25)
+          const b=back-3+snap((chest-back)*i*.25)
+          if(straight){
+            poly(tide[1],a-2,b,a,b-5,a+2,b,a,b+2)
+            line(aqua[4],a,b-4,a+1,b,.5)
+            continue
+          }
           poly(blue[1],a-2,b+1,a-4,b-5,a+3,b)
           poly(tide[2],a-3,b-4,a-2,b,a+1,b)
           line(aqua[4],a-4,b-5,a+2,b,.5)
@@ -1250,7 +1338,23 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
       line(p[1],front+3,neck+1,hx+3,hy+3,.5)
       poly(p[2],front-4,neck,front-6,neck-2,front-4,neck-2,front-6,neck-5,front-2,neck-3)
       line(p[3],front-5,neck-3,front-3,neck-1,.5)
-      if(!rear){
+      if(rear){
+        // Diffuse the join between head and shoulders with the species'
+        // own markings instead of exposing the straight neck stroke.
+        for(const s of both){
+          const u=front+s*4-dx*2
+          if(fox){
+            poly(fur[1],front,neck+2,u+3*s,neck-6,u+2*s,neck,front+2*s,neck+4)
+            poly(fur[3],front,neck+1,u+2*s,neck-5,u+s,neck,front+2*s,neck+3)
+            line(fur[4],front+s,neck,u+s,neck-3,.5)
+            line(cream[3],u+s,neck-2,u,neck,.5)
+          }
+          if(drake){
+            poly(tide[1],front,neck+3,u+2*s,neck-5,u,neck+1)
+            line(aqua[4],front,neck+1,u+s,neck-3,.5)
+          }
+        }
+      }else{
         const a=front+Math.round(dx*3)
         poly(cream[2],hx-5,hy+2,hx+4,hy+2,a+4,neck+4,a+1,neck+9,a-3,neck+6,a-5,neck+7)
         poly(cream[4],hx-4,hy+1,hx+4,hy+1,a+3,neck+4,a+1,neck+8,a-2,neck+4,a-4,neck+5)
@@ -1316,15 +1420,22 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
         {line,poly,oval,box,move,gem},{ink,white,black,cream,fur,green,mint,aqua,blue,crystal,brown,gold,pink,tide})
     }
     if(!rear)tail()
-    leg(1,-1)
-    leg(1,1)
+    // The front pair recedes behind the torso in rear three-quarter
+    // views. At the two poles show both members of the nearer pair.
+    const facingBack=d>=6, facingFront=d<=1
+    if(!facingBack)leg(1,-1)
+    if(!facingFront)leg(1,1)
+    if(facingBack)leg(-1,1)
+    if(facingFront)leg(-1,-1)
     if(rear){
       mane()
       head()
     }
     body()
-    leg(-1,-1)
-    leg(-1,1)
+    if(facingBack)leg(1,-1)
+    if(facingFront)leg(1,1)
+    if(!facingFront)leg(-1,-1)
+    if(!facingBack)leg(-1,1)
     if(!rear){
       mane()
       head()
@@ -1374,8 +1485,8 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
         line(brown[2],mid-s,mh+.5,mid-3*s,mh+2.5,.5)
         line(cream[2],mid+2*s,mh+1,mid,mh+3,.5)
         line(cream[4],tip-2*s,height+1.5,tip-s*3.5,height+2,.5)
-        box(gold[5],tip-s*4,height,.5,.5)
-        if(j%2===0)box(cream[5],tip-s*5,height+1,1,.5)
+        glint(gold[5],tip-s*4,height)
+        if(j%2===0)glint(cream[5],tip-s*5,height+1)
       }
       poly(cream[2],0,-3,s*elbow,wristY-1,s*(end-2),lift,s*(elbow+5),wristY+5,s*elbow,3,s*4,7,0,4)
       // Layer of scalloped coverts over the ochre primaries.
@@ -1439,7 +1550,7 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
         line(gold[2],end,v-3,end+1.5,v-4,.5)
         line(cream[5],end-1,v-2.5,end,v-2,.5)
       }
-      if(d===3||side)wing(1)
+      if(d>=3&&d<=5)wing(1)
       if(d<3)wings()
       move(bx,by)
       for(const s of both){
@@ -1475,8 +1586,16 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
           line(cream[5],u,2*j+1.5,u+1,2*j+.5,.5)
         }
         if(evo)gem(crystal,offset,2,3,4)
-      } else wings()
-      if(side||d===3)wing(-1)
+      }else{
+        for(let j=0;j<3;j++)for(const s of both){
+          const u=-dx*2,v=1+j*2
+          poly(brown[2],u,v,u+5*s,v-2,u+3*s,v+1,u,v+3)
+          line(cream[3],u,v+.5,u+4*s,v-1,.75)
+          line(gold[4],u,v+1.5,u+2*s,v+.5,.5)
+        }
+        if(d>=6)wings()
+      }
+      if(d>=3&&d<=5)wing(-1)
     }
     if(pose==='crest')move(0,-16)
     else move(hx,hy)
@@ -1535,8 +1654,28 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
         line(cream[2],u,v,u+3*s,v-1.5,.5)
         line(cream[5],u,v-.5,u+3*s,v-2,.5)
       }
-      if(d===5)poly(gold[3],6,0,9,2,8,4,6,3)
-      if(evo)gem(gold,0,-2,2,4)
+      const n=-dx*3
+      for(const s of both){
+        poly(cream[2],n,-1,n+5*s,1,n+4*s,4,n,6)
+        poly(cream[4],n,0,n+5*s,.5,n+3*s,3,n,5)
+        line(cream[5],n,3,n+4*s,1,.5)
+        line(gold[3],n,5,n+3*s,3,.5)
+      }
+      if(d===5){
+        // Near disc and a short, hooked bill in the last visible profile.
+        const u=r-3
+        oval(cream[2],u,0,2.7,3.8)
+        oval(cream[5],u,0,2.3,3.2)
+        if(!blink){
+          oval(ink,u+.5,0,1.5,2.25)
+          line((evo?crystal:gold)[4],u,1,u+1,1,.5)
+          box(white,u,-1,.75,.75)
+        }else line(brown[0],u-1,0,u+1,.5,.5)
+        line(brown[1],u-2,-2,u+1,-3,.5)
+        poly(brown[0],r-1,0,r+2,1.5,r,4)
+        poly(gold[4],r-.5,.5,r+1.5,1.5,r,3)
+      }
+      if(evo)gem(gold,n,-1,1.5,2.5)
     }
   }
 
@@ -1547,13 +1686,13 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
     const bob=flying?snap(-Math.cos(phase-.65)*1.5):Math.round(2*sin)
     const by=(flying?-2:y)-19-E*4+bob
     const bx=x+snap(dy*bank*.65)
-    const hx=bx+[0,2,3,5,7][oblique]
+    const hx=bx+[0,2,4,7,8][oblique]
     const hy=by-7+snap(attack?.bow??(flying?-bob*.45:0))
     const wave=attack?snap(attack.wing):snap(6*cos)
     function wing(s:number,far=false){
       move(bx+(far?1:s*2),by-(far?1:s)*[0,1,2,3,3][oblique]+snap(bank*s*.5))
       const receding=far||(!straight&&s===1)
-      const span=receding?[19,18,16,13,11]:[19,19,19,18,17]
+      const span=receding?[19,17,14,9,11]:[19,19,19,18,17]
       const reach=Math.max(9,span[oblique]+4*E+wave+snap(attack?.spread??0))
       const u=s*reach, v=-15+wave-3*E-(receding?[0,1,3,4,5][oblique]:0)+snap((attack?.bank??bank)*s+(flying?sin*2:0))
       const mid=snap(u*.56)
@@ -1613,8 +1752,8 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
       box(plum[3],ex-s,ey+1,.5,.5)
       box(plum[5],u,0)
       box(plum[5],u-3*s,1)
-      box(plum[5],mid-2*s,v+6)
-      box(plum[4],mid-3*s,v+9)
+      glint(plum[5],mid-2*s,v+6)
+      glint(plum[4],mid-3*s,v+9)
       box(aqua[4],mid,1)
       if(attack && attack.charge>.2){
         const diameter=snap(attack.charge*(evo?5:3))
@@ -1629,11 +1768,9 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
         gem(pink,u-s,h-4,2,3)
       }
     }
-    if(!rear){
-      if(side)wing(-1,true)
-      else wing(1)
-      if(!side)wing(-1)
-    }
+    if(side)wing(-1,true)
+    else if(!rear||d===5)wing(1)
+    if(d<3)wing(-1)
     move(bx,by)
     const abdomen=-[0,2,4,6,8][oblique]+snap(attack?.tail??-bank)
     poly(plum[0],-4,-2,4,-2,abdomen+2,10,abdomen,13,abdomen-2,9)
@@ -1653,8 +1790,8 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
       line(white,s,1,w-5*s,0,.5)
     }
     gem(evo?crystal:pink,0,2,2+E,3+E)
-    if(side||rear)wing(-1)
-    if(rear)wing(1)
+    if(d>=6)wing(1)
+    if(d>=3)wing(-1)
     move(hx,hy)
     for(const s of both){
       const a=s*([8,8,7,6,5][oblique]+E)+snap(sin)-bank-oblique
@@ -1673,7 +1810,7 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
     line(plum[4],-4,-3,-1,-5-E,.5)
     if(!rear){
       const mid=[0,1.5,2.5,4,5][d], iris=evo?crystal:pink
-      oval(plum[1],mid,1,5.5,4)
+      oval(plum[1],mid*.65,1,[5.5,5.25,4.5,3.75,3.25][d],4)
       for(const s of both){
         if(oblique>=3&&s===1)continue
         const u=s<0?[-3,-1.5,-.5,1,2][d]:[3,4.5,5,5,5][d]
@@ -1696,7 +1833,15 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
         line(plum[4],n+s,1,n+3*s,-1,.5)
         line(pink[4],n+s,-1,n+2*s,-2,.5)
       }
-      gem(evo?crystal:pink,n,2,1,1.5)
+      gem(evo?crystal:pink,n,2,1.5,2)
+      if(d===5){
+        oval(plum[1],4,0,2.25,3)
+        if(!blink){
+          oval(ink,4.5,0,1.5,2.5)
+          line((evo?crystal:pink)[4],4,1,5,1,.5)
+          box(white,4,-1,1,.5)
+        }else line(plum[5],3.5,0,5,.5,.5)
+      }
     }
   }
 
@@ -1809,6 +1954,9 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
       const foot=hip+(walking?snap(dx*gait.reach*ground):0)
       const floor=(attack?0:walking?snap(gait.reach*ground*dy-s*dx*1.25-gait.lift):Math.min(y,0))-4
       const knee=walking?snap((foot+hip)*.5+dx*(2+gait.lift*.46)):foot
+      move(0,0)
+      line(slate[0],hip-2,by+3,knee-2,floor-7,5)
+      line(slate[2],hip-1,by+4,knee-1,floor-7,3)
       rock(knee,floor-5,5+E,6+E)
       rock(foot+Math.round(dx*2),floor,5+E,4)
       line(crystal[3],-3,-1,-.5,-.5,.5)
@@ -1857,7 +2005,23 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
         line(slate[3],u-w,3.5,u+w,3,.5)
         line(crystal[2],u,3,u+s,2.5,.5)
       }
-    } else shard(x-1,by,4,10,1)
+    }else{
+      // The crystal is seated in a pair of articulated back plates.
+      if(d===5){
+        poly(slate[0],4,-2,8+E,-3,7+E,2,5,2)
+        if(!blink)line(crystal[4],5,0,7+E,-1,.75)
+      }
+      move(bx,by)
+      const n=-3*dx
+      for(const s of both){
+        poly(slate[0],n,-3,n+8*s,-6,n+7*s,1,n,5)
+        poly(slate[2],n,-2,n+7*s,-5,n+6*s,0,n,4)
+        line(slate[4],n+3*s,-2,n+7*s,-4,.5)
+        line(slate[0],n+s,6,n+6*s,3,.5)
+        line(crystal[2],n+2*s,6,n+5*s,4,.5)
+      }
+      shard(bx+n,by+1,4,9+E*2,0)
+    }
     arm(-1)
   }
 

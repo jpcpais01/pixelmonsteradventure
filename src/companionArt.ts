@@ -93,14 +93,24 @@ export function companionHead(id:number,{d,phase,evo,blink,jaw,charge}:Look,
   ear(1);ear(-1)
   if(sea){
     const h=-12-E*2
-    poly(blue[0],-5,-3,-10,h+2,-5,h+4,-6,h-2,-1,h,2,h+4,3,-4)
-    poly(tide[3],-4,-4,-8,h+3,-2,h+6,-5,h,1,h+3,2,-4)
-    poly(aqua[4],-3,h,1,h+3,1,-5)
-    thin(white,-4,h,0,h+3)
-    if(evo){
-      poly(tide[2],-5,-5,-11,-9,-14,-13,-10,-12,-4,-9,0,-6)
-      thin(aqua[4],-12,-12,-5,-9)
-      thin(white,-10,-10,-6,-8)
+    if(d===8){
+      poly(blue[0],-4,-3,-2,h+3,0,h-2,2,h+3,4,-3)
+      poly(tide[3],-3,-3,0,h,3,-3)
+      thin(aqua[5],0,h,0,-6)
+      if(evo)for(const s of sides){
+        poly(tide[2],s,-5,5*s,h+1,4*s,-5)
+        thin(aqua[4],s,-5,5*s,h+1)
+      }
+    }else{
+      poly(blue[0],-5,-3,-10,h+2,-5,h+4,-6,h-2,-1,h,2,h+4,3,-4)
+      poly(tide[3],-4,-4,-8,h+3,-2,h+6,-5,h,1,h+3,2,-4)
+      poly(aqua[4],-3,h,1,h+3,1,-5)
+      thin(white,-4,h,0,h+3)
+      if(evo){
+        poly(tide[2],-5,-5,-11,-9,-14,-13,-10,-12,-4,-9,0,-6)
+        thin(aqua[4],-12,-12,-5,-9)
+        thin(white,-10,-10,-6,-8)
+      }
     }
   }
 
@@ -125,7 +135,21 @@ export function companionHead(id:number,{d,phase,evo,blink,jaw,charge}:Look,
     thin(fur[5],u-2,v-3,u+1,v)
   }
   if(back){
-    const n=-side*1.25
+    const n=-side
+    // A ridge of fur, leaf veins or scales follows the skull around the
+    // turn. The cheek narrows with the projected width of the muzzle.
+    for(const s of sides){
+      const u=n+4*s
+      thin(p[2],n,-3,u,-5)
+      thin(p[4],n,-4,u,-5.5)
+      if(fox){
+        poly(fur[2],n,-2,u,-5,u-s,-2,n,1)
+        thin(fur[4],n,-2,u,-4)
+      }else if(sea){
+        thin(tide[4],n,-3,u,-5)
+        thin(aqua[5],n,-3.5,u-s,-5)
+      }
+    }
     // Feather the nape into the shoulder mantle. The visible cheek
     // stays in front of the ear for one step beyond a true profile.
     for(const s of sides){
@@ -154,11 +178,29 @@ export function companionHead(id:number,{d,phase,evo,blink,jaw,charge}:Look,
       poly(coat[2],0,1,6,.5,10,1,9,3,5,4,0,5,2,3)
       poly(coat[4],0,1,6,.5,10,1,8,2.5,3,3,4,2)
       thin(coat[5],2,1,5,1.5)
-      oval(sea?tide[3]:ink,9.5,1,1.25,1)
+      if(sea){
+        oval(tide[3],9,.5,2.25,1.25)
+        thin(aqua[5],8,-.25,10,0)
+        dot(blue[1],10,0)
+      }else{
+        oval(ink,9.5,1,1.25,1)
+        dot(cream[3],9,.5)
+      }
+      const u=5+E*.5
+      thin(p[1],u-1.5,-2,u+1,-3)
       if(!blink){
-        oval(ink,5.25,-1,1.25,1.6)
-        dot(iris[4],5,.25)
-        dot(white,5,-2)
+        oval(ink,u,-1,1.25,1.75)
+        thin(iris[4],u-.5,.25,u+.5,0)
+        dot(white,u-.5,-2)
+      }else thin(ink,u-1,-1,u+1,-.5)
+    }else if(d===6){
+      const u=width-1
+      if(sea){
+        thin(aqua[4],u-2,2,u,0)
+        thin(tide[2],u-1,2.5,u+.5,1)
+      }else{
+        poly(cream[3],u-3,3,u+.5,0,u,2,u-2,4)
+        thin(cream[5],u-2,3,u,1)
       }
     }
     return

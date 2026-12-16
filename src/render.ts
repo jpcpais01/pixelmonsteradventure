@@ -427,7 +427,12 @@ export class Renderer{
       p.restore()
       cast.push({y:a.y,draw:()=>{
         p.globalAlpha=alpha
-        if(id===0)glow(x-11,y-13,19,p,'#ff7024',.24)
+        if(id===0){
+          // Keep the firelight under the moving brush in both mirrored views.
+          const side=cos(angle),back=sin(angle)<0
+          const offset=(back?side*22:Math.sign(side)*(14+8*Math.abs(side)))*scale
+          glow(x-offset,y-(back?12:18)*scale,19*scale,p,'#ff7024',.24)
+        }
         if(boss)bossAura(p,x,y,scale,id,t,false,boss)
         if(id===-1&&state==='attack')conjure(p,x,y,scale,angle,time,move,false)
         sprite(p,id,x,y,scale,angle,time,state,evo,false,move,character,gear,tint)
