@@ -1,3 +1,4 @@
+import {localPoint} from './display'
 import type {Game} from './game'
 import {icon} from './icons'
 import {sprite} from './sprites'
@@ -165,12 +166,12 @@ function tryOn(root:HTMLElement,display:HTMLElement,g:Game,piece:GearItem){
   model.onpointerdown=e=>{
     if(!e.isPrimary||e.button!==0)return
     model.setPointerCapture(e.pointerId)
-    origin=e.clientX
+    origin=localPoint(e).x
     start=step
   }
   model.onpointermove=e=>{
     if(!model.hasPointerCapture(e.pointerId))return
-    const target=start-Math.round((e.clientX-origin)/14)
+    const target=start-Math.round((localPoint(e).x-origin)/14)
     if((target&15)!==step)turn(target)
   }
 }

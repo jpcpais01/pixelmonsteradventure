@@ -1,7 +1,7 @@
 import {canvas,random,rect,round,oval,line} from './pixels'
 import type {Quad} from './mesh'
 import {river,width} from './world'
-import {blooms} from './nature'
+import {flowerSheet,wildBeds,roomToGrow} from './landscape'
 import {elevation} from './depth'
 import {stone} from './props'
 import {cover} from './biome'
@@ -171,32 +171,14 @@ export function riverbanks(q:Quad){
 
 // Small groups of flowers stand clear of the baked meadow, with individual
 // stems and seed heads. Nearby clumps gain parallax as the camera moves.
-export function wildflowers(q:Quad){
-  const p=canvas(480,44),s=random(8641)
-  const palettes=[['#be4238','#fa7458','#ffc697'],['#957752','#fff0b8','#ffffed'],['#bc711c','#ffbe34','#fff496'],['#713875','#b385f0','#ebcfff'],['#b13969','#fb7b9d','#ffd3e4']]
-  for(let k=0;k<5;k++)for(let j=0;j<20;j++){
-    const u=k*96+13+s()*68,v=30+s()*12
-    const h=12+s()*17,w=round(s()*10-5),pal=palettes[k]
-    line(p,'#296337',u,v,u+w,v-h,2)
-    line(p,'#87b53c',u,v-1,u+w,v-h)
-    for(let a of [-1,1]){
-      const x=u+w*.5,y=v-h*.37+s()*5
-      line(p,'#2c7237',x,y,x+7*a,y-5,3);line(p,'#91bd39',x,y-1,x+7*a,y-6)
-    }
-    if(j%3){
-      oval(p,pal[0],u+w,v-h+1,3,2);oval(p,pal[1],u+w,v-h,4,2)
-      rect(p,pal[2],u+w-2,v-h-2,4,2)
-      rect(p,'#ffb63c',u+w,v-h,2,2)
-    }
-  }
-  for(const {x,y,size:n,color:k} of blooms()){
-    // Two rooted planes on different depth lines instead of a flat decal.
-    // The roots follow the slope at both ends of a colony.
-    for(let j=0;j<2;j++){
-      const left=x-n+j*n,right=left+n,v=y+3*j
-      const a=elevation(left,v)-1,b=elevation(right,v)-1
-      const h=7+n*.54
-      q(p.canvas,[[left,v-3,a+h],[right,v-3,b+h],[right,v,b],[left,v,a]],[96*k+48*j,0,48,44],j?.97:.91)
-    }
+export function wildflowers(q:Quad,walkable?:(x:number,y:number)=>boolean){
+  const sheet=flowerSheet(),r=random(77191)
+  for(const {x,y,w,k,form} of wildBeds()){
+    const left=x-w*.5,right=x+w*.5
+    if(!roomToGrow(x,y,w,walkable))continue
+    const twist=3*r()-1.5,l=y-twist,t=y+twist
+    const a=elevation(left,l)-2,b=elevation(right,t)-2,h=w*(.62+r()*.27)
+    q(sheet,[[left,l-3,a+h],[right,t-3,b+h],[right,t,b],[left,l,a]],
+      [64*form,48*k,64,48],.93+r()*.13)
   }
 }

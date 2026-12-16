@@ -185,7 +185,10 @@ export class Skylight{
     for(let i=1;i<sections.length;i++){
       const s=sections[i]
       gl.bindTexture(gl.TEXTURE_2D,s.texture)
-      gl.drawArrays(gl.TRIANGLES,s.start,s.count)
+      let count=s.count
+      while(i+1<sections.length&&sections[i+1].texture===s.texture&&sections[i+1].start===s.start+count)
+        count+=sections[++i].count
+      gl.drawArrays(gl.TRIANGLES,s.start,count)
     }
     // A one-time copy lets animated sprites sample the same shadows on CPU.
     const data=new Uint8Array(stride*height*4)

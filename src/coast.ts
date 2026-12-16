@@ -1,3 +1,4 @@
+import {flowerSheet,roomToGrow} from './landscape'
 import {canvas,random,rect,oval,line,round,type Ctx} from './pixels'
 import type {Quad} from './mesh'
 
@@ -337,73 +338,55 @@ function outcrops(plant:FlowerPlot){
     }
   }
 }
-function colonies(plant:FlowerPlot){
-  const r=random(71635)
-  const safe=(x:number,y:number)=>x<shore(y)-35&&coastRoad(x,y)>12&&
+type CoastPlant={x:number,y:number,w:number,kind:number,form:number}
+let plantings:CoastPlant[]|undefined
+function colonies(){
+  if(plantings)return plantings
+  const list:CoastPlant[]=[],r=random(71635)
+  const safe=(x:number,y:number,w:number)=>x<shore(y)-49&&coastRoad(x,y)>w*.45+2&&
     !(abs(x-1540)<74&&y> -232&&y< -98)&&!(abs(x-1190)<79&&y>132&&y<253)
+  const plant=(x:number,y:number,w:number,kind:number)=>{
+    if(safe(x,y,w))list.push({x,y,w,kind,form:floor(r()*8)})
+  }
+  // Following the contour keeps the rows cultivated. Small gaps, younger
+  // cuttings along the ends and uneven flower colour break up the rhythm.
   for(const [u,v,w,h,slope] of farms){
     for(let j=-floor(h/19);j<=h/19;j++){
-      for(let dx=-w+4+r()*14;dx<w;dx+=12+r()*7){
-        const x=round(u+dx),y=round(v+slope*dx-dx*dx*.0011+j*19+r()*5-2)
+      const bend=r()*6.28,flush=r()
+      for(let dx=-w+r()*22;dx<w;dx+=12+r()*8){
+        const x=round(u+dx),y=round(v+slope*dx-dx*dx*.0011+j*19+3*sin(dx*.06+bend)+r()*4-2)
         const density=lavender(x,y)
-        if(density<.24||!safe(x,y))continue
-        plant(x,y,round((16+r()*14)*(.65+.35*density)),r()<.6?0:1)
+        if(density<.24||r()<.032)continue
+        const age=.59+density*.33+.08*sin(dx*.065+bend)
+        plant(x,y,round((23+r()*12)*age),flush+.3*cos(x*.068)+r()*.4>.91?6:5)
       }
     }
   }
-  for(let i=0;i<99;i++){
-    const x=round(938+r()*775),y=round(r()*1440-half)
-    if(!safe(x,y)||lavender(x,y)>.2)continue
-    const kind=i%5===0?1:2+i%3
-    for(let j=0;j<6;j++){
-      const u=round(x+r()*75-37),v=round(y+r()*43-21)
-      if(safe(u,v))plant(u,v,round(10+r()*15),kind)
+  // Wind-dispersed seeds grow in tapering trails, often mixed with a few
+  // daisies or poppies at the margins. Keep the cliff's exposed rock bare.
+  function drift(x:number,y:number,kind:number){
+    const theta=r()*6.28,curvature=(r()-.5)*.49,n=round(2+r()*7)
+    for(let i=0;i<n;i++){
+      const t=theta+i*curvature,d=i*(6+r()*5)
+      const u=round(x+d*cos(t)+r()*13-7),v=round(y+d*.65*sin(t)+r()*12-6)
+      if(lavender(u,v)>.19)continue
+      plant(u,v,round((21+r()*11)*(1-.54*i/n)),i>=2&&r()<.23?1:kind)
     }
   }
-  for(const [x,y,kind] of [[1668,-116,4],[1662,-181,3],[1492,30,3],[1355,72,2],[1580,453,2]]){
-    for(let j=0;j<8;j++){
-      const u=round(x+r()*52-26),v=round(y+r()*26-13)
-      if(safe(u,v))plant(u,v,round(12+r()*11),j%5?kind:2)
-    }
+  for(let i=0;i<94;i++){
+    const x=round(932+r()*752),y=round(r()*1440-half)
+    if(!safe(x,y,22)||lavender(x,y)>.2)continue
+    drift(x,y,shore(y)-x<131?(r()<.7?1:4):[0,1,2,2,5][floor(r()*5)])
   }
-}
-
-const flowers=[
-  pigments('35295f 5a3891 8156d6 b089ff e6cfff'),
-  pigments('382b6b 69439e a561da d185f2 f4d3ff'),
-  pigments('a64e1a d97223 efaa21 fbd445 fff7a0'),
-  pigments('927157 f2bf6a fce1a4 fff3d8 fffff3'),
-  pigments('8a2c39 c53643 f05545 ff8252 ffd391')
-]
-function flowerBed(p:Ctx,r:Dice,x:number,y:number,w:number,h:number,kind:number){
-  const pal=flowers[kind]
-  oval(p,'#24453c',x,y,w*.39,round(h*.15))
-  for(let i=0;i<round(w*.59);i++){
-    const a=r()-.5,u=x+a*w*.81,v=y+r()*h*.12-h*.11
-    const tx=u+a*w*.23+r()*2
-    const ty=v-h*(1-.82*abs(a))*(.44+r()*.55)
-    line(p,'#2d6045',u,v,tx,ty,2)
-    line(p,'#88b961',u-1,v-1,tx-1,ty)
-    if(i%2===1){
-      line(p,'#417e53',u,v,u+4,v-h*.25,2)
-      line(p,'#bdd458',u,v-1,u+4,v-h*.25)
-    }
-    if(kind<2){
-      const head=round(h*.37)
-      for(let j=head;j>=0;j-=2){
-        const d=tx+j*.09
-        rect(p,pal[0],d-1,ty+j,3,3)
-        rect(p,pal[min(4,1+round(2.4*(1-j/head)))],d-2,ty+j,3,2)
-        rect(p,pal[4],d-1,ty+j,1)
-      }
-    }else{
-      const rad=round(1+w*.038)
-      oval(p,pal[0],tx,ty+1,rad,rad-1)
-      oval(p,pal[2],tx,ty,rad,rad-1)
-      rect(p,pal[4],tx-rad+1,ty-rad+1,rad+1)
-      rect(p,'#ffb62b',tx,ty)
-    }
+  for(const [x,y,kind] of [[1668,-116,0],[1662,-181,1],[1492,30,1],[1355,72,2],[1580,453,2]]){
+    drift(x,y,kind)
   }
+  // These ledges are scenery outside the collision map. Thin any plant
+  // whose roots cross the projecting shelves on the inland side.
+  const ledges:{x:number,y:number,w:number}[]=[]
+  outcrops((x,y,w)=>ledges.push({x,y,w}))
+  return plantings=list.filter(p=>p.x<shore(p.y)-98||
+    !ledges.some(l=>abs(p.y-l.y)<8&&abs(p.x-l.x)<(p.w+l.w)*.46))
 }
 
 export function paintCoast(p:Ctx){
@@ -413,15 +396,13 @@ export function paintCoast(p:Ctx){
   layer.translate(-left,half)
   surf(layer)
   trailsAndMeadow(layer)
-  const r=random(10788)
-  const stamp=canvas(48*5,64)
-  for(let k=0;k<5;k++)for(let j=0;j<4;j++)flowerBed(stamp,r,k*48+24,j*16+12,32,9,k)
-  colonies((x,y,w,kind)=>{
-    oval(layer,'#35413664',x+2,y,w*.52,w*.16)
-    layer.globalAlpha=kind<2 ? .65 : .86
-    layer.drawImage(stamp.canvas,kind*48,floor(r()*4)*16,48,16,round(x-w*.61),round(y-w*.31),round(w*1.22),round(w*.42))
+  const sheet=flowerSheet()
+  for(const {x,y,w,kind,form} of colonies()){
+    oval(layer,'#35413659',x+2,y,w*.43,w*.13)
+    layer.globalAlpha=kind>=5 ? .74 : .83
+    layer.drawImage(sheet,form*64,kind*48,64,48,x-round(w*.52),y-round(w*.37),round(w*1.04),round(w*.45))
     layer.globalAlpha=1
-  })
+  }
   // Composite over the existing east meadow. Only the overlap is translucent.
   const blend=layer.createLinearGradient(left,0,980,0)
   blend.addColorStop(0,'#0000');blend.addColorStop(.24,'#0002')
@@ -431,32 +412,31 @@ export function paintCoast(p:Ctx){
   p.drawImage(layer.canvas,left,-half)
 }
 
-export function coastPlants(q:Quad,height:(x:number,y:number)=>number){
-  const atlas=canvas(512,144),r=random(8040)
+export function coastPlants(q:Quad,height:(x:number,y:number)=>number,walkable?:(x:number,y:number)=>boolean){
+  const atlas=canvas(512,48),r=random(8040),sheet=flowerSheet()
   for(let i=0;i<8;i++){
     const u=i*64
-    if(i<5)flowerBed(atlas,r,u+32,39,49,35,i)
-    limestone(atlas,r,u+4,92,56,23+round(r()*12))
+    limestone(atlas,r,u+4,44,56,23+round(r()*12))
     // Hide the cut base with younger rocks and low sea thrift.
-    limestone(atlas,r,u+2,94,15+round(r()*15),9+round(r()*5))
+    limestone(atlas,r,u+2,46,15+round(r()*15),9+round(r()*5))
     for(let j=0;j<12;j++){
-      const x=u+10+r()*39,v=89+r()*5
+      const x=u+10+r()*39,v=41+r()*5
       const h=3+round(r()*4)
       line(atlas,'#4e6840',x,v,x+2,v-h,2)
       line(atlas,'#bfc451',x,v,x+2,v-h-1)
       rect(atlas,'#fff199',x+2,v-h-1,2)
     }
-    flowerBed(atlas,r,u+32,136,47,33,i%5)
   }
-  colonies((x,y,w,kind)=>{
+  for(const {x,y,w,kind,form} of colonies()){
     const x0=x-w*.5,x1=x+w*.5
-    const z0=height(x0,y)-1,z1=height(x1,y)-1,h=w*.66
-    const u=kind*64,v=r()<.5?0:96
-    q(atlas.canvas,[[x0,y-3,z0+h],[x1,y-3,z1+h],[x1,y,z1],[x0,y,z0]],[u,v,64,48],.91+r()*.16)
-  })
+    if(!roomToGrow(x,y,w,walkable))continue
+    const lean=r()*4-2,y0=y-lean,y1=y+lean
+    const z0=height(x0,y0)-2,z1=height(x1,y1)-2,h=w*(.65+r()*.24)
+    q(sheet,[[x0,y0-3,z0+h],[x1,y1-3,z1+h],[x1,y1,z1],[x0,y0,z0]],[64*form,48*kind,64,48],.93+r()*.15)
+  }
   outcrops((x,y,w,kind)=>{
     const h=w*.73
     const x0=x-w*.5,x1=x+w*.5,z=height(x,y)-1
-    q(atlas.canvas,[[x0,y-1,z+h],[x1,y-1,z+h],[x1,y,z],[x0,y,z]],[64*kind,48,64,48],.87+r()*.16)
+    q(atlas.canvas,[[x0,y-1,z+h],[x1,y-1,z+h],[x1,y,z],[x0,y,z]],[64*kind,0,64,48],.87+r()*.16)
   })
 }

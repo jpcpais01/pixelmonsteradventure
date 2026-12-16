@@ -26,6 +26,10 @@ The production service worker caches the game on first successful load over HTTP
 
 Progress lives in the current browser's local storage under `wildkin/1`. Changing domains or clearing site data affects access to saves. Encounters save when they resolve. Refreshing during a battle resumes the previous saved exploration state.
 
+## Mobile display
+
+Install Wildkin from the browser for the most screen space. The app requests fullscreen landscape on launch when installed. In a mobile browser it requests fullscreen on the first tap where supported. Use Settings to exit or re-enter fullscreen. Some browsers keep their own controls visible. If the device stays in portrait, Wildkin rotates the playfield, menus and touch controls together. Turn the phone sideways to play.
+
 ## Play
 
 - Create a Warrior, Mage or Archer. Choose your name, hairstyle, hair color and skin tone, then pick your first companion. An older save gets a one-time class selection and keeps its party, wallet, wins and world progress. Each existing win contributes 100 keeper XP.
@@ -70,6 +74,8 @@ Run `npm run audio:plan` to see which files are present and what remains. The br
 
 | Command | Server | Purpose |
 | --- | --- | --- |
+| `npm run test:mobile` | Production preview | Exercise fullscreen entry and exit, denied orientation lock, rotated steering, map taps and landscape menus. |
+| `npm run test:render-load` | Development | Measure WebGL submission calls and dynamic buffer uploads over 144 moving frames across six areas at 844 × 390. Use `SINGLE=1` to test without multi-draw. |
 | `npm run test:wardrobe` | Development | Verify 10,752 equipped poses, individual pieces, portraits and upgrade details across all classes. |
 | `npm run test:lighting` | Development | Check shadows, night illumination, clock transitions and a switch to the flat map. Set `SHOTS` to a screenshot directory. |
 | `npm run test:dialogs` | Development | Check 161 menu layouts, all 16 main quest illustrations and archive navigation. Set `ART` to a PNG path to save the chapter art sheet. |

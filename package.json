@@ -1,6 +1,6 @@
 {
   "name": "wildkin",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -24,7 +24,9 @@
     "test:effects": "node tests/effects.mjs",
     "test:wardrobe": "node tests/wardrobe.mjs",
     "test:lighting": "node tests/lighting.mjs",
-    "test:coast": "node tests/coast.mjs"
+    "test:coast": "node tests/coast.mjs",
+    "test:mobile": "node tests/mobile.mjs",
+    "test:render-load": "node tests/render-load.mjs"
   },
   "devDependencies": {
     "@fontsource/crimson-pro": "^5.3.1",

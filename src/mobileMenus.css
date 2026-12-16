@@ -1,0 +1,73 @@
+/* Compact landscape panels. Preserve a thumb-sized close button and keep
+   tap targets for primary actions larger than the surrounding labels. */
+@container game (orientation:landscape) {
+  .mobile #overlay.show{
+    padding: max(10px,var(--safe-top)) max(12px,var(--safe-right)) max(10px,var(--safe-bottom)) max(12px,var(--safe-left));
+    backdrop-filter:blur(2px) saturate(.83)
+  }
+  .mobile #overlay>:is(.panel,.gear-window,.creation){
+    zoom:.9;max-width:100%;max-height:100%
+  }
+  .mobile #overlay .close{width:44px;height:44px;top:7px;right:8px;font-size:26px}
+  .mobile #overlay .actions button,.mobile #overlay button.primary{min-height:44px}
+  .mobile #overlay .panel .prefs button{min-height:44px}
+  .mobile #overlay .panel .prefs span{font-size:13px}
+  .mobile #overlay .panel:has(.settingsBody){width:min(655px,100%)}
+  .mobile #overlay .creation.frame{width:min(714px,100%)}
+  .mobile #overlay .gear-window.frame{width:min(852px,100%)}
+  .mobile #overlay .questLog{width:min(790px,100%)}
+  .mobile #overlay .bestiary,.mobile #overlay .panel:has(.keeperBio,.foes){width:min(736px,100%)}
+  .mobile #overlay .panel .roster{gap:4px}
+  .mobile #overlay .roster button{padding:1px}
+  .mobile #overlay .panel:has(.atlas){max-width:min(100%,calc(156cqh + 152px))}
+  .mobile #overlay .panel p{line-height:1.4}
+  .mobile #overlay .cc-name input{font-size:18px}
+}
+@container game (max-height:540px) and (orientation:landscape){
+  .mobile #overlay .panel{font-size:14px}
+  .mobile #overlay .panel:has(.settingsBody) .actions{margin-top:9px}
+  .mobile #overlay .panel:has(.settingsBody) p{display:none}
+  .mobile #overlay .panel:has(.settingsBody) .volume-row{padding-block:3px}
+  .mobile #overlay .panel:has(.settingsBody) .volume-row input{min-height:30px}
+  .mobile #overlay .panel:has(.settingsBody) .actions button{padding-inline:8px;white-space:nowrap}
+  .mobile #overlay .panel:has(.atlas) h2{margin-top:37px;margin-bottom:0}
+  .mobile #overlay .legend .coastLink{padding-inline:6px;line-height:1.2}
+  .mobile #overlay .panel .name{margin-top:2px}
+  .mobile #overlay .panel .evolution{margin:4px auto;font-size:13px}
+  .mobile #overlay .bestiary .techniques span,.mobile #overlay .stats span{font-size:13px}
+  .mobile #overlay .bestiary .roster button{max-width:45px}
+  .mobile #overlay .twoCol{gap:18px}
+  .mobile #overlay .bestiary .actions{margin-top:8px}
+  .mobile #overlay .panel:has(.foes) .roster{gap:2px}
+  .mobile #overlay .panel:has(.foes) .roster:has(button:nth-child(8)){display:grid;grid-template-columns:repeat(5,1fr);justify-items:center}
+  .mobile #overlay .panel:has(.foes) .roster:has(button:nth-child(8)) button{max-width:40px}
+  .mobile #overlay .panel:has(.foes) .scenic{min-height:98px}
+  .mobile #overlay .questLog .qPage p{padding-right:7px}
+  .mobile #overlay .questLog .qPage{padding-block:13px}
+}
+@container game (max-height:358px) and (orientation:landscape){
+  .mobile #overlay>:is(.panel,.gear-window,.creation){zoom:.85}
+  .mobile #overlay .panel{padding-block:10px}
+  .mobile #overlay .panel.questLog{padding:0}
+  .mobile #overlay .panel h2{margin-bottom:5px}
+  .mobile #overlay .panel .twoCol .scenic{height:67px}
+  .mobile #overlay .panel .twoCol [data-actor]{max-height:68px}
+  .mobile #overlay .panel .techniques>div{padding-block:2px}
+  .mobile #overlay .qPage .qStory{margin-bottom:6px}
+  .mobile #overlay .qPage footer{margin-top:6px}
+  .mobile #overlay .panel:has(.atlas) h2{font-size:20px;margin-top:26px}
+  .mobile #overlay .panel:has(.foes) .roster:has(button:nth-child(8)) button{max-width:36px}
+  .mobile #overlay .panel .loadout button{padding-block:4px}
+}
+
+@container game (max-width:650px) and (orientation:landscape){
+  .mobile #overlay .gear-window.frame{--g-stage:84px;--g-pad:10px}
+  .mobile .gear-window .g-body{margin-top:4px;gap:8px}
+  .mobile .gear-window .g-actions button{padding-inline:4px;font-size:13px}
+  .mobile .gear-window nav{gap:4px;font-size:11px}
+  .mobile .gear-window nav button{padding-inline:5px}
+  .mobile .gear-window h2{font-size:20px}
+  .mobile #overlay .panel:has(.atlas) h2{margin-top:33px}
+  .mobile #overlay .panel:has(.atlas){grid-template-columns:1fr 146px;gap:6px 12px}
+  .mobile #overlay .legend .coastLink{font-size:12px}
+}

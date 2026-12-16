@@ -238,7 +238,12 @@ export class Game{
   }
   get contact(){
     const at=this.hero
-    const near=this.wild.filter(w=>!w.away&&dist(at,w)<99).sort((a,b)=>dist(at,a)-dist(at,b))[0]
+    let near:Wild|undefined,best=99*99
+    for(const w of this.wild){
+      if(w.away)continue
+      const dx=at.x-w.x,dy=at.y-w.y,d=dx*dx+dy*dy
+      if(d<best){best=d;near=w}
+    }
     if(near)return {name:'Meet '+(this.boss(near)??nameOf(near.mon)),obj:near}
     const place=places.find(a=>dist(a,at)<49)
     if(place)return {name:place.name,obj:place}
@@ -483,11 +488,11 @@ export class Game{
     this.follow.update(hero,this.pet,this.world,dt)
     for(const w of this.wild){
       if(w.away>0){w.away=Math.max(0,w.away-dt);continue}
-      const d=dist(w,hero)
-      if(d>620)continue
+      const d=(w.x-hero.x)**2+(w.y-hero.y)**2
+      if(d>620*620)continue
       if(w===this.pending){w.moving=false;w.speed=0;continue}
       wander(w,hero,w.mon.id,this.world,dt,this.time)
-      if(!this.tracking&&w.mon.level>=3&&d<38&&this.time>this.grace)return this.interact(w)
+      if(!this.tracking&&w.mon.level>=3&&d<38*38&&this.time>this.grace)return this.interact(w)
     }
     this.loot.forEach((a,i)=>{
       if(!this.save.loot.includes(i)&&dist(a,hero)<17){

@@ -1,0 +1,164 @@
+/* The body is the playfield container, including in software landscape.
+   Size the artwork independently of each control's touch target. */
+.mobile #hud,.mobile #toast{
+  --inset:clamp(7px,2cqh,15px);
+  --left:calc(var(--safe-left) + var(--inset));
+  --right:calc(var(--safe-right) + var(--inset));
+  --top:calc(var(--safe-top) + var(--inset));
+  --bottom:calc(var(--safe-bottom) + var(--inset));
+  --touch:clamp(40px,9cqh,48px);
+  --diameter:clamp(62px,17cqh,104px);
+  --title:clamp(14px,3cqh,18px);
+  --detail:clamp(10px,2cqh,12px);
+  --glass:linear-gradient(145deg,#18363bed,#071823ed);
+  --bevel:0 0 0 1px #11181deb,0 2px 6px #04122470,inset 0 0 0 2px #07182090;
+}
+.mobile #hud .frame,.mobile #hud .tool:before{
+  background:var(--glass);border:1px solid #d5af6cda;box-shadow:var(--bevel);border-radius:7px
+}
+.mobile #hud :is(kbd,.hint){display:none}
+.mobile #hud .tools,.mobile #hud .explore{right:calc(var(--right) - 4px);gap:0}
+.mobile #hud .tools{top:calc(var(--top) - 4px)}
+.mobile #hud .explore,.mobile #hud.battle .tools{
+  top:auto;bottom:calc(max(12px,var(--inset)) + var(--safe-bottom) - 4px);left:auto;transform:none
+}
+.mobile #hud .tool{
+  width:var(--touch);height:var(--touch);position:relative;
+  border:none;box-shadow:none;background:none
+}
+.mobile #hud .tool:before{content:'';position:absolute;inset:4px}
+.mobile #hud .tool i{position:relative;width:58%;height:58%}
+.mobile #hud .tool:active:before{border-color:#ffebaa;background:#1a5559}
+.mobile #hud .location{
+  min-width:0;width:max-content;top:var(--safe-top);left:50%;right:auto;
+  transform:translateX(-50%);padding:var(--inset) 14px 8px;pointer-events:none
+}
+.mobile #hud .location>div{gap:7px;font-size:clamp(18px,4cqh,25px)}
+.mobile #hud .location b{height:1px;width:clamp(13px,3cqw,38px)}
+.mobile #hud .location b:after{width:4px;height:4px}
+.mobile #hud .location>span{
+  display:flex;margin:4px auto 0;padding:1px 5px;gap:3px;font-size:var(--detail)
+}
+.mobile #hud .location i{width:1.15em}
+
+/* Map and player badge */
+.mobile #hud .compass{border-width:1px}
+.mobile #hud .compass canvas{width:calc(100% - 4px);height:calc(100% - 4px);border-width:1px}
+.mobile #hud .compass:after{inset:3px;box-shadow:inset 0 1px 6px #102634a8}
+.mobile #hud .compass span{
+  width:1.32em;height:1.32em;font-size:clamp(11px,2cqh,14px);top:-5px;
+  box-shadow:0 0 0 1px #1f1919
+}
+.mobile #hud .profile{top:calc(var(--top) - 3px);left:var(--left)}
+.mobile #hud.roaming .profile{left:calc(var(--left) + var(--diameter) + 6px)}
+.mobile #hud .profile .unit{width:var(--touch);height:var(--touch);min-width:0;padding:0;border:none;box-shadow:none;background:none}
+.mobile #hud .avatar{margin:0;width:calc(var(--touch) - 6px);height:calc(var(--touch) - 6px);border-width:1px;box-shadow:0 0 0 1px #11181d,0 1px 4px #000b}
+.mobile #hud .profile .meter-block{display:none}
+.mobile #hud .money{display:flex;margin:2px 0 0;padding:1px 5px;gap:3px;font-size:calc(var(--detail) + 1px)}
+.mobile #hud .money i{width:1.2em}
+
+/* Quest and field actions */
+.mobile #hud .qTracker{
+  right:var(--right);top:calc(var(--top) + var(--touch));width:calc(34px + var(--touch) + 11.6 * var(--detail));
+  min-height:var(--touch)
+}
+.mobile #hud .qScroll{width:calc(var(--touch) - 3px)}
+.mobile #hud .qScroll i{width:60%}
+.mobile #hud .qTrack{
+  min-width:0;grid-template-columns:minmax(0,1fr) auto;gap:2px;padding:4px 6px 4px 5px
+}
+.mobile #hud .qTrack strong,.mobile #hud .qGoal,.mobile #hud .fighter strong{
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%
+}
+.mobile #hud .qTrack strong{font-size:calc(var(--detail) * 1.35)}
+.mobile #hud :is(.qGoal,.qTrack small){font-size:var(--detail)}
+.mobile #hud .qMark svg{width:13px;height:13px}
+.mobile #hud .qEnd{width:auto;padding:3px 8px;gap:6px;font-size:12px}
+.mobile #hud .unit{gap:5px;border-radius:30px 7px 7px 30px}
+.mobile #hud .unit .meter-block{gap:2px}
+.mobile #hud .unit .row{gap:4px}
+.mobile #hud .unit strong{font-size:var(--title)}
+.mobile #hud .unit small{font-size:var(--detail)}
+.mobile #hud .unit .meter{height:4px}
+.mobile #hud .unit .meter.hp{height:6px}
+.mobile #hud .companion{
+  bottom:var(--bottom);left:var(--left);min-width:clamp(130px,28cqh,166px);
+  height:calc(var(--touch) - 4px);padding:0 7px 0 0
+}
+.mobile #hud :is(.companion,.interact,.tag,.primary):after{content:'';position:absolute;inset:-4px 0}
+.mobile #hud .interact{
+  bottom:var(--bottom);min-height:var(--touch);padding:4px 12px;color:#ffe4a3;
+  font-size:clamp(13px,3cqh,16px);max-width:max(125px,calc(100% - 2 * var(--left) - 290px));white-space:normal
+}
+
+/* The starter labels follow their world positions. Extend their hit boxes vertically. */
+.mobile #hud .tag{font-size:clamp(13px,3cqh,17px);padding:3px 5px;gap:2px}
+.mobile #hud .tag i{width:1em}
+.mobile #hud .tag:after{inset:-12px 0 -7px}
+.mobile #hud .choice{
+  bottom:var(--bottom);width:max-content;min-width:0;max-width:calc(100% - var(--left) - var(--right));
+  padding:1px 7px 1px 11px;display:flex;align-items:center;gap:4px
+}
+.mobile #hud .choice h1{padding:0;font-size:clamp(17px,3.8cqh,23px)}
+.mobile #hud .choice h1:before,.mobile #hud .choice h1:after,.mobile #hud .chooser:before{display:none}
+.mobile #hud .chooser{padding:0;gap:0}
+.mobile #hud .arrow{width:var(--touch);height:var(--touch)}
+.mobile #hud .arrow span{width:9px;height:9px;border-width:0 2px 2px 0}
+.mobile #hud .selection{display:flex;gap:5px;min-width:6.25em;font-size:var(--title)}
+.mobile #hud .selection>i{display:inline-flex;width:2em}
+.mobile #hud .selection strong{font-size:1.12em}
+.mobile #hud .selection .row{margin-bottom:0}
+.mobile #hud .selection .type,.mobile #hud .selection>div>span{display:none}
+.mobile #hud .choice .primary{
+  position:relative;min-height:calc(var(--touch) - 9px);font-size:calc(var(--title) + 2px);
+  padding:3px 12px;margin-bottom:2px
+}
+
+/* Short, stable status rows leave room to watch the fight. */
+.mobile #hud .formation{width:clamp(100px,23cqh,137px);top:var(--top);gap:3px}
+.mobile #hud .allies{left:var(--left)}
+.mobile #hud .opponents{right:var(--right)}
+.mobile #hud .fighter{height:clamp(31px,7cqh,40px);padding:1px 4px 1px 2px;gap:3px}
+.mobile #hud .fighter>i{width:clamp(21px,5cqh,30px)}
+.mobile #hud .fighter .meter-block{gap:0}
+.mobile #hud .fighter .meter{height:5px}
+.mobile #hud .fighter strong{font-size:clamp(12.5px,2.7cqh,15px)}
+.mobile #hud .fighter small{display:none}
+.mobile #hud .fighter .action{font-size:clamp(10px,2cqh,11px);line-height:1}
+.mobile #hud .fighter.focused{border-color:#ffd977;box-shadow:0 0 0 1px #ffe4a5,0 0 0 2px #171c20,0 0 7px #fbb55a}
+.mobile #hud .fighter.focused:before{right:calc(100% + 5px);border-block-width:5px;border-left-width:6px}
+.mobile #hud .castingBar{bottom:var(--bottom);padding:3px 7px;gap:5px}
+.mobile #hud .castingBar strong{min-width:0;font-size:var(--title)}
+.mobile #hud .castingBar i{width:clamp(20px,4.6cqh,26px);height:auto;aspect-ratio:1}
+.mobile #hud .castingBar em:not(:empty){font-size:17px}
+.mobile #stick{width:78px;height:78px;border:1px solid #ffeabcaa;box-shadow:inset 0 0 0 3px #12263955}
+.mobile #stick span{width:30px;height:30px;left:23px;top:23px;border:1px solid #142e35}
+.mobile #hud~#toast{
+  top:auto;bottom:calc(var(--bottom) + var(--touch) + 9px);
+  max-width:min(76%,540px);padding:4px 10px;font-size:clamp(12px,2.6cqh,14px)
+}
+.mobile #overlay.show~#toast{bottom:var(--bottom)}
+
+@container game (max-width:640px){
+  .mobile #hud.opening .location{left:43%}
+  .mobile #hud .location b{width:10px}
+  .mobile #hud .selection{min-width:0}
+  .mobile #hud .selection>div{display:none}
+}
+@container game (max-width:475px){
+  .mobile #hud.opening .location,.mobile #hud .choice h1{display:none}
+  .mobile #hud .selection>div{display:block}
+}
+@container game (max-height:360px){
+  .mobile #hud .tag{padding:2px 3px}
+  .mobile #hud .tag[data-do=select0]{translate:-6px}
+  .mobile #hud .tag[data-do=select2]{translate:6px}
+}
+@container game (min-width:740px) and (min-height:570px){
+  .mobile #hud .selection{min-width:180px}
+  .mobile #hud .selection .row{gap:7px}
+  .mobile #hud .selection .type{display:inline-flex;font-size:12px}
+  .mobile #hud .selection .type i{width:14px}
+  .mobile #hud .selection>div>span{display:block;font-size:11px}
+  .mobile #hud .fighter small{display:inline;font-size:10px}
+}

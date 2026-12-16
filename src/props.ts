@@ -148,18 +148,34 @@ function paintStone(seed:number,r:number,crystal:boolean){
 const foliage=[
   shades('102e37 0c4041 115347 176b42 268445 409739 61af38 8ac632 b0d943 cbe75d f6f893'),
   shades('302535 553235 7d402c 9a4a21 c25d1f db7924 f09823 f7b62d fbd541 fbe869 fff5a8'),
-  shades('102339 143447 124b4a 115d51 167b5f 279366 40a960 60c166 87d961 aee779 e4f7a4')
+  shades('102339 143447 124b4a 115d51 167b5f 279366 40a960 60c166 87d961 aee779 e4f7a4'),
+  shades('172c3c 213e47 32534e 366052 47764f 5d8a53 749e56 94af61 b4c976 d8dc8b f8edb0')
 ]
 export function shrub(seed:number,kind=0){
-  const p=canvas(56,35),s=random(seed*7),pal=foliage[kind]
+  // The main stem leans into the light, with low growth on its sheltered
+  // side. Branch length and crown height vary independently of the hitbox.
+  const s=random(Math.imul(seed,7919)),pal=foliage[kind],shape=seed%6
+  const spread=[20,22,17,18,24,16][shape],rise=[21,16,24,19,14,26][shape]
+  const p=canvas(2*spread+18,rise+18),cx=spread+9,base=rise+14
+  const lean=(s()-.5)*spread*.72
   const f=(t:number)=>shade(pal,t)
-  o(p,'#0b1c3359',29,30,23,4)
-  o(p,pal[0],27,25,20,7)
-  const clumps=Array.from({length:15},(_,i)=>{
-    const x=round(10+s()*35),v=abs(x-27)/18
-    const y=round((i<9?11:18)+s()*5+v*5)
-    return {x,y,r:5+round(s()*3-v),light:1.6-x/20-y/15+s()*1.7}
-  }).sort((a,b)=>a.y-b.y)
+  o(p,'#0b1c3359',cx+1,base,spread,3)
+  o(p,pal[0],cx,base-4,spread*.81,5)
+  const clumps=[]
+  for(let branch=0;branch<5;branch++){
+    const side=(branch-2)*.5
+    const h=(rise-4)*(1-side*side*.68)*(.71+s()*.29)
+    const dx=side*(spread-4)+lean*(1-abs(side))
+    l(p,pal[1],cx,base,cx+dx,base-h,2)
+    for(let i=0;i<3;i++){
+      const u=1-i*.34
+      const x=round(cx+dx*(.8+u*.2)+s()*6-3)
+      const y=round(base-3-u*h+s()*3)
+      const r=round((i===0?5:6)+s()*2-abs(side))
+      clumps.push({x,y,r,light:1.6-x/(cx*.8)-y/(base*.54)+s()*1.7})
+    }
+  }
+  clumps.sort((a,b)=>a.y-b.y)
   for(const {x,y,r,light} of clumps){
     o(p,f(light+1),x,y,r,r-2)
     // Cluster individual bent leaves into sprays, revealing cooler undersides.
@@ -182,11 +198,30 @@ export function shrub(seed:number,kind=0){
       b(p,f(6),u,v-1,3);b(p,f(7),u+1,v-2,2)
       b(p,f(9),u+3,v-3)
     }
-    if(seed%3===0 && s()<.42){
+    if(shape===3 && s()<.33){
       for(const [a,d] of [[0,0],[2,2],[-1,3]]){
         b(p,'#5f2339',x+a-1,y+d,3,3)
         b(p,'#d63445',x+a-1,y+d,3,2)
         b(p,'#ffb484',x+a-1,y+d)
+      }
+    }
+    if((shape===1||shape===5)&&s()<.31){
+      const bloom=kind===1?'#ffcd72':kind===2?'#a2c6fa':kind===3?'#dca6f5':'#fff4cd'
+      for(let j=0;j<4;j++){
+        const u=x+round(s()*8-4),v=y-round(s()*5)
+        b(p,'#443149',u-1,v,3,2);b(p,bloom,u-1,v-1,3,2);b(p,'#fff5b1',u,v-2)
+      }
+    }
+  }
+  // Arcing fronds on the low outer shoots, offset from the upper leaves.
+  if(shape===4||shape===2)for(const d of [-1,1]){
+    for(let i=0;i<4;i++){
+      const start=cx+d*(spread-8),w=6+round(s()*6),h=5+round(s()*12)
+      for(let j=0;j<=w;j++){
+        const t=j/w,u=start+j*d,v=base-1-h*t*(1.9-t)
+        b(p,f(2+i*.5),u,v,1,3)
+        if(j%2)b(p,f(4+t*4),u-1,v-1,3,2)
+        else b(p,f(5+t*4),u,v)
       }
     }
   }

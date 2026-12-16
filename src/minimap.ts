@@ -1,3 +1,4 @@
+import {screenBox} from './display'
 import {shore,lavender} from './coast'
 import {signals} from './coastStory'
 import {drawSails} from './sunspire'
@@ -130,7 +131,7 @@ function chart(world:World){
     const leaves=a.kind==='cherry'?blossom:a.x< -420?maple:a.y< -290?spruce:wood
     switch(a.kind){
       case 'tree':case 'cherry': tree(p,x,y,max(6,round(a.w/16)),leaves);break
-      case 'bush':oval(p,leaves[1],x,y-1,4,3);oval(p,leaves[4],x-1,y-2,3,2);break
+      case 'bush':if(a.w<34)break;oval(p,leaves[1],x,y-1,4,3);oval(p,leaves[4],x-1,y-2,3,2);break
       case 'lighthouse':case 'windmill':
         p.save();p.translate(x,y);p.scale(.2,.2)
         p.drawImage(a.img,-a.w/2,-a.h,a.w,a.h)
@@ -200,7 +201,7 @@ export class Minimap{
       p.lineWidth=2;p.strokeStyle='#2d3351';p.stroke()
       p.lineWidth=1;p.strokeStyle='#fffdba';p.stroke()
     }
-    const small=!full&&(innerWidth<=680||innerHeight<=510)
+    const small=!full&&(screenBox.width<=680||screenBox.height<=510)
     for(const w of g.wild){
       if(w.away)continue
       const x=mx(w.x)-left,y=my(w.y)-top

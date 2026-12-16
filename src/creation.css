@@ -1,7 +1,7 @@
 #overlay:has(.creation){background:radial-gradient(ellipse,#0c172e52,#071326ab)}
 .creation.frame{
-  display:grid;grid-template-columns:42% 1fr;width:min(820px,94vw);padding:7px;
-  max-height:94dvh;overflow:auto;scrollbar-width:thin;
+  display:grid;grid-template-columns:42% 1fr;width:min(820px,94cqw);padding:7px;
+  max-height:94cqh;overflow:auto;scrollbar-width:thin;
   background:linear-gradient(124deg,#2c4347,#1d2c36 54%,#121b27);
   box-shadow:0 0 0 2px #151717d9,0 12px 45px #020913aa,inset 0 0 0 3px #101822,inset 0 0 0 4px #dbb67470
 }
@@ -41,14 +41,14 @@
 .cc-jobs button[aria-pressed=true]{border-color:#ffdb8d;color:var(--gold);background:linear-gradient(#655039,#43322a);box-shadow:inset 0 0 0 3px #2b1f1b,inset 0 0 0 4px #d6aa6788,0 0 10px #edbd4825}
 .cc-jobs button[aria-pressed=true]:before{content:'';position:absolute;top:-4px;left:calc(50% - 4px);width:7px;height:7px;transform:rotate(45deg);background:#ffdf99;box-shadow:0 0 0 1px #614122}
 .cc-style,.cc-shades{display:grid;grid-template-columns:28% auto;align-items:center;gap:5px}
-.cc-shades>div{display:flex;gap:clamp(4px,.5vw,7px)}
+.cc-shades>div{display:flex;gap:clamp(4px,.5cqw,7px)}
 .cc-shades button{width:39px;height:39px;position:relative;border:1px solid #080f17;box-shadow:0 0 0 1px #657178,inset 0 0 0 2px #13222d;border-radius:50%;
   background:linear-gradient(145deg,#fff3 15%,transparent 42% 62%,#1113 62%),var(--dye)}
 .cc-shades button[aria-pressed=true]{border-color:#171f28;box-shadow:0 0 0 2px #ffdb8d,inset 0 0 0 1px #101722}
 .cc-shades button[aria-pressed=true]:after{content:'';display:block;width:6px;height:12px;border:solid white;border-width:0 3px 3px 0;transform:translateY(-1px) rotate(45deg);filter:drop-shadow(0 1px 2px #22111b)}
 .creation button.primary{margin-top:5px;font-size:23px;min-height:49px;gap:14px}
 .creation button.primary:after{content:'';width:8px;height:8px;border:solid #593f26;border-width:0 2px 2px 0;transform:rotate(-45deg)}
-@media(max-width:850px),(max-height:590px){
+@container game (max-width:850px) or (max-height:590px){
   .cc-fields{padding:18px 20px;gap:12px}
   .creation h1{font-size:29px}
   .cc-shades button{width:34px;height:34px}
@@ -61,12 +61,12 @@
   .cc-class p{font-size:14px}
   .creation button.primary{min-height:45px;font-size:21px}
 }
-@media(min-width:660px) and (max-width:730px){
+@container game (min-width:660px) and (max-width:730px){
  .creation.frame{grid-template-columns:40% 1fr}
  .cc-fields{padding-inline:16px}
 }
-@media(min-width:660px) and (max-height:520px){
- .creation.frame{width:min(760px,95vw);max-height:96dvh;grid-template-columns:40% 1fr}
+@container game (min-width:660px) and (max-height:520px){
+ .creation.frame{width:min(760px,95cqw);max-height:96cqh;grid-template-columns:40% 1fr}
  .cc-fields{gap:8px;padding:10px 13px 10px 17px}
  .cc-name{height:37px}.cc-name span{height:42px;width:42px}
  .creation h1{font-size:24px;margin:0}
@@ -82,9 +82,9 @@
  .cc-class p{font-size:12px;margin:4px auto 0}
  .cc-land .cc-turn{width:32px;height:32px}
 }
-@media(max-width:659px){
- .creation.frame{width:min(94vw,420px);grid-template-columns:minmax(0,1fr)}
- .cc-land{height:clamp(204px,32dvh,272px)}
+@container game (max-width:659px){
+ .creation.frame{width:min(94cqw,420px);grid-template-columns:minmax(0,1fr)}
+ .cc-land{height:clamp(204px,32cqh,272px)}
  .cc-class{padding:34px 5px 9px}
  .cc-class strong{font-size:25px}
  .cc-class p{font-size:12px;margin:3px auto 0}
@@ -94,11 +94,11 @@
  .cc-jobs button{height:72px;font-size:18px}
  .cc-jobs button canvas{width:36px;height:36px}
  .cc-shades>div{gap:5px}
- .cc-shades button{width:min(8.7vw,37px);height:min(8.7vw,37px)}
+ .cc-shades button{width:min(8.7cqw,37px);height:min(8.7cqw,37px)}
 }
-@media(max-width:376px),(max-width:659px) and (max-height:728px){
+@container game (max-width:376px) or ((max-width:659px) and (max-height:728px)){
  .cc-fields{gap:9px;padding:10px}
- .cc-land{height:clamp(169px,30dvh,214px)}
+ .cc-land{height:clamp(169px,30cqh,214px)}
  .creation h1{font-size:24px;margin-bottom:1px}
  .cc-jobs button{height:64px;font-size:16px}
  .cc-jobs button canvas{width:31px;height:31px}
@@ -111,8 +111,8 @@
  .cc-class p{font-size:11px}
  .cc-class strong{font-size:21px}
 }
-@media(min-width:535px) and (max-width:659px) and (max-height:520px){
- .creation.frame{grid-template-columns:39% 1fr;width:96vw;max-height:96dvh}
+@container game (min-width:535px) and (max-width:659px) and (max-height:520px){
+ .creation.frame{grid-template-columns:39% 1fr;width:96cqw;max-height:96cqh}
  .cc-land{height:auto}
  .cc-class{padding:32px 7px 10px}
  .cc-class strong{font-size:21px}
@@ -129,6 +129,6 @@
  .cc-jobs button canvas{width:25px;height:25px}
  .creation button.primary{min-height:34px}
 }
-@media(min-width:535px) and (max-height:345px){
+@container game (min-width:535px) and (max-height:345px){
  .creation h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(100%)}
 }

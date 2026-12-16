@@ -1,3 +1,4 @@
+import {measureDisplay,screenBox} from './display'
 import {coastalAir} from './coastFX'
 import {drawSails} from './sunspire'
 import {daylight,sun,beacons,paintCastShadows} from './lighting'
@@ -102,7 +103,8 @@ export class Renderer{
   resize(){
     this.close=this.closeView
     this.squad=this.teamView
-    const w=innerWidth,h=innerHeight
+    measureDisplay()
+    const w=screenBox.width,h=screenBox.height
     let scale=(this.close?1.52:1)*Math.max(w/960,h/620,Math.min(w/267,h/336,Math.max(1.45,w/686,h/461)))
     if(this.squad)scale=Math.min(scale,w/435,h/350)
     // Keep larger actor frames separate from terrain texture resolution.
@@ -111,14 +113,16 @@ export class Renderer{
     // actor compositing bounded on large displays; static scenery is cached.
     const dpr=Math.min(devicePixelRatio,3840/w,3840/h,Math.sqrt(8294400/(w*h)))
     this.width=round(w*dpr);this.height=round(h*dpr)
-    this.view.width=Math.max(this.width,2*this.w);this.view.height=Math.max(this.height,2*this.h)
+    const width=Math.max(this.width,2*this.w),height=Math.max(this.height,2*this.h)
+    if(this.view.width!==width)this.view.width=width
+    if(this.view.height!==height)this.view.height=height
     this.scale=w/this.w
     this.p.imageSmoothingEnabled=false
     this.camera(1)
   }
   camera(dt:number){
     const g=this.game
-    let x=g.hero.x,y=g.hero.y+(this.game.starter?(innerHeight<680?18:4):-7)
+    let x=g.hero.x,y=g.hero.y+(this.game.starter?(screenBox.height<680?18:4):-7)
     if(g.fight){
       // Frame the extents of the skirmish, including the keeper on the flank.
       const c=this.scene?cs:1,s=this.scene?sn:0
@@ -133,7 +137,7 @@ export class Renderer{
       x=u*c+v*s;y=v*c-u*s
     }
     if(this.scene){
-      const offset=g.starter?(innerHeight<680?19:2):g.fight?-44:11
+      const offset=g.starter?(screenBox.height<680?19:2):g.fight?-44:11
       x+=sn*offset;y+=cs*offset
     }
     if(!this.close&&!g.fight&&x>850){
@@ -186,10 +190,10 @@ export class Renderer{
   screen(at:Point){
     const i=starters.indexOf(at as typeof starters[number])
     at=i>=0?this.startAt(i):this.at(at)
-    return {x:(at.x-this.x)*this.scale,y:(at.y-this.y)*innerHeight/this.h}}
+    return {x:(at.x-this.x)*this.scale,y:(at.y-this.y)*screenBox.height/this.h}}
   world(x:number,y:number){
-    if(this.scene)return this.lens.unproject(x/this.scale,y*this.h/innerHeight)
-    return {x:this.x+x/this.scale,y:this.y+y*this.h/innerHeight}}
+    if(this.scene)return this.lens.unproject(x/this.scale,y*this.h/screenBox.height)
+    return {x:this.x+x/this.scale,y:this.y+y*this.h/screenBox.height}}
   paint(dt:number){
     const g=this.game,p=this.p,t=g.time
     if(this.close!==this.closeView||this.squad!==this.teamView)this.resize()
@@ -211,8 +215,7 @@ export class Renderer{
       const visibleWild=g.starter||g.fight?[]:g.wild.filter(w=>!w.away&&dist(w,g.hero)<685)
       const nearbyWild=visibleWild.filter(w=>dist(w,g.hero)<128)
       const members=[g.hero,...(g.fight?.fighters??(g.starter?[]:[g.pet,...nearbyWild]))].map(a=>this.at(a))
-      for(let a of g.world.props){
-        if(!['tree','cherry','house','ruin','stall','signal','lighthouse','windmill'].includes(a.kind))continue
+      for(const a of g.world.blockers){
         if(Math.abs(a.x-g.hero.x)>800||Math.abs(a.y-g.hero.y)>820)continue
         const base=this.at(a)
         if(members.some(m=>m.y<base.y-2&&m.y>base.y-a.h*base.scale-15&&Math.abs(m.x-base.x)<a.w*base.scale*.48))fade.add(a)
@@ -241,8 +244,7 @@ export class Renderer{
       this.occlusion.set(obj,next)
       return next
     }
-    const inView=(a:Point,margin=40)=>{
-      const b=this.at(a)
+    const inView=(a:Point,margin=40,b=this.at(a))=>{
       return b.scale>0&&b.x>x-margin&&b.x<x+this.w+margin&&b.y>y-margin&&b.y<y+this.h+margin
     }
     if(!this.scene&&x+this.w>70&&x<455){
@@ -262,7 +264,7 @@ export class Renderer{
     if(!g.starter&&!g.fight){
       for(const [i,obj] of g.loot.entries()){
         const a=this.at(obj)
-        if(!inView(obj)||g.save.loot.includes(i))continue
+        if(!inView(obj,40,a)||g.save.loot.includes(i))continue
         const alpha=visibility(obj,obscured(a))
         if(!alpha)continue
         p.globalAlpha=alpha
@@ -465,8 +467,7 @@ export class Renderer{
     }
     cast.sort((a,b)=>a.y-b.y)
     let k=0
-    for(const a of g.world.props){
-      if(this.scene)continue
+    if(!this.scene)for(const a of g.world.props){
       if(a.x+a.w/2<x||a.x-a.w/2>x+this.w||a.y<y||a.y-a.h>y+this.h)continue
       while(k<cast.length&&cast[k].y<a.y)cast[k++].draw()
       const faded=(a.kind==='tree'||a.kind==='cherry'||a.kind==='house'||a.kind==='stall'||a.kind==='signal'||a.kind==='lighthouse'||a.kind==='windmill')&&

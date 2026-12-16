@@ -5,8 +5,8 @@
   "description": "Explore Willow Vale, link with wild creatures and fight as a team.",
   "start_url": "/",
   "scope": "/",
-  "display": "standalone",
-  "orientation": "any",
+  "display": "fullscreen",
+  "orientation": "landscape",
   "background_color": "#141b30",
   "theme_color": "#141b30",
   "icons": [

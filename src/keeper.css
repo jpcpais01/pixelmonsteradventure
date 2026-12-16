@@ -1,21 +1,21 @@
 .profile strong{max-width:7em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.castingBar{position:absolute;left:50%;transform:translateX(-50%);bottom:max(var(--pad),env(safe-area-inset-bottom));display:flex;gap:7px;align-items:center;padding:8px 13px}
+.castingBar{position:absolute;left:50%;transform:translateX(-50%);bottom:max(var(--pad),var(--safe-bottom));display:flex;gap:7px;align-items:center;padding:8px 13px}
 .castingBar strong{font-size:18px;color:var(--gold);min-width:82px;text-align:center}
 .castingBar span{position:relative;display:flex}
 .castingBar i{width:29px;height:29px}
 .castingBar em:not(:empty){position:absolute;inset:0;display:grid;place-items:center;font:21px 'Jersey 10';background:#101622aa}
 .castingBar .active i{filter:drop-shadow(0 0 4px #ffdb7c) brightness(1.3)}
 .castingBar .active em{visibility:hidden}
-@media(max-width:500px){
+@container game (max-width:500px){
  .castingBar{gap:4px;padding:8px}
  .castingBar strong{font-size:16px;min-width:70px}
  .castingBar i{width:24px;height:24px}
 }
-@media(max-width:660px),(max-height:500px){
- .battle .tools{left:auto;top:auto;bottom:max(var(--pad),env(safe-area-inset-bottom));right:max(var(--pad),env(safe-area-inset-right));transform:none}
+@container game (max-width:660px) or (max-height:500px){
+ .battle .tools{left:auto;top:auto;bottom:max(var(--pad),var(--safe-bottom));right:max(var(--pad),var(--safe-right));transform:none}
  .battle .tool{width:40px;height:40px}
 }
-@media(max-height:360px) and (orientation:landscape){
+@container game (max-height:360px) and (orientation:landscape){
  .castingBar{padding:5px 8px;bottom:5px}
  .castingBar strong{font-size:15px;min-width:66px}
  .castingBar i{width:20px;height:20px}

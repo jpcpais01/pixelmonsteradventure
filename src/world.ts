@@ -1,7 +1,7 @@
 import {market} from './market'
 import {cover,variation,species,blendRamp} from './biome'
 import {ruinFooting,pillar,paving,thickets,lightMap} from './landscape'
-import {canvas,random,round,rect,oval,line,sin,cos,type Ctx} from './pixels'
+import {canvas,random,round,rect,oval,sin,cos,type Ctx} from './pixels'
 import {tree} from './trees'
 import {building} from './buildings'
 import {deck,fence,lamp,shrub,sign,stone} from './props'
@@ -97,7 +97,7 @@ function terrain(p:Ctx){
   }
   p.putImageData(map,0,0)
   p.translate(W,H)
-  // Clumps of blades and wildflowers rise above the low-frequency grass texture.
+  // Clumps of blades rise above the low-frequency grass texture.
   for(let j=0;j<32000;j++){
     const x=round(rand()*2*W-W),y=round(rand()*2*H-H)
     if(water(x,y))continue
@@ -128,28 +128,6 @@ function terrain(p:Ctx){
   }
   paving(p,road,water)
   thickets(p,road,water)
-  function flowers(x:number,y:number,m:number){
-    const tones=[['#f65757','#ffb16b'],['#fff2cb','#ffffff'],['#f8b42c','#ffef56'],['#9568ed','#edb5ff'],['#eb549a','#ffbad0']][m]
-    for(let i=0;i<11;i++){
-      const angle=rand()*6.28,rad=rand()*19,u=x+round(rad*cos(angle)),v=y+round(rad*.44*sin(angle))
-      if(water(u,v)||road(u,v)<3)continue
-      const h=round(4+rand()*6)
-      rect(p,'#498432',u-1,v,5,2);rect(p,'#276436',u,v-h,1,h+1)
-      line(p,'#388840',u,v-1,u-3,v-4,2)
-      rect(p,'#c6eb55',u-4,v-4,3)
-      rect(p,'#89cc31',u+1,v-4,2)
-      rect(p,'#9b554b',u-1,v-h,3,2)
-      rect(p,tones[0],u-2,v-h-1,5,2)
-      rect(p,tones[1],u-1,v-h-2,3,2)
-      rect(p,'#ffca27',u,v-h)
-    }
-  }
-  for(let i=0;i<160;i++){
-    const x=round(rand()*2*W-W),y=round(rand()*2*H-H)
-    const m=species(cover(x,y,river(y)),variation(x,y))
-    flowers(x,y,m===1?i%2*2:m===2?i%2*2+1:m===4?3:m===3?i%2+3:i%5)
-  }
-  ;[[-132,-32],[-222,-27],[110,74],[-137,117],[148,-39],[-325,92],[318,-70],[-100,168],[38,-37],[152,132],[88,-42],[-97,-35]].forEach(([x,y],i)=>flowers(x,y,i%5))
   for(let y=-H;y<H;y+=3){
     const mid=river(y),r=width(y)
     for(let dir of [-1,1]){
@@ -173,6 +151,7 @@ export class World{
   p=canvas(mapWidth,2*H)
   light=lightMap()
   props:Prop[]=[]
+  blockers:Prop[]=[]
   solid=new Uint8Array(mapWidth*2*H)
   walkable=(x:number,y:number)=> x>=-limits[0]&&x<=limits[2]&&abs(y)<=limits[1]&&!this.solid[(round(y)+H)*mapWidth+round(x)+W]
   constructor(){
@@ -212,7 +191,7 @@ export class World{
       for(let j=y-18;j<=y+18;j++)this.solid.fill(0,(j+H)*mapWidth+W+x,(j+H)*mapWidth+W+x+170)
     }
     const trees=[0,1,2,3].map(k=>[1,2,3].map(i=>tree(k,99321*i+123)))
-    const bushes=[0,1,2].map(k=>[1,2,3].map(i=>shrub(i*1381,k)))
+    const bushes=[0,1,2,3].map(k=>Array.from({length:6},(_,i)=>shrub((i+1)*1381+k*12,k)))
     const grow=(x:number,y:number,k:number,scale:number)=>{
       const img=trees[k][Math.floor(s()*3)]
       // Keep old random draws while reopening the eastern boundary.
@@ -236,8 +215,9 @@ export class World{
     }
     const bush=(x:number,y:number)=>{
       const family=habitat(x,y)
-      const tint=family===1?1:family===2||family===4?2:0
-      add(bushes[tint][Math.floor(s()*3)],x,y,28,13,'bush',.7+s()*.44)
+      const tint=x>925?3:family===1?1:family===2||family===4?2:0
+      const form=Math.floor(s()*6)
+      add(bushes[tint][form],x,y,28,13,'bush',.72+s()*.46)
     }
     for(let [x,y] of [[-274,-40],[-235,-34],[-102,-39],[100,-43],[160,-51],[-295,110],[-236,145],[-324,89],[109,178]])bush(x,y)
     for(let i=0;i<520;i++){
@@ -278,6 +258,27 @@ export class World{
       else if(i<238)bush(x,y)
       else add(stone(i,round(10+s()*13)),x,y,19,13)
     }
+    // Small shoots form broken drifts in tree shade and beside boulders.
+    // These are soft, knee-high branches that players can walk through.
+    const fringe:Prop[]=[]
+    for(const a of this.props){
+      if(a.kind!=='tree'&&a.kind!=='cherry'&&a.kind!=='bush'&&a.kind!=='')continue
+      const r=random(Math.imul(a.x,9377)^Math.imul(a.y,1429))
+      if(r()>(a.kind==='bush'?.65:.28))continue
+      const d=r()<.5?1:-1
+      const count=1+Math.floor(r()*3)
+      for(let j=0;j<count;j++){
+        const x=round(a.x+d*(18+j*13+r()*10)),y=round(a.y+r()*19-4)
+        if(!this.walkable(x,y)||road(x,y)<16||abs(x-river(y))<width(y)+22||
+          x>900&&(x>shore(y)-49||lavender(x,y)>.18))continue
+        const family=habitat(x,y)
+        const tint=x>925?3:family===1?1:family===2||family===4?2:0
+        const img=bushes[tint][Math.floor(r()*6)],size=(.34+r()*.26)*(1-j*.16)
+        fringe.push({x,y,w:round(img.width*size),h:round(img.height*size),img,kind:'bush'})
+      }
+    }
+    this.props.push(...fringe)
     this.props.sort((a,b)=>a.y-b.y)
+    this.blockers=this.props.filter(a=>['tree','cherry','house','ruin','stall','signal','lighthouse','windmill'].includes(a.kind))
   }
 }

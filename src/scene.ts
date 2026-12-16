@@ -1,3 +1,4 @@
+import {packScenery} from './scenery'
 import {lighthouse,windmill} from './sunspire'
 import {coastPlants} from './coast'
 import {signalTower} from './signal'
@@ -103,6 +104,9 @@ export class Scene{
   grass!:Grass
   private patchesIndex!:WebGLBuffer
   private nextGrass=0
+  private multi:WEBGL_multi_draw|null
+  private starts!:Int32Array
+  private counts!:Int32Array
   gl:WebGLRenderingContext
   program:WebGLProgram
   sections:Section[]=[]
@@ -134,6 +138,7 @@ export class Scene{
     if(!gl)throw Error('WebGL unavailable')
     this.maxTexture=gl.getParameter(gl.MAX_TEXTURE_SIZE)
     this.gl=gl
+    this.multi=gl.getExtension('WEBGL_multi_draw')
     this.lighting=new Skylight(gl)
     const compile=(fragment:string,vert=vertex)=>{
       const program=gl.createProgram()!
@@ -172,6 +177,9 @@ export class Scene{
     gl.clearColor(.36,.52,.52,1)
     gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
     this.build(world,compile)
+    const capacity=Math.max(this.sections.length,this.patches.length)
+    this.starts=new Int32Array(capacity)
+    this.counts=new Int32Array(capacity)
     this.bind(this.propBuffer)
     this.lighting.bake(world,this.sections,compile)
     gl.useProgram(program)
@@ -215,15 +223,24 @@ export class Scene{
     this.textures.set(img,tex)
     return tex
   }
-  build(world:World,compile:(fragment:string)=>WebGLProgram){
-    const gl=this.gl,data:number[]=[]
+  build(world:World,compile:(fragment:string,vertex?:string)=>WebGLProgram){
+    const gl=this.gl
+    let data=new Float32Array(65536*6),used=0
+    const vertex=(x:number,y:number,z:number,u:number,v:number,shade:number)=>{
+      if(used===data.length){
+        const next=new Float32Array(used*2)
+        next.set(data);data=next
+      }
+      data[used++]=x;data[used++]=y;data[used++]=z
+      data[used++]=u;data[used++]=v;data[used++]=shade
+    }
     let prop:Prop|undefined
     let detailing=false
     const emit=(img:Img,material:Material)=>{
       const texture=this.texture(img,material)
       let section=this.sections.at(-1)
       if(!section||section.prop!==prop||section.texture!==texture){
-        section={...bounds(),start:data.length/6,count:0,texture,prop}
+        section={...bounds(),start:used/6,count:0,texture,prop}
         this.sections.push(section)
       }
       return section
@@ -272,18 +289,61 @@ export class Scene{
       for(let i of quadIndex){
         const [u,v,z]=corners[i]
         include(sec,ox+u*scale,oy+v*scale,oz+z*scale)
-        data.push(ox+u*scale,oy+v*scale,oz+z*scale,
+        vertex(ox+u*scale,oy+v*scale,oz+z*scale,
           (x+(i===1||i===2?w-.06:.06))/img.width,(y+(i>1?h-.06:.06))/img.height,shade)
       }
       sec.count+=6
     }
+    // Separate flower and bank meshes into view-aligned cells. Keep rows
+    // contiguous so several visible cells draw with one GPU command.
+    const groups=new Map<Img,Map<number,Parameters<Quad>[]>>()
+    const detail:Quad=(img,corners,uv,light)=>{
+      let cells=groups.get(img)
+      if(!cells)groups.set(img,cells=new Map())
+      const [x,y,z]=corners[0]
+      const key=Math.floor((x*cs-y*sn)/180)+Math.floor((x*sn+y*cs-z)/190)*64
+      let items=cells.get(key)
+      if(!items)cells.set(key,items=[])
+      items.push([img,corners,uv,light])
+    }
+    riverbanks(detail);wildflowers(detail,world.walkable);pads(detail);coastPlants(detail,elevation,world.walkable)
     detailing=true
-    riverbanks(quad);wildflowers(quad);pads(quad);coastPlants(quad,elevation)
+    for(const [img,cells] of groups){
+      const texture=this.texture(img,'detail')
+      for(const key of [...cells.keys()].sort((a,b)=>a-b)){
+        this.sections.push({...bounds(),start:used/6,count:0,texture})
+        for(const args of cells.get(key)!)quad(...args)
+      }
+    }
+    groups.clear()
     detailing=false
     for(let a of spans){ox=a.x;oy=a.y;oz=0;structures.bridge(quad)}
     const treeCache=new Map<Img,Parameters<Quad>[]>()
+    const foliage=new Set<Img>(),stones=new Set<Img>()
+    const trees:Prop[]=[],small:Prop[]=[],other:Prop[]=[]
     for(const a of world.props){
       if(a.kind==='rail')continue
+      if(a.kind==='tree'||a.kind==='cherry'){
+        if(!treeCache.has(a.img)){
+          const parts:Parameters<Quad>[]=[]
+          forest.canopy(a.img,(...args)=>{parts.push(args);foliage.add(args[0])})
+          treeCache.set(a.img,parts)
+        }
+        trees.push(a)
+      }else if(a.kind==='bush'){
+        foliage.add(a.img);trees.push(a)
+      }else if(!a.kind||a.kind==='lamp'||a.kind==='sign'){
+        stones.add(a.img);small.push(a)
+      }else other.push(a)
+    }
+    const leaves=packScenery(foliage,this.maxTexture),rocks=packScenery(stones,this.maxTexture)
+    const packed:Quad=(img,corners,uv=[0,0,img.width,img.height],shade)=>{
+      const [page,region]=(foliage.has(img)?leaves:rocks)(img,uv)
+      quad(page,corners,region,shade)
+    }
+    const cell=(a:Prop)=>Math.floor((a.x*cs-a.y*sn)/205)+Math.floor((a.x*sn+a.y*cs)/210)*64
+    const byCell=(a:Prop,b:Prop)=>cell(a)-cell(b)
+    for(const a of [...other,...small.sort(byCell),...trees.sort(byCell)]){
       prop=a;ox=a.x;oy=a.y;oz=elevation(ox,oy);scale=a.w/a.img.width
       if(a.kind==='windmill'){windmill(quad);continue}
       if(a.kind==='lighthouse'){lighthouse(quad);continue}
@@ -292,20 +352,16 @@ export class Scene{
       if(a.kind==='ruin'){structures.pillar(a.x*a.x+a.y*a.y,a.img.height-18,a.y<0,quad);continue}
       if(a.kind==='house'){houses.architecture(a.x===11?1:a.x===-174?0:2,quad);continue}
       if(a.kind==='fence'){structures.railing((a.w-9)/27,quad);continue}
-      if((a.kind==='tree'||a.kind==='cherry')&&'canopy' in forest){
-        let parts=treeCache.get(a.img)
-        if(!parts){
-          const commands:Parameters<Quad>[]=[]
-          ;(forest.canopy as (img:Img,q:Quad)=>void)(a.img,(...args)=>commands.push(args))
-          parts=commands;treeCache.set(a.img,parts)
-        }
-        for(const args of parts)quad(...args)
+      const parts=treeCache.get(a.img)
+      if(parts){
+        for(const args of parts)packed(...args)
         continue
       }
       const w=a.img.width/2,h=a.img.height
       const height=h*(a.kind==='sign'||a.kind==='lamp'?1.17:1.04)
       const d=h*.22
-      quad(a.img,[[-w,-d,height],[w,-d,height],[w,0,-1],[-w,0,-1]])
+      const paint=foliage.has(a.img)||stones.has(a.img)?packed:quad
+      paint(a.img,[[-w,-d,height],[w,-d,height],[w,0,-1],[-w,0,-1]])
     }
     // A few staggered rows past the playable hills close the skyline in
     // tall phone views. Reuse an existing spruce in one static mesh.
@@ -337,14 +393,16 @@ export class Scene{
       for(const i of quadIndex){
         const b=i<2?y:y+6,u=river(b)+(i===1||i===2?1:-1)*(width(b)+5)
         include(this.water,u,b,-14)
-        data.push(u,b,-14,u,b,1)
+        vertex(u,b,-14,u,b,1)
       }
       this.water.count+=6
     }
     // Keep the large terrain batch separate from the smaller prop batches.
     this.propBuffer=gl.createBuffer()!
     gl.bindBuffer(gl.ARRAY_BUFFER,this.propBuffer)
-    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW)
+    gl.bufferData(gl.ARRAY_BUFFER,data.subarray(0,used),gl.STATIC_DRAW)
+    // Sections retain GPU handles. Drop CPU copies of the packed atlases.
+    this.textures.clear()
   }
   propBuffer!:WebGLBuffer
   private bind(buffer:WebGLBuffer){
@@ -433,7 +491,7 @@ export class Scene{
     const translucent=this.translucent
     translucent.length=0
     let previous:WebGLTexture|undefined
-    const draw=(s:Section)=>{
+    const bindMaterial=(s:Section)=>{
       const mask=this.lamps.get(s.texture)
       if(mask!==previous){
         if(mask){
@@ -444,46 +502,60 @@ export class Scene{
         gl.uniform1f(this.house,mask?1:0)
         previous=mask
       }
-      gl.bindTexture(gl.TEXTURE_2D,s.texture);gl.drawArrays(gl.TRIANGLES,s.start,s.count)
+      gl.bindTexture(gl.TEXTURE_2D,s.texture)
     }
     gl.bindTexture(gl.TEXTURE_2D,this.sections[0].texture)
-    // The index buffer is ordered by patch. Join visible neighbours.
-    let start=0,count=0
+    // Join adjacent runs regardless of extension support. Where available,
+    // submit separated visible ranges together without drawing the gaps.
+    const {starts,counts,multi}=this
+    let n=0
     for(const patch of this.patches){
       if(!this.visible(patch))continue
-      if(count&&start+count*2!==patch.start){
-        gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_SHORT,start)
-        count=0
-      }
-      if(!count)start=patch.start
-      count+=patch.count
+      if(n&&starts[n-1]+counts[n-1]*2===patch.start)counts[n-1]+=patch.count
+      else {starts[n]=patch.start;counts[n++]=patch.count}
     }
-    if(count)gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_SHORT,start)
+    if(multi&&n>1)multi.multiDrawElementsWEBGL(gl.TRIANGLES,counts,0,gl.UNSIGNED_SHORT,starts,0,n)
+    else for(let j=0;j<n;j++)gl.drawElements(gl.TRIANGLES,counts[j],gl.UNSIGNED_SHORT,starts[j])
     gl.useProgram(this.program)
     gl.uniform1f(this.house,0)
     gl.uniform3f(this.focus,l.cx,l.cy,l.cz)
     gl.uniform2f(this.size,l.w,l.h);gl.uniform1f(this.alpha,1)
     this.bind(this.propBuffer)
+    const flush=()=>{
+      if(multi&&n>1)multi.multiDrawArraysWEBGL(gl.TRIANGLES,starts,0,counts,0,n)
+      else for(let j=0;j<n;j++)gl.drawArrays(gl.TRIANGLES,starts[j],counts[j])
+      n=0
+    }
+    n=0
+    let texture:WebGLTexture|undefined
     for(let i=1;i<this.sections.length;i++){
       const s=this.sections[i]
       if(!this.visible(s))continue
       if(s.prop&&this.fading.has(s.prop)){translucent.push(s);continue}
-      draw(s)
+      if(s.texture!==texture){
+        flush()
+        bindMaterial(s)
+        texture=s.texture
+      }
+      if(n&&starts[n-1]+counts[n-1]===s.start)counts[n-1]+=s.count
+      else {starts[n]=s.start;counts[n++]=s.count}
     }
+    flush()
     if(translucent.length){
       // Write the nearest surface first. Otherwise a 30-layer crown darkens
       // and flashes as the number of overlapping leaf sprays changes.
       // Resolve one prop at a time, keeping other fading objects behind it.
       gl.enable(gl.BLEND)
       for(const s of translucent){
+        bindMaterial(s)
         gl.colorMask(false,false,false,false)
-        draw(s)
+        gl.drawArrays(gl.TRIANGLES,s.start,s.count)
         gl.colorMask(true,true,true,true)
         gl.depthFunc(gl.EQUAL)
         const t=this.fading.get(s.prop!)!
         const range=s.prop?.kind==='ruin'||s.prop?.kind==='stall' ? .47 : .80
         gl.uniform1f(this.alpha,1-range*t*t*(3-2*t))
-        draw(s)
+        gl.drawArrays(gl.TRIANGLES,s.start,s.count)
         gl.depthFunc(gl.LEQUAL)
       }
       gl.disable(gl.BLEND)

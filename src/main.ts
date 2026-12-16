@@ -1,3 +1,4 @@
+import {installDisplay,localPoint,measureDisplay} from './display'
 import './styles.css'
 import {version} from '../package.json'
 import {FrameClock,simulate} from './clock'
@@ -7,6 +8,7 @@ import {UI} from './ui'
 import {dist} from './world'
 
 document.getElementById('version')!.textContent='v'+version
+measureDisplay();installDisplay()
 const g=new Game()
 if(!g.save.created)g.pane='creation'
 const r=new Renderer(g),ui=new UI(g,r)
@@ -34,11 +36,12 @@ r.view.onpointerdown=e=>{
   if(g.pane||touch)return
   g.sound.unlock()
   r.view.setPointerCapture(e.pointerId)
-  touch={id:e.pointerId,x:e.clientX,y:e.clientY,drag:false}
+  touch={id:e.pointerId,...localPoint(e),drag:false}
 }
 r.view.onpointermove=e=>{
   if(g.pane||!touch||touch.id!==e.pointerId||g.starter||g.fight)return
-  const dx=e.clientX-touch.x,dy=e.clientY-touch.y,d=Math.hypot(dx,dy)
+  const pos=localPoint(e)
+  const dx=pos.x-touch.x,dy=pos.y-touch.y,d=Math.hypot(dx,dy)
   if(d<9&&!touch.drag)return
   touch.drag=true
   stick.style.cssText='display:block;left:'+touch.x+'px;top:'+touch.y+'px'
@@ -49,7 +52,7 @@ r.view.onpointermove=e=>{
 r.view.onpointercancel=cancel
 r.view.onpointerup=e=>{
   if(!touch||touch.id!==e.pointerId)return
-  if(!touch.drag&&!g.pane)point(e.clientX,e.clientY)
+  if(!touch.drag&&!g.pane){const {x,y}=localPoint(e);point(x,y)}
   cancel()
 }
 window.onkeydown=e=>{
@@ -77,23 +80,46 @@ window.onkeydown=e=>{
 }
 window.onkeyup=e=>g.keys.delete(e.key.toLowerCase())
 window.onblur=()=>{g.keys.clear();cancel();g.persist()}
-window.onresize=()=>{r.resize();ui.draw();r.paint(0)}
+let resizing=false
+window.onresize=()=>{
+  if(resizing)return
+  resizing=true
+  requestAnimationFrame(()=>{
+    resizing=false
+    if(!measureDisplay())return
+    cancel();r.resize();ui.draw();r.paint(0)
+  })
+}
 window.onpagehide=()=>g.persist()
 const clock=new FrameClock()
 document.addEventListener('visibilitychange',()=>{
   clock.reset()
   if(document.hidden&&g.fight&&!g.pane)g.paneTo('settings')
+  requestFrame()
 })
-let hud=0
-function tick(now:number){
+let hud=0,queued=false
+function requestFrame(){
+  if(queued||g.pane||document.hidden)return
+  queued=true
   requestAnimationFrame(tick)
-  if(document.hidden)return
+}
+// Keep the scene completely idle behind menus. Each animated menu owns
+// its small preview canvas and stops when the panel is detached.
+g.render=()=>{
+  ui.draw()
+  if(g.pane)clock.reset()
+  else requestFrame()
+}
+function tick(now:number){
+  queued=false
+  if(document.hidden||g.pane)return
+  requestFrame()
   const dt=clock.tick(now,g.save.low)
-  if(g.pane||!dt)return
+  if(!dt)return
   simulate(dt,g)
   r.paint(dt)
   if(now>hud){ui.update();hud=now+(g.fight?100:g.hero.moving?40:280)}
 }
 r.paint(0)
-requestAnimationFrame(tick)
+requestFrame()
 if(import.meta.env.PROD&&'serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js')

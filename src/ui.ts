@@ -1,3 +1,4 @@
+import {canExpand,expanded,screenBox,toggleDisplay} from './display'
 import {prize,signalCount} from './coastStory'
 import {channels,type Channel} from './audio'
 import {moves,spellInfo,slots,type Spell} from './keeper'
@@ -10,6 +11,8 @@ import {tracker,questPanel,coastPanel} from './questUI'
 import {mountCreation} from './creation'
 import './keeper.css'
 import './dialogs.css'
+import './mobileMenus.css'
+import './mobileHud.css'
 import {paintMenu} from './gallery'
 import {Minimap} from './minimap'
 import {Game,starters,places} from './game'
@@ -299,8 +302,9 @@ export class UI{
       if(g.starter||g.fight)return
       const r=atlas.getBoundingClientRect()
       // Resolve the pointer while the map still has a layout box.
-      const x=(e.clientX-r.left-atlas.clientLeft)/atlas.clientWidth
-      const y=(e.clientY-r.top-atlas.clientTop)/atlas.clientHeight
+      const u=(e.clientX-r.left)/r.width,v=(e.clientY-r.top)/r.height
+      const x=((screenBox.turned?v:u)*atlas.offsetWidth-atlas.clientLeft)/atlas.clientWidth
+      const y=((screenBox.turned?1-u:v)*atlas.offsetHeight-atlas.clientTop)/atlas.clientHeight
       g.paneTo();g.go({x:x*mapWidth-W,y:y*H*2-H})
     }
   }
@@ -378,7 +382,7 @@ export class UI{
         body=`<div class="settingsBody">
           <div class="mixer">${channels.map(key=>volumeRow(g,key)).join('')}</div>
           <div class="prefs">${[['footsteps','Footsteps',g.sound.footsteps],['closeView','Close camera (Z)',s.close],['low','Reduced effects',s.low]].map(([k,l,v])=>`<button data-do="${k}" role="switch" aria-checked="${v}">${l}<span>${v?'On':'Off'}</span></button>`).join('')}</div></div>
-          <p>Progress saves on this device.</p>${actions(btn('guide','Field notes')+btn('close','Resume','primary'))}`;break
+          <p>Progress saves on this device.</p>${actions(btn('guide','Field notes')+(canExpand?btn('fullscreen',expanded()?'Exit fullscreen':'Fullscreen'):'')+btn('close','Resume','primary'))}`;break
       case 'encounter':{
         const boss=g.group.find(w=>g.boss(w)),chosen=g.group[g.detail]
         heading=boss?'Boss encounter':'Wild encounter'
@@ -425,6 +429,10 @@ export class UI{
   action(action:string){
     const g=this.g,s=g.save,i=+action.slice(-1)
     g.sound.unlock()
+    if(action==='fullscreen'){
+      void toggleDisplay().then(ok=>{if(!ok)g.notify('Fullscreen unavailable in this browser')})
+      return
+    }
     if(action==='close')return this.close()
     if(g.fight?.result)return
     if(/^equip[0-3]$/.test(action))return g.equipSpell(moves[i])

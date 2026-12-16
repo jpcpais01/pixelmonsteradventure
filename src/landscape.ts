@@ -1,3 +1,5 @@
+import {blooms} from './nature'
+import {road,water} from './world'
 import {mapWidth} from './bounds'
 import {canvas,random,round,rect,oval,line,cos,sin,type Ctx} from './pixels'
 const {abs,max,min}=Math
@@ -121,6 +123,111 @@ const rose=['#712f52','#c25872','#ef8e9c','#ffccd1']
 const mint=['#214646','#38785c','#65a96d','#9cc779']
 const lime=['#30532f','#588331','#8cba41','#c7d753']
 
+const petals=[
+  ['#8b3034','#c63b32','#f05a37','#ff9754','#ffd78c'], // poppies
+  ['#926552','#d8b381','#fff1c1','#fff9de','#fffffa'], // daisies
+  ['#ac5b1d','#db8119','#ffb416','#ffdf49','#fff493'], // buttercups
+  ['#402966','#653ca6','#8866df','#b9a2ff','#f0d7ff'], // lupines
+  ['#832e58','#b63f77','#e16295','#ff9caf','#ffe2d8'], // bells
+  ['#392962','#5e3a9a','#8058d5','#b895ff','#ebdfff'], // lavender
+  ['#462669','#7349a4','#ac65d7','#dc99ef','#f9d6ff'],
+]
+let nursery:HTMLCanvasElement|undefined
+/** Eight silhouettes per flower. Each 64x48 cell has a transparent outer gutter. */
+export function flowerSheet(){
+  if(nursery)return nursery
+  const p=canvas(512,48*petals.length),r=random(296115)
+  for(let k=0;k<petals.length;k++)for(let j=0;j<8;j++){
+    const [shade,mid,hue,light,tip]=petals[k]
+    const spire=k===3||k>=5,lav=k>=5
+    const base=k*48+44,center=j*64+32,wind=r()*7-3.5
+    const stems=round((lav?18:8)+r()*5-(j%4)*1.5)
+    const leaves=lav?['#1e4042','#326354','#619764','#abca83']:['#245137','#428037','#84af3f','#c6d95c']
+    oval(p,leaves[0],center,base-1,18,2)
+    for(let i=0;i<stems;i++){
+      const side=r()*2-1,x=center+side*17,y=base-3+i/stems*3
+      const h=(.61+.39*r())*(1-.36*abs(side))*(spire?34:29)
+      const u=round(x+side*4+wind),v=round(y-h)
+      line(p,leaves[0],x,y,u,v,2)
+      line(p,leaves[2],x-1,y-1,u-1,v)
+      // Alternating lanceolate leaves, with sun along one edge.
+      for(const d of [-1,1]){
+        const a=x+(u-x)*.18,b=y-h*r()*.27
+        const m=a+d*(4+r()*4),n=b-3-r()*6
+        line(p,leaves[0],a,b,m,n,3)
+        line(p,leaves[1],a,b-1,m,n-1,2)
+        line(p,leaves[r()<.65?2:3],a,b-1,m,n-2)
+      }
+      if(i%7===0){
+        oval(p,mid,u,v,2,2);rect(p,light,u-1,v-1,2,2)
+      }else if(spire){
+        const len=round(h*(lav ? .39 : .49))
+        for(let l=len;l>=0;l-=2){
+          const m=round(u+(x-u)*l/h),n=v+l
+          const a=l<3||lav&&i%4===0?1:lav?2:3
+          rect(p,shade,m-a+1,n,a*2,3)
+          rect(p,l>len*.68?mid:hue,m-a,n,a*2,2)
+          rect(p,l>len*.46?light:tip,m-a+(l%4?1:0),n-1,a,2)
+        }
+      }else if(k===0||k===4){
+        const flip=k===0?1:-1
+        oval(p,shade,u,v+1,5,3);oval(p,hue,u-1,v,4,3)
+        rect(p,mid,u-1,v,5,3);rect(p,light,u-4,v-2*flip-1,4,3)
+        rect(p,hue,u+1,v-3*flip-1,4,3);rect(p,tip,u-4,v-2*flip-1,3)
+        if(k===0)rect(p,'#5e3031',u,v-1,3,2)
+      }else{
+        oval(p,shade,u,v+1,5,3)
+        for(let l=0;l<5;l++){
+          const a=l*1.257+side
+          oval(p,l<3?hue:tip,u+cos(a)*3,v+sin(a)*2,2,2)
+        }
+        rect(p,k===1?'#e09515':mid,u-1,v-1,3,3)
+        rect(p,k===1?'#ffcd25':light,u-1,v-1,2,2)
+      }
+    }
+    if(lav){
+      // A low silver-green collar of new shoots around the woody stems.
+      for(let t=-4;t<=4;t++){
+        const d=(t%3)*2,x=center+t*4,y=base-1
+        line(p,leaves[1],x,y,x+d,y-4-abs(d),2)
+        line(p,leaves[3],x-1,y-2,x+d-1,y-5-abs(d))
+      }
+    }
+  }
+  return nursery=p.canvas
+}
+
+// Include the corners of the root ball so that the flower plane cannot
+// straddle an obstacle on a slope or lean through the toes of a rock.
+export function roomToGrow(x:number,y:number,w:number,walkable?:(x:number,y:number)=>boolean){
+  if(!walkable)return true
+  const side=w*.41
+  return walkable(x,y)&&walkable(x-side,y-3)&&walkable(x+side,y-3)
+    &&walkable(x-side,y+2)&&walkable(x+side,y+2)
+}
+
+type Plant={x:number,y:number,w:number,k:number,form:number}
+let plants:Plant[]|undefined
+/** Satellite plants follow the wind outwards, with a smaller, looser fringe. */
+export function wildBeds(){
+  if(plants)return plants
+  const r=random(837202),beds:Plant[]=[]
+  const village=[[-211,73,1],[-138,95,3],[-81,67,2],[-39,142,0],[82,103,4],[77,164,1],[167,68,2],[-144,214,3]]
+    .map(([x,y,color])=>({x,y,color,size:20,region:0}))
+  for(const {x,y,size,color,region} of [...village,...blooms()]){
+    const angle=r()*6.28,n=(size>=20?4:1)+Math.floor(r()*r()*(size>12?7:3))
+    for(let i=0;i<n;i++){
+      const d=i*(7+4*r()),a=angle+(r()-.5)*1.45
+      const u=round(x+cos(a)*d),v=round(y+sin(a)*d*.74)
+      const w=round((size+7)*(1+r()*.45)/(1+.21*i))
+      if(road(u,v)<w*.39||water(u,v)||water(u-w*.4,v)||water(u+w*.4,v))continue
+      const k=i>0&&r()<.21?(region===1?2:1):color
+      beds.push({x:u,y:v,w,k,form:Math.floor(r()*8)})
+    }
+  }
+  return plants=beds
+}
+
 /** Low, overlapping leaves and windblown litter. Taller grass is grown in 3D. */
 export function thickets(p:Ctx,road:(x:number,y:number)=>number,water:(x:number,y:number)=>boolean){
   const r=random(637582)
@@ -141,8 +248,8 @@ export function thickets(p:Ctx,road:(x:number,y:number)=>number,water:(x:number,
     }
   }
   p.save()
-  for(let j=0;j<930;j++){
-    const x=round(r()*2e3-1e3),y=round(r()*1440-720)
+  for(let j=0;j<560;j++){
+    const x=round(r()*1880-990),y=round(r()*1440-720)
     const autumn=x< -440,north=y< -300
     if(water(x,y)||road(x,y)<(autumn?-6:13))continue
     p.globalAlpha=.57+r()*.33
@@ -155,12 +262,34 @@ export function thickets(p:Ctx,road:(x:number,y:number)=>number,water:(x:number,
       }
     }else{
       const pal=north||y>265?mint:lime
-      for(let i=0;i<3;i++){
-        const u=x+round(r()*16-8),v=y+round(r()*8-4)
-        leaf(u-3,v-1,pal,4)
-        leaf(u+2,v-1,pal,5)
-        leaf(u,v+1,pal,3)
+      const angle=r()*6.28,count=round(2+r()*5),fern=pal===mint&&r()<.55
+      for(let i=0;i<count;i++){
+        const d=i*(4+r()*4)
+        const u=x+round(cos(angle)*d+r()*8),v=y+round(sin(angle)*d*.62+r()*6)
+        if(water(u,v)||road(u,v)<10)continue
+        if(fern){
+          for(let a=-1;a<=1;a++){
+            const h=round(6+r()*7)
+            line(p,pal[0],u,v,u+a*h,v-h)
+            for(let t=2;t<=h;t+=2)leaf(u+a*t,v-t,pal,t<h-2?4:2)
+          }
+        }else{
+          for(let t=0;t<3+i%3;t++)leaf(u+round(r()*8-4),v+round(r()*6-3),pal,round(2+r()*4))
+        }
       }
+    }
+  }
+  const sheet=flowerSheet()
+  for(const {x,y,w,k,form} of wildBeds()){
+    p.globalAlpha=.30
+    oval(p,'#1b4335',x+2,y+1,w*.44,w*.14)
+    p.globalAlpha=.76
+    p.drawImage(sheet,64*form,48*k,64,48,x-round(w*.5),y-round(w*.34),w,round(w*.43))
+    p.globalAlpha=.8
+    for(let t=0;t<4;t++){
+      const u=x+round(w*(r()-.5)),v=y+round(w*(r()-.5)*.51)
+      rect(p,petals[k][1],u,v,2)
+      rect(p,petals[k][3],u,v-1,2)
     }
   }
   // Light drifts of petals beneath the two cherry trees.

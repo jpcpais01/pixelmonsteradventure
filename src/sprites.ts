@@ -5,7 +5,6 @@ import {appearanceKey,HAIR_RAMPS,SKIN_RAMPS,SCARF_RAMPS,COAT_RAMPS,GEAR_RAMPS} f
 import type {Character} from './progression'
 import type {Gear} from './gear'
 import {outfitKey,wornGear} from './wornGear'
-const shadows=new WeakMap<HTMLCanvasElement,HTMLCanvasElement>()
 /** Coordinates are world units, relative to the feet. One pixel = 0.5 units.
  * The nine authored angles run from south through east to north, in 22.5°
  * steps. Reflect the seven oblique views for their western counterparts. */
@@ -13,9 +12,21 @@ type Pose = 'idle' | 'walk' | 'attack' | 'hit'
 type Ramp = number[]
 const size = 224
 const originX = 112, originY = 144
-interface Frame { canvas:HTMLCanvasElement; left:number; top:number }
+interface Frame {
+  canvas:HTMLCanvasElement
+  left:number
+  top:number
+  shadow?:HTMLCanvasElement
+  lit?:HTMLCanvasElement
+  lightKey?:number
+}
 const frames = new Map<number|string, Frame>()
-let scratch: ImageData | undefined
+const outlinePixels=new Uint16Array(size*size)
+let scratch: {image:ImageData,data:Uint32Array}|undefined
+function rasterBuffer(){
+  const image=new ImageData(size,size)
+  return {image,data:new Uint32Array(image.data.buffer)}
+}
 const palette = (s:string) => s.split(' ').map(value => {
   const c = parseInt(value,16)
   return (0xff000000 | ((c & 255) << 16) | (c & 0xff00) | (c >>> 16)) >>> 0
@@ -76,10 +87,23 @@ function stridePose(cycle:number, stance:number, distance:number, height:number)
   }
 }
 
-function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:0|1|2|3=0,character?:Character,gear?:Gear) {
+function outline(data:Uint32Array,left:number,top:number,right:number,bottom:number){
+  // Defer writing the silhouette so the outline cannot spread into adjacent
+  // pixels. Only revisit its boundary, not the entire frame.
+  let count=0
+  for(let y=top;y<=bottom;y++){
+    const end=y*size+right
+    for(let i=y*size+left;i<=end;i++){
+      if(!data[i] && (data[i-1]>1||data[i+1]>1||data[i-size]>1||data[i+size]>1))
+        outlinePixels[count++]=i
+    }
+  }
+  for(let i=0;i<count;i++)data[outlinePixels[i]]=ink
+}
+
+function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:0|1|2|3=0,character?:Character,gear?:Gear):Frame {
   // putImageData copies the pixels into the frame, so all poses can reuse one buffer.
-  const image = scratch ??= new ImageData(size,size)
-  const data = new Uint32Array(image.data.buffer)
+  const {image,data} = scratch ??= rasterBuffer()
   data.fill(0)
   let ox = originX, oy = originY
   function move(x:number,y:number) {ox=originX+Math.round(x*2); oy=originY+Math.round(y*2)}
@@ -89,7 +113,7 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
     left=Math.min(left,x-1); right=Math.max(right,x+w)
     top=Math.min(top,y-1); bottom=Math.max(bottom,y+h)
     let start=y*size+x
-    for(let i=0;i<h;i++,start+=size)data.fill(c,start,start+w)
+    for(let i=0;i<h;i++,start+=size)for(let j=0;j<w;j++)data[start+j]=c
   }
   function box(c:number,x:number,y:number,w=1,h=1) {
     span(c,Math.round(2*x),Math.round(2*y),Math.round(2*w),Math.round(2*h))
@@ -103,14 +127,36 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
     }
   }
   function stroke(c:number,x:number,y:number,u:number,v:number,w:number) {
-    const n=Math.max(Math.abs(x-u),Math.abs(y-v),1)
-    for(let k=0;k<=n;k++)
-      span(c,x+Math.round((u-x)*k/n),y+Math.round((v-y)*k/n),w,w)
+    // Clip bounds are determined by the endpoints. Most strokes are a
+    // single pixel wide, including every outlined edge of a polygon.
+    const dx=u-x,dy=v-y
+    const n=Math.max(Math.abs(dx),Math.abs(dy),1)
+    left=Math.min(left,ox+Math.min(x,u)-1)
+    right=Math.max(right,ox+Math.max(x,u)+w)
+    top=Math.min(top,oy+Math.min(y,v)-1)
+    bottom=Math.max(bottom,oy+Math.max(y,v)+w)
+    const start=(oy+y)*size+ox+x
+    if(w===1){
+      for(let k=0;k<=n;k++)data[start+Math.round(dx*k/n)+size*Math.round(dy*k/n)]=c
+      return
+    }
+    if(w===2){
+      for(let k=0;k<=n;k++){
+        const i=start+Math.round(dx*k/n)+size*Math.round(dy*k/n)
+        data[i]=data[i+1]=data[i+size]=data[i+size+1]=c
+      }
+      return
+    }
+    for(let k=0;k<=n;k++){
+      let i=start+Math.round(dx*k/n)+size*Math.round(dy*k/n)
+      for(let j=0;j<w;j++,i+=size)for(let l=0;l<w;l++)data[i+l]=c
+    }
   }
   function line(c:number,x:number,y:number,u:number,v:number,w=1) {
     stroke(c,Math.round(2*x),Math.round(2*y),Math.round(2*u),Math.round(2*v),Math.round(2*w))
   }
   // Polygon fill with an explicit border so tapered feathers and flame tips stay connected.
+  const xs:number[]=[]
   function poly(c:number,...p:number[]) {
     let a=size,b=-size
     for(let i=0;i<p.length;i++)p[i]=Math.round(2*p[i])
@@ -118,15 +164,19 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
       stroke(c,p[j],p[j+1],p[i],p[i+1],1)
       a=Math.min(a,p[i+1]); b=Math.max(b,p[i+1])
     }
-    const xs:number[]=[]
     for(let y=a;y<=b;y++){
-      xs.length=0
+      // Nearly every scanline crosses two edges. Inserting in order avoids
+      // allocating a new comparator and sorting for each row.
+      let count=0
       for(let i=0,j=p.length-2;i<p.length;j=i,i+=2){
-        if((p[i+1]>y)!==(p[j+1]>y))
-          xs.push(Math.round(p[i]+(y-p[i+1])*(p[j]-p[i])/(p[j+1]-p[i+1])))
+        if((p[i+1]>y)!==(p[j+1]>y)){
+          const x=Math.round(p[i]+(y-p[i+1])*(p[j]-p[i])/(p[j+1]-p[i+1]))
+          let k=count++
+          while(k>0&&xs[k-1]>x){xs[k]=xs[k-1];k--}
+          xs[k]=x
+        }
       }
-      xs.sort((x,u)=>x-u)
-      for(let i=0;i<xs.length-1;i+=2) span(c,xs[i],y,xs[i+1]-xs[i]+1,1)
+      for(let i=0;i<count-1;i+=2) span(c,xs[i],y,xs[i+1]-xs[i]+1,1)
     }
   }
   function round(p:Ramp,x:number,y:number,w:number,h:number) {
@@ -2109,30 +2159,18 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
       {line,poly,oval,box,move,gem},{white,ink,black,cream,gold,crystal,plum,blue,tide,fur,red})
   }
 
-  // The bounding box includes a one-pixel silhouette. Use a temporary
-  // value for the outline so it cannot spread into adjacent pixels.
-  for(let y=top;y<=bottom;y++){
-    const end=y*size+right
-    for(let i=y*size+left;i<=end;i++){
-      if(!data[i] && (data[i-1]>1||data[i+1]>1||data[i-size]>1||data[i+size]>1))
-        data[i]=1
-    }
-  }
-  for(let y=top;y<=bottom;y++){
-    const end=y*size+right
-    for(let i=y*size+left;i<=end;i++) if(data[i]===1)data[i]=ink
-  }
+  outline(data,left,top,right,bottom)
   const canvas=document.createElement('canvas')
   canvas.width=right-left+1
   canvas.height=bottom-top+1
   const ctx=canvas.getContext('2d')!
-  ctx.putImageData(image,-left,-top)
+  ctx.putImageData(image,-left,-top,left,top,canvas.width,canvas.height)
   if(hit&&frame<3){
     ctx.globalCompositeOperation='source-atop'
     ctx.fillStyle=frame===0?'#fff5dfa6':'#ffb18e57'
     ctx.fillRect(0,0,canvas.width,canvas.height)
   }
-  return {canvas, left:left-originX, top:top-originY}
+  return {canvas, left:left-originX, top:top-originY,shadow:undefined,lit:undefined,lightKey:undefined}
 }
 
 const codes={idle:0,walk:1,attack:2,hit:3}
@@ -2141,15 +2179,14 @@ const codes={idle:0,walk:1,attack:2,hit:3}
 // Keep at most one shaded copy per source frame. UI artwork always uses
 // the unlit original, even if a field sprite shares its pose and equipment.
 export type Tint={night:number,shade:number,warmth:number}
-const litFrames=new WeakMap<HTMLCanvasElement,{key:number,canvas:HTMLCanvasElement}>()
-function illuminated(frame:HTMLCanvasElement,tint:Tint){
+function illuminated(image:Frame,tint:Tint){
+  const frame=image.canvas
   const n=Math.round(24*tint.night),d=Math.round(12*tint.shade),w=Math.round(16*tint.warmth)
   if(!n&&!d&&!w)return frame
   const key=(n*13+d)*17+w
-  const old=litFrames.get(frame)
-  if(old?.key===key)return old.canvas
-  const c=old?.canvas??document.createElement('canvas')
-  if(!old){c.width=frame.width;c.height=frame.height}
+  if(image.lightKey===key)return image.lit!
+  const c=image.lit??document.createElement('canvas')
+  if(!image.lit){c.width=frame.width;c.height=frame.height}
   const p=c.getContext('2d')!
   p.globalCompositeOperation='copy';p.drawImage(frame,0,0)
   p.globalCompositeOperation='source-atop'
@@ -2164,7 +2201,8 @@ function illuminated(frame:HTMLCanvasElement,tint:Tint){
     p.fillStyle=`rgba(255,157,49,${w/16*.21})`
     p.fillRect(0,0,c.width,c.height)
   }
-  litFrames.set(frame,{key,canvas:c})
+  image.lit=c
+  image.lightKey=key
   return c
 }
 
@@ -2199,26 +2237,27 @@ export function sprite(ctx:CanvasRenderingContext2D,id:number,x:number,y:number,
     image=paint(id,d,frame,state,evolved,skill,character,gear)
   } else frames.delete(key)
   frames.set(key,image)
+  let canvas=image.canvas
   if(shadow){
-    let shape=shadows.get(image.canvas)
+    let shape=image.shadow
     if(!shape){
       shape=document.createElement('canvas')
       shape.width=image.canvas.width;shape.height=image.canvas.height
       const mask=shape.getContext('2d')!
       mask.drawImage(image.canvas,0,0);mask.globalCompositeOperation='source-in'
       mask.fillStyle='#131b37';mask.fillRect(0,0,shape.width,shape.height)
-      shadows.set(image.canvas,shape)
+      image.shadow=shape
     }
-    image={...image,canvas:shape}
-  }else if(tint)image={...image,canvas:illuminated(image.canvas,tint)}
+    canvas=shape
+  }else if(tint)canvas=illuminated(image,tint)
   if(scale===2&&side>=0){
-    ctx.drawImage(image.canvas,x+image.left,y+image.top)
+    ctx.drawImage(canvas,x+image.left,y+image.top)
     return
   }
   ctx.save()
   ctx.imageSmoothingEnabled=false
   ctx.translate(x,y)
   ctx.scale(side<0?-scale/2:scale/2,scale/2)
-  ctx.drawImage(image.canvas,image.left,image.top)
+  ctx.drawImage(canvas,image.left,image.top)
   ctx.restore()
 }
