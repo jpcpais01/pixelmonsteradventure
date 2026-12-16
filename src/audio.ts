@@ -255,6 +255,16 @@ export class Sound {
     noise.start(at, Math.random() * .4, length)
   }
 
+  wing(speed:number){
+    if(!this.ctx||document.hidden)return
+    const at=this.ctx.currentTime
+    if(this.sfx){
+      this.rustle(this.effects,at,.48,255,.17-speed*.08,.13)
+      this.rustle(this.effects,at+.08,.45,986,.061-speed*.035,.12)
+    }
+    if(this.ambience&&speed>.1)this.rustle(this.wind,at,1.66,540,.084*speed,.57)
+  }
+
   // Schedule against the audio clock so rendering hitches don't change the tempo.
   private schedule = () => {
     const now = this.ctx!.currentTime

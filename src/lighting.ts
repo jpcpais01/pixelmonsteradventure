@@ -128,7 +128,7 @@ export class Skylight{
   private y=0
   set(night:number,amber:number,hero?:Point){
     // Avoid invalidating the cached terrain for sub-pixel color changes.
-    const x=hero?.x??0,y=hero?.y??0
+    const x=hero?.x??-2000,y=hero?.y??0
     if(Math.abs(this.night-night)+Math.abs(this.amber-amber)<.003&&(!night||this.x===x&&this.y===y))return false
     this.x=x;this.y=y
     const z=floor(x,y)+20

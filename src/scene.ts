@@ -450,8 +450,8 @@ export class Scene{
     return changed
   }
 
-  draw(l:Lens,fade:Set<Prop>,width:number,height:number,time:number,low:boolean,actors:readonly Point[]=[],night=0,amber=0){
-    const lightChanged=this.lighting.set(night,amber,actors[0])
+  draw(l:Lens,fade:Set<Prop>,width:number,height:number,time:number,low:boolean,actors:readonly Point[]=[],night=0,amber=0,guide:Point|null=actors[0]){
+    const lightChanged=this.lighting.set(night,amber,guide??undefined)
     const changed=this.advanceFade(fade,time)||lightChanged
     const camera=this.drawn
     const sameSize=this.surface.width===width&&this.surface.height===height

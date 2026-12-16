@@ -34,6 +34,7 @@ Install Wildkin from the browser for the most screen space. The app requests ful
 
 - Create a Warrior, Mage or Archer. Choose your name, hairstyle, hair color and skin tone, then pick your first companion. An older save gets a one-time class selection and keeps its party, wallet, wins and world progress. Each existing win contributes 100 keeper XP.
 - Tap a destination, drag to steer or use WASD or the arrow keys. Shift turns a keyboard heading clockwise by 22.5 degrees. The minimap shows your heading, planned route and nearby creatures. Open it for map travel.
+- Recruit Gale in **The Silent Bell** with the Link spell. Gale and its evolved form, Zephyr, have the **Flight** travel skill. Select a distant story or beacon objective in the tracker or quest log to summon your bird. It can travel from any party slot. Your regular leader returns after touchdown. Trips under 410 world units, ordinary map taps and quests without a healthy carrier use walking. Reloading in flight restores the last departure point.
 - Take either road east from Bloomfen to **Sunspire Coast**, or open the map and select **Sunspire Coast → Travel to target**. The windmill offers free rest. Catch Sparkfoot (Lightning), Reefling (Tide) and Aster (Celestial) in the fields, along the coast and on the high ground. They evolve into Stormjack, Atollus and Solstice.
 - In **The Last Light**, win the three guardian encounters in any order and visit the lighthouse to restore its beam. You earn an Epic cape for your class, 360 coins and 500 keeper XP. Watch for an answering signal offshore. Beacon progress is independent of the main story. Press Q to see the main quest at any time during exploration.
 - Follow **Five Notes Home** through 16 quests and five bosses. The right-hand tracker travels to the next encounter. Tap the scroll or press Q for an illustrated quest page with the story, objective and rewards. Open Chapters to revisit each completed quest and its outcome. Defeating or linking creatures in a winning encounter counts toward the current objective.
@@ -74,6 +75,7 @@ Run `npm run audio:plan` to see which files are present and what remains. The br
 
 | Command | Server | Purpose |
 | --- | --- | --- |
+| `npm run test:flight` | Development | Check mounted quest travel, walking fallback, the chase camera, saving and landing, and the 16-direction wing animation. |
 | `npm run test:mobile` | Production preview | Exercise fullscreen entry and exit, denied orientation lock, rotated steering, map taps and landscape menus. |
 | `npm run test:render-load` | Development | Measure WebGL submission calls and dynamic buffer uploads over 144 moving frames across six areas at 844 × 390. Use `SINGLE=1` to test without multi-draw. |
 | `npm run test:wardrobe` | Development | Verify 10,752 equipped poses, individual pieces, portraits and upgrade details across all classes. |

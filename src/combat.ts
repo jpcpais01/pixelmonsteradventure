@@ -30,7 +30,7 @@ export const species = [
     reach: 138, strafe: 0.5, power: 1.38,
   },
   {
-    name: 'Gale', evolution: 'Zephyr', type: 'Air', move: 'Wind Shear',
+    name: 'Gale', evolution: 'Zephyr', type: 'Air', move: 'Wind Shear', travel: 'Flight',
     description: 'Keeps to the edge of a fight and drives enemies back with a gust.',
     base: { hp: 100, attack: 15, speed: 111, critical: 10, dodge: 9, defense: 14 },
     reach: 155, strafe: 0.4, power: 1.28,
@@ -137,6 +137,10 @@ const kits = [
 ]
 export const movesFor = (id: number) => kits[id]
 
+export function travelSkill(m:Mon){
+  const kind=species[m.id]
+  return 'travel' in kind?kind.travel:undefined
+}
 export const evolved = (m: Mon) => m.level >= 4
 export const nameOf = (m: Mon) => evolved(m) ? species[m.id].evolution : species[m.id].name
 export const xpNeeded = (m: Mon) => 80 + 10 * m.level

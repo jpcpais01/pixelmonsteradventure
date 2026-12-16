@@ -33,7 +33,7 @@ function point(x:number,y:number){
   g.go(obj??pos,!!obj)
 }
 r.view.onpointerdown=e=>{
-  if(g.pane||touch)return
+  if(g.pane||touch||g.flight)return
   g.sound.unlock()
   r.view.setPointerCapture(e.pointerId)
   touch={id:e.pointerId,...localPoint(e),drag:false}
@@ -56,7 +56,7 @@ r.view.onpointerup=e=>{
   cancel()
 }
 window.onkeydown=e=>{
-  if(g.pane==='creation')return
+  if(g.pane==='creation'||g.flight)return
   if(e.metaKey||e.ctrlKey||e.altKey||e.key==='Tab')return
   const k=e.key.toLowerCase()
   if(e.target instanceof HTMLInputElement&&e.target.type==='range'&&k!=='escape')return
@@ -106,6 +106,7 @@ function requestFrame(){
 // Keep the scene completely idle behind menus. Each animated menu owns
 // its small preview canvas and stops when the panel is detached.
 g.render=()=>{
+  if(g.flight)cancel()
   ui.draw()
   if(g.pane)clock.reset()
   else requestFrame()
@@ -118,7 +119,7 @@ function tick(now:number){
   if(!dt)return
   simulate(dt,g)
   r.paint(dt)
-  if(now>hud){ui.update();hud=now+(g.fight?100:g.hero.moving?40:280)}
+  if(now>hud){ui.update();hud=now+(g.flight?32:g.fight?100:g.hero.moving?40:280)}
 }
 r.paint(0)
 requestFrame()

@@ -1,7 +1,7 @@
 import type {choreography} from './poses'
 
 type Ramp=number[]
-type Pens={
+export type Pens={
   line:(c:number,x:number,y:number,u:number,v:number,w?:number)=>void
   poly:(c:number,...v:number[])=>void
   oval:(c:number,x:number,y:number,w:number,h:number)=>void

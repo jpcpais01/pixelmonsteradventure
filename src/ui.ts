@@ -17,7 +17,7 @@ import {paintMenu} from './gallery'
 import {Minimap} from './minimap'
 import {Game,starters,places} from './game'
 import {Renderer,portrait} from './render'
-import {makeMon,stats,nameOf,species,evolved,xpNeeded,movesFor,type Mon,type Fighter} from './combat'
+import {makeMon,stats,nameOf,travelSkill,species,evolved,xpNeeded,movesFor,type Mon,type Fighter} from './combat'
 import {icon} from './icons'
 import {zones,W,H,mapWidth} from './world'
 
@@ -228,6 +228,13 @@ export class UI{
     const g=this.g,s=g.save,a=starters[g.selected].mon
     this.showing=g.fight
     this.updates=[]
+    if(g.flight){
+      this.hud.className='airborne'
+      this.hud.innerHTML=`<div role="status" class="passage">
+        <small>${nameOf(g.flight.mount)} &nbsp;·&nbsp; Flight</small>
+        <strong>${g.flight.destination}</strong><div><i></i></div></div>`
+      return
+    }
     this.lastZone=g.area
     const wallet=`<span class="money">${pic('coin')}${s.coins}</span>`
     const xp=progressOf(s.xp)
@@ -274,6 +281,12 @@ export class UI{
   }
   update(){
     const g=this.g
+    if(g.flight){
+      const f=g.flight,h=this.hud.querySelector<HTMLElement>('.passage')!
+      h.style.opacity=String(Math.min(1,f.age*4,(f.duration-f.age)*3))
+      h.querySelector('i')!.style.transform='scaleX('+f.age/f.duration+')'
+      return
+    }
     if(this.showing!==g.fight)return this.draw()
     if(g.fight){
       for(const update of this.updates)update(g)
@@ -334,6 +347,7 @@ export class UI{
         ${[
           ['map','Explore','Tap the ground, drag to steer or use WASD. Hold Shift to angle a step by 22.5°. Open the map with M.'],
           ['scroll','Follow the story','Tap the tracker to travel. Open the scroll with Q to read a chapter or claim gear.'],
+          ['paw','Flight','Recruit Gale to fly to distant quest targets. Gale and Zephyr can carry you even when another companion leads.'],
           ['paw','Build a party','Tap a creature or press E nearby. Choose up to three companions and three spells. Your keeper handles the battle.'],
           ['link','Recruit a creature','Choose an opponent and equip Link. Your keeper catches it at 30% HP. A repeat link earns 25 coins.'],
           ['market','Visit Willow Market','Open the backpack with B to travel to town. Manage equipment with I and companions with C.']
@@ -361,7 +375,7 @@ export class UI{
           <div class="dossier">
             ${scenic([9,4,2,0,11,7,16,16,16][m.id],actor(m))}
             <div class="name">${nameOf(m)} ${type(m)}</div>
-            <small>Lv. ${m.level} · ${m.xp} / ${xpNeeded(m)} XP</small>
+            <small>Lv. ${m.level} · ${m.xp} / ${xpNeeded(m)} XP${travelSkill(m)?' · Travel: Flight':''}</small>
             <div class="stats">${Object.entries(vals).map(([k,v])=>`<span>${k==='hp'?'HP':k} <strong>${k==='hp'?m.hp+'/':''}${v}${['critical','dodge'].includes(k)?'%':''}</strong></span>`).join('')}</div>
           </div>
           <div>${rowTitle('Techniques',evolved(m)?'Evolved':'Base form')}
@@ -427,6 +441,7 @@ export class UI{
     this.g.paneTo()
   }
   action(action:string){
+    if(this.g.flight)return
     const g=this.g,s=g.save,i=+action.slice(-1)
     g.sound.unlock()
     if(action==='fullscreen'){

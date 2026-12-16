@@ -1,3 +1,4 @@
+import {airframe} from './flightArt'
 import {choreography} from './poses'
 import {eastCreature} from './eastCreatures'
 import {castPose} from './casting'
@@ -8,7 +9,7 @@ import {outfitKey,wornGear} from './wornGear'
 /** Coordinates are world units, relative to the feet. One pixel = 0.5 units.
  * The nine authored angles run from south through east to north, in 22.5°
  * steps. Reflect the seven oblique views for their western counterparts. */
-type Pose = 'idle' | 'walk' | 'attack' | 'hit'
+type Pose = 'ride' | 'wings' | 'crest' | 'idle' | 'walk' | 'attack' | 'hit'
 type Ramp = number[]
 const size = 224
 const originX = 112, originY = 144
@@ -190,7 +191,8 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
   const walking=pose==='walk', attacking=pose==='attack', hit=pose==='hit'
   const idle=pose==='idle'
   const longCycle=walking||idle||attacking
-  const cycle=(idle&&frame===16?11:frame)/(longCycle?16:8)
+  const riding=pose==='ride'
+  const cycle=pose==='wings'?frame/32:(idle&&frame===16?11:frame)/(longCycle?16:8)
   const beat=Math.floor(cycle*8), phase=cycle*Math.PI*2
   const sin = Math.sin(phase), cos=Math.cos(phase)
   const blink = (idle&&frame===16) || (hit && frame<4)
@@ -231,13 +233,13 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
     const facing=[0,0,1,1,1][oblique]
     const bob=snap(walking?2*Math.sin(phase*2-1.6)+sin:Math.sin(phase-.85))
     const weight=walking?snap(Math.sin(phase+.35)*dy*1.25):0
-    const torso=spell?snap(spell.lean*dx+spell.turn*dy):x+weight+(walking?snap(dx*(2.5+.45*footfall)):0)
+    const torso=riding?snap(dx*2.6):spell?snap(spell.lean*dx+spell.turn*dy):x+weight+(walking?snap(dx*(2.5+.45*footfall)):0)
     // Plant the caster's feet while the upper body leans into the gesture.
     const leanY=spell?snap(spell.bend+spell.lean*dy*.4):walking?[0,1,1.5,1,.5,-.5,-1.5,-1][frame&7]:Math.max(-2,Math.min(2,y))
     const belt=leanY-17
     const shoulder=belt-11+(idle?snap(.5*cos):walking?snap(dy*1.5+.5*footfall):0)
     const breadth=[6,6,5,4,2][oblique]+(job===0?1:0)
-    const wind=walking?4:spell?snap(spell.release*4+spell.energy):0
+    const wind=riding?6:walking?4:spell?snap(spell.release*4+spell.energy):0
     const kit=gear?wornGear(gear,job??0,d,phase,wind,{line,poly,oval,box,gem},
       {ink,white,skin,cloth:red,coat:blue,materials,jewel:[red,aqua,green][job??0]}):undefined
     const hasCape=!kit||kit.tier(6)>=0
@@ -351,13 +353,13 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
       const step=(frame+(s<0?8:0))&15
       const stride=walking?runFoot[step]*ground:2*s
       const u=s*(walking?[3,3,2.5,1.5,0]:[3,3,3,2,1])[oblique]
-      const a=walking?u+snap(stride*dx)-weight:u+Math.round(stride*dx)+s
+      const a=riding?snap(u*1.85+1.5*dx+s):walking?u+snap(stride*dx)-weight:u+Math.round(stride*dx)+s
       // On the receding half of a stride the toe is already foreshortened
       // into the hip. Preserve the boot silhouette as the heel comes up.
       const heel=runLift[step]*(1-.30*dy*dy)+.55*Math.max(0,runRoll[step])*dx
-      const floor=16-leanY+(walking?snap(Math.max(-9,stride*dy-heel)-s*dx):Math.min(1,Math.round(stride*dy*.54)))
-      const knee=walking?u+snap(dx*ground*runKnee[step]):u+Math.round(stride*dx*.4)+facing+(spell?snap((spell.bend+spell.lean)*dx*.6+dy*spell.turn*.5):0)
-      const bend=walking?snap(Math.max(floor-19,runThigh[step]-7+dy*ground*runKnee[step]*.58-s*dx*.65)):0
+      const floor=riding?12+s*dx:16-leanY+(walking?snap(Math.max(-9,stride*dy-heel)-s*dx):Math.min(1,Math.round(stride*dy*.54)))
+      const knee=riding?snap(u*1.85+dx*6+s):walking?u+snap(dx*ground*runKnee[step]):u+Math.round(stride*dx*.4)+facing+(spell?snap((spell.bend+spell.lean)*dx*.6+dy*spell.turn*.5):0)
+      const bend=riding?-3:walking?snap(Math.max(floor-19,runThigh[step]-7+dy*ground*runKnee[step]*.58-s*dx*.65)):0
       poly(ink,u-3,-1,u+2,0,knee+2,9+bend,a+1,floor,a-2,floor,knee-2,9+bend)
       poly(blue[1],u-2,0,u+1,1,knee+1,8+bend,a,floor-2,knee-2,8+bend)
       line(blue[2],u-1.5,2,knee-1.5,7+bend,1.5)
@@ -412,8 +414,8 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
       const spread=spell?(active?spell.spread:spell.open):1
       const raise=spell?(active?spell.raise:spell.brace):0
       const extend=spell&&active?spell.release*(skill===1?s*3.5:skill===2?dx*2.5+(rear?4:0):0):0
-      const a=spell?u+snap(s*(1+(spread-1)*Math.abs(dy))+lead*dx+extend):walking?u+snap(dx*pump*ground-s*dy*dy*pump*.26):u+s
-      const v=walking?snap(runWrist[step]+dy*pump*.29):12+snap(lead*dy*.45-raise-s*(spread-1)*dx*.2)
+      const a=riding?snap(u*.8+dx*6):spell?u+snap(s*(1+(spread-1)*Math.abs(dy))+lead*dx+extend):walking?u+snap(dx*pump*ground-s*dy*dy*pump*.26):u+s
+      const v=riding?8+dy*2:walking?snap(runWrist[step]+dy*pump*.29):12+snap(lead*dy*.45-raise-s*(spread-1)*dx*.2)
       const elbow=spell?snap((u+a)*.5+s*(1.5+spell.energy)+dx*(spell.load*2-1)):walking?u+snap(dx*runElbow[step]*ground+s*dy*dy):u+s*2-facing
       const middle=walking?snap(6.5-runElbow[step]**2*.09+dy*runElbow[step]*.25):snap(v*.48+(spell?spell.energy*2:0))
       if(!foreground){
@@ -1650,7 +1652,9 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
       tail()
     }
   }
-  if(id===3){
+  if(pose==='wings'){
+    airframe(dx,dy,phase,evo,{line,poly,oval,box,move,gem},{ink,white,cream,brown,gold,crystal,tide})
+  }else if(id===3){
     const E=+evo
     const flying=idle||walking
     // The wrist leads the outer primaries. Fold on the recovery stroke,
@@ -1743,56 +1747,59 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
       if(!side)wing(1)
       wing(-1)
     }
-    move(bx,by)
-    for(let i=-2;i<=2;i++){
-      const end=i*4-Math.round(dx*10)-snap(dx*(attack?.tail??(walking?2:0))+bank*1.25)
-      const v=16-Math.abs(i)*2+E*3-snap(attack?.tail??(flying?1.4*cos-i*bank*.45:0))
-      poly(brown[0],i,0,end-3,v-3,end,v,end+3,v-3,i+1,0)
-      poly(cream[3],i,0,end-2,v-3,end,v-1,end+2,v-3,i+1,0)
-      line(cream[5],i,1,end,v-2,.5)
-      line(gold[3],end-1.5,v-4,end,v-3,.5)
-      line(gold[2],end,v-3,end+1.5,v-4,.5)
-      line(cream[5],end-1,v-2.5,end,v-2,.5)
-    }
-    if(d===3)wing(1)
-    if(d<3)wings()
-    move(bx,by)
-    for(const s of both){
-      const tx=snap(dx*(attack?.kick??(walking?-2:0))), ty=snap((attack?.kick??0)*(.45*dy-.32)+(flying?cos*.55-(walking?1:0):0))
-      poly(brown[0],s*3,5,s*5,5,s*6+tx,10+ty,s*5+tx,12+ty,s*2+tx,11+ty)
-      line(gold[3],s*3,7,s*4+tx,10+ty)
-      for(let k=0;k<3;k++){
-        const toe=(3+k*1.5)*s+tx
-        line(gold[2],s*4+tx,9+ty,toe,11+ty,.5)
-        line(gold[4],s*4+tx,8.5+ty,toe,10.5+ty,.5)
-        line(ink,toe,11+ty,toe-s*.5,12+ty,.5)
+    if(pose!=='crest'){
+      move(bx,by)
+      for(let i=-2;i<=2;i++){
+        const end=i*4-Math.round(dx*10)-snap(dx*(attack?.tail??(walking?2:0))+bank*1.25)
+        const v=16-Math.abs(i)*2+E*3-snap(attack?.tail??(flying?1.4*cos-i*bank*.45:0))
+        poly(brown[0],i,0,end-3,v-3,end,v,end+3,v-3,i+1,0)
+        poly(cream[3],i,0,end-2,v-3,end,v-1,end+2,v-3,i+1,0)
+        line(cream[5],i,1,end,v-2,.5)
+        line(gold[3],end-1.5,v-4,end,v-3,.5)
+        line(gold[2],end,v-3,end+1.5,v-4,.5)
+        line(cream[5],end-1,v-2.5,end,v-2,.5)
       }
-    }
-    round(cream,0,0,7+2*E,9+E)
-    if(!rear){
-      const offset=Math.round(dx*3)
-      oval(cream[4],offset,0,5+E,7)
+      if(d===3)wing(1)
+      if(d<3)wings()
+      move(bx,by)
       for(const s of both){
-        for(let i=0;i<4;i++){
-          const a=s*(5-i*.5)+offset,v=i*2-.5
-          poly(cream[3],a,v-1,a-s,v+1.5,a-2.5*s,v)
-          line(i%2?gold[3]:cream[2],a,v-.5,a-s,v+1,.5)
-          line(cream[5],a-s,v,a-2*s,v-.5,.5)
-          line(cream[4],a,v+.5,a-1.5*s,v+1.5,.5)
-          line(cream[5],a-2*s,v,a-3*s,v+1,.5)
+        const tx=snap(dx*(attack?.kick??(walking?-2:0))), ty=snap((attack?.kick??0)*(.45*dy-.32)+(flying?cos*.55-(walking?1:0):0))
+        poly(brown[0],s*3,5,s*5,5,s*6+tx,10+ty,s*5+tx,12+ty,s*2+tx,11+ty)
+        line(gold[3],s*3,7,s*4+tx,10+ty)
+        for(let k=0;k<3;k++){
+          const toe=(3+k*1.5)*s+tx
+          line(gold[2],s*4+tx,9+ty,toe,11+ty,.5)
+          line(gold[4],s*4+tx,8.5+ty,toe,10.5+ty,.5)
+          line(ink,toe,11+ty,toe-s*.5,12+ty,.5)
         }
       }
-      line(cream[3],offset-1,6,offset,7,.5)
-      line(white,offset,7,offset+1,6,.5)
-      for(let j=0;j<3;j++){
-        const u=offset+(j%2?1:0)
-        line(cream[3],u-1,2*j+.5,u,2*j+1.5,.5)
-        line(cream[5],u,2*j+1.5,u+1,2*j+.5,.5)
-      }
-      if(evo)gem(crystal,offset,2,3,4)
-    } else wings()
-    if(side||d===3)wing(-1)
-    move(hx,hy)
+      round(cream,0,0,7+2*E,9+E)
+      if(!rear){
+        const offset=Math.round(dx*3)
+        oval(cream[4],offset,0,5+E,7)
+        for(const s of both){
+          for(let i=0;i<4;i++){
+            const a=s*(5-i*.5)+offset,v=i*2-.5
+            poly(cream[3],a,v-1,a-s,v+1.5,a-2.5*s,v)
+            line(i%2?gold[3]:cream[2],a,v-.5,a-s,v+1,.5)
+            line(cream[5],a-s,v,a-2*s,v-.5,.5)
+            line(cream[4],a,v+.5,a-1.5*s,v+1.5,.5)
+            line(cream[5],a-2*s,v,a-3*s,v+1,.5)
+          }
+        }
+        line(cream[3],offset-1,6,offset,7,.5)
+        line(white,offset,7,offset+1,6,.5)
+        for(let j=0;j<3;j++){
+          const u=offset+(j%2?1:0)
+          line(cream[3],u-1,2*j+.5,u,2*j+1.5,.5)
+          line(cream[5],u,2*j+1.5,u+1,2*j+.5,.5)
+        }
+        if(evo)gem(crystal,offset,2,3,4)
+      } else wings()
+      if(side||d===3)wing(-1)
+    }
+    if(pose==='crest')move(0,-16)
+    else move(hx,hy)
     const r=7+E
     round(cream,0,0,r,6+E)
     for(const s of both){
@@ -2173,8 +2180,8 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
   return {canvas, left:left-originX, top:top-originY,shadow:undefined,lit:undefined,lightKey:undefined}
 }
 
-const codes={idle:0,walk:1,attack:2,hit:3}
-/** Radians clockwise from east. Pass cycles (distance / strideLength) for walk,
+const codes={idle:0,walk:1,attack:2,hit:3,ride:9,wings:10,crest:11}
+/** Radians clockwise from east. Pass cycles (distance / strideLength) for walk and wings,
  * elapsed seconds for all other states. */
 // Keep at most one shaded copy per source frame. UI artwork always uses
 // the unlit original, even if a field sprite shares its pose and equipment.
@@ -2211,7 +2218,10 @@ export function sprite(ctx:CanvasRenderingContext2D,id:number,x:number,y:number,
   const side=((4-turn+24)&15)-8
   const d=Math.abs(side)
   let frame:number
-  if(state==='idle'){
+  if(state==='wings')frame=Math.round(time*32)&31
+  else if(state==='crest')frame=0
+  else if(state==='ride')frame=Math.floor(time*8)&7
+  else if(state==='idle'){
     const tick=time*(id===3?18:id===4?26:id===8?16:8)
     const period=id===3?64:id===4?96:id===8?64:32
     frame=Math.floor(tick)%period===11 ? 16 : Math.floor(tick)&15

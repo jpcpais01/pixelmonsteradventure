@@ -1,3 +1,4 @@
+import {nameOf} from './combat'
 import {signals,nextSignal,signalCount,prize,coastPacks} from './coastStory'
 import {type Game,lighthouseDoor} from './game'
 import {active,campaign,quests,ready} from './quests'
@@ -34,6 +35,9 @@ export function tracker(g:Game):string{
   </div>`
 }
 
+function travelLabel(mount:ReturnType<Game['carrier']>){
+  return mount?'Fly with '+nameOf(mount):'Travel to target'
+}
 const pad=(n:number)=>String(n).padStart(2,'0')
 const close='<button class="close" data-do="close" aria-label="Close quest log">×</button>'
 
@@ -72,7 +76,7 @@ export function questPanel(g:Game,archive=false,reading?:number):string{
         <div class="qRewards"><span class="qGear tier${tier}">${pic('reward')}</span>
           <div><strong title="${qualities[tier]} · ${slots[slot]}">${reward}</strong>
           <div class="qPurse">${pic('coin')}${q.coins}<span>+${q.xp} XP</span></div></div></div>
-        <button class="primary" data-do="${done?'claimQuest':'trackQuest'}">${done?'Claim rewards':'Travel to target'}${done?check:needle}</button>
+        <button class="primary" data-do="${done?'claimQuest':'trackQuest'}">${done?'Claim rewards':travelLabel(g.carrier(g.questTarget))}${done?check:needle}</button>
       </footer>`}
     </div>
   </section>`
@@ -101,7 +105,7 @@ export function coastPanel(g:Game){
       <footer>
         <div class="qRewards"><span class="qGear tier3">${pic('capePrize')}</span>
           <div><strong>${reward}</strong><div class="qPurse">${pic('coin')}${prize.coins}<span>+${prize.xp} XP</span></div></div></div>
-        <button class="primary" data-do="${done?'close':'followSignal'}">${done?'Explore':light?'Light the tower':'Travel to target'}${done?check:needle}</button>
+        <button class="primary" data-do="${done?'close':'followSignal'}">${done?'Explore':light?'Light the tower':travelLabel(g.carrier(g.signalTarget))}${done?check:needle}</button>
       </footer>
     </div>
   </section>`

@@ -1,3 +1,4 @@
+import {paintFlight,flightAltitude} from './ride'
 import {measureDisplay,screenBox} from './display'
 import {coastalAir} from './coastFX'
 import {drawSails} from './sunspire'
@@ -62,6 +63,8 @@ export class Renderer{
   p=this.view.getContext('2d')!
   x=0;y=0;w=0;h=0;scale=2
   width=0;height=0
+  private groundWidth=0
+  private groundHeight=0
   coin=icon('coin');potion=icon('potion')
   scene?:Scene
   blockers:{x:number,y:number,w:number,h:number}[]=[]
@@ -108,7 +111,7 @@ export class Renderer{
     let scale=(this.close?1.52:1)*Math.max(w/960,h/620,Math.min(w/267,h/336,Math.max(1.45,w/686,h/461)))
     if(this.squad)scale=Math.min(scale,w/435,h/350)
     // Keep larger actor frames separate from terrain texture resolution.
-    this.w=round(w/scale);this.h=round(h/scale)
+    this.groundWidth=this.w=round(w/scale);this.groundHeight=this.h=round(h/scale)
     // Use the display pixel grid at rest, including high DPI. Keep dynamic
     // actor compositing bounded on large displays; static scenery is cached.
     const dpr=Math.min(devicePixelRatio,3840/w,3840/h,Math.sqrt(8294400/(w*h)))
@@ -122,6 +125,12 @@ export class Renderer{
   }
   camera(dt:number){
     const g=this.game
+    const flight=g.flight?.sample()
+    if(!this.scene){
+      const zoom=1+(flight?.height??0)*(this.reduced.matches?.13:.24)
+      this.w=this.groundWidth*zoom;this.h=this.groundHeight*zoom
+      this.scale=screenBox.width/this.w
+    }
     let x=g.hero.x,y=g.hero.y+(this.game.starter?(screenBox.height<680?18:4):-7)
     if(g.fight){
       // Frame the extents of the skirmish, including the keeper on the flank.
@@ -147,25 +156,45 @@ export class Renderer{
         const t=Math.max(0,1-Math.hypot(x-u,y-v)/range)
         return t*t*(3-2*t)
       }
-      const lift=Math.min(195,this.h*.418)*rise(1540,-52,315)+Math.min(96,this.h*.19)*rise(1190,294,214)
+      const lift=(1-(flight?.height??0))*(Math.min(195,this.h*.418)*rise(1540,-52,315)+Math.min(96,this.h*.19)*rise(1190,294,214))
       y-=lift
       if(this.scene)x-=lift*sn
     }
     if(dt===0)return
+    if(flight){
+      const look=flight.speed*(this.reduced.matches?40:Math.min(89,this.w*.14))
+      x+=look*cos(flight.angle)
+      y+=look*sin(flight.angle)
+    }
     // Give the squad room near the boundary. The 3D terrain continues
     // beyond the playable area, the canvas fallback ends at the map edge.
     const insetX=this.scene&&g.fight?Math.min(150,this.w/2):this.w/2
     const insetY=this.scene&&g.fight?Math.min(118,this.h/2):this.h/2
     const coastInset=this.scene?Math.min(180,insetX):insetX
-    const tx=Math.max(insetX-W,Math.min(E-coastInset,x))-this.w/2
-    const ty=Math.max(insetY-H,Math.min(H-insetY,y))-this.h/2
-    const tz=floor(g.hero.x,g.hero.y)
+    const free=this.scene&&flight?1-flight.height:1
+    let tx=Math.max(insetX*free-W,Math.min(E-coastInset*free,x))-this.w/2
+    let ty=Math.max(insetY*free-H,Math.min(H-insetY*free,y))-this.h/2
+    let tz=floor(g.hero.x,g.hero.y)
+    if(flight&&g.flight){
+      // Move the eye up and back along the lens axis. Both render layers
+      // retain their native backing buffers throughout the camera move.
+      const lift=flightAltitude(g.flight,flight)-tz+flight.mount*29
+      if(this.scene){
+        const pull=(this.reduced.matches?115:this.close?282:188)*flight.height
+        tx+=sn*(pull-lift*.5);ty+=cs*(pull-lift*.5)
+        tz+=pull+lift*.5
+      }else ty=Math.max(-H,ty-flight.height*94-flight.mount*21)
+    }
     // Integrate an exponentially damped camera over a linearly moving
     // target. A steady walk produces the same follow distance at any Hz.
     const blend=dt>=1?1:1-Math.exp(-dt*11)
     const correction=dt>=1?0:1-blend/(dt*11)-blend
     this.x+=(tx-this.x)*blend+(tx-this.aim.x)*correction
     this.y+=(ty-this.y)*blend+(ty-this.aim.y)*correction
+    if(!this.scene){
+      this.x=Math.max(-W,Math.min(E-this.w,this.x))
+      this.y=Math.max(-H,Math.min(H-this.h,this.y))
+    }
     if(this.scene){
       // A forward-looking camera can be over water while the hero is on a bridge.
       const z=this.lens.cz
@@ -200,6 +229,7 @@ export class Renderer{
     this.camera(dt)
     const {night:dark,amber}=daylight(g.save.time)
     const low=g.save.low||this.reduced.matches
+    const ride=g.flight?.sample()
     const shake=low?0:g.shake*10
     if(this.scene&&dt>0&&shake){
       // Move the entire view together, including the terrain and shadows.
@@ -214,7 +244,7 @@ export class Renderer{
       const fade=new Set<Prop>()
       const visibleWild=g.starter||g.fight?[]:g.wild.filter(w=>!w.away&&dist(w,g.hero)<685)
       const nearbyWild=visibleWild.filter(w=>dist(w,g.hero)<128)
-      const members=[g.hero,...(g.fight?.fighters??(g.starter?[]:[g.pet,...nearbyWild]))].map(a=>this.at(a))
+      const members=ride&&ride.height>.28?[]:[g.hero,...(g.fight?.fighters??(g.starter?[]:[g.pet,...nearbyWild]))].map(a=>this.at(a))
       for(const a of g.world.blockers){
         if(Math.abs(a.x-g.hero.x)>800||Math.abs(a.y-g.hero.y)>820)continue
         const base=this.at(a)
@@ -222,7 +252,12 @@ export class Renderer{
         else this.blockers.push({x:base.x,y:base.y,w:a.w*.46*base.scale,h:a.h*base.scale})
       }
       const actors:(Point & {shock?:number})[]=[g.hero]
-      if(g.fight){
+      if(ride){
+        const shock=ride.time<ride.remaining?ride.time+.06:.12-ride.remaining
+        if(ride.height>.15)actors.length=0
+        if(!low&&shock>0&&shock<.42)actors.push({x:g.hero.x,y:g.hero.y,shock:shock/.42})
+        actors.push(...visibleWild)
+      }else if(g.fight){
         for(const fighter of g.fight.fighters)if(fighter.mon.hp)actors.push(fighter)
         if(!low)for(const e of g.effects){
           if(e.kind==='damage'&&e.age<.26&&(e.move||e.id===9||e.special))
@@ -232,7 +267,7 @@ export class Renderer{
         const pet={x:g.pet.x,y:g.pet.y,mon:g.party[0]}
         actors.push(pet,...visibleWild)
       }
-      this.scene.draw(this.lens,fade,g.save.low?this.w:this.width,g.save.low?this.h:this.height,t,g.save.low,actors,dark,amber)
+      this.scene.draw(this.lens,fade,g.save.low?this.w:this.width,g.save.low?this.h:this.height,t,g.save.low,actors,dark,amber,ride&&ride.height>.15?null:g.hero)
     }
     if(this.scene)p.translate(-x,-y)
     else p.translate(-x+shake*sin(t*70),-y+shake*cos(t*90))
@@ -408,7 +443,7 @@ export class Renderer{
       const {windup,recovery}=spellInfo[casting.spell]
       poseTime=.2*(casting.age<=windup?casting.age/windup:1+(casting.age-windup)/recovery)
     }
-    entity(h,-1,g.starter?Math.PI*.38:h.angle,casting?'attack':h.moving?'walk':'idle',poseTime,false,1.15,false,
+    if(!ride||ride.mount===0)entity(h,-1,g.starter?Math.PI*.38:h.angle,casting?'attack':h.moving?'walk':'idle',poseTime,false,1.15,false,
       casting?moves.indexOf(casting.spell) as 0|1|2|3:0)
     if(g.starter){
       for(let i=0;i<3;i++){
@@ -423,7 +458,8 @@ export class Renderer{
       }
     }else if(!g.fight){
       const pet=g.pet
-      entity(pet,g.party[0].id,pet.angle,pet.moving?'walk':'idle',t,evolved(g.party[0]),1.12)
+      const appear=ride?Math.max(0,1-ride.spread*2):1
+      if(appear)entity(pet,g.party[0].id,pet.angle,pet.moving?'walk':'idle',t,evolved(g.party[0]),1.12*appear,false,0,appear)
     }
     if(!g.starter&&!g.fight)for(let a of g.wild){
       if(a.away||!inView(a,85))continue
@@ -491,6 +527,7 @@ export class Renderer{
       glow(u,v,10*q.scale,p,'#ffe490',light*.8)
     }
     while(k<cast.length)cast[k++].draw()
+    if(ride&&g.flight)paintFlight(p,g,g.flight,ride,this.scene?this.lens:undefined,x,y,dark,amber,low)
     if(g.fight)for(let f of g.fight.fighters){
       if(!f.mon.hp)continue
       const q=this.at(f),u=0,v=0

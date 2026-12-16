@@ -1,3 +1,4 @@
+import {Flight,flightRange,landing} from './flight'
 import {signals,nextSignal,coastPacks,coastLoot,spire,mill,prize} from './coastStory'
 import {cs,sn,tilt,spans} from './depth'
 import {Follow,wander,type Roamer} from './motion'
@@ -6,10 +7,10 @@ import {defaultCharacter,loadCharacter,levelOf,perks,bonuses,type Character} fro
 import {newGear,gearPower,loadGear,awardGear,type Gear} from './gear'
 import {newQuests,loadQuests,active,ready,onVictory,claim,type QuestState} from './quests'
 import {keyboardHeading} from './direction'
-import { Battle,makeMon,stats,nameOf,awardXP,evolved,type Mon,type CombatEvent,type Fighter } from './combat'
+import { Battle,travelSkill,makeMon,stats,nameOf,awardXP,evolved,type Mon,type CombatEvent,type Fighter } from './combat'
 import { Sound } from './audio'
-import { World,dist,zone,river,width,type Point } from './world'
-import { route,nearby } from './navigation'
+import { World,dist,zone,zones,river,width,type Point } from './world'
+import { clear,route,nearby } from './navigation'
 import { sin,cos,random } from './pixels'
 export const starters=[1,0,2].map((id,i)=>({x:(i-1)*74,y:i===1?66:54,mon:makeMon(id)}))
 export const lighthouseDoor={x:spire.x,y:spire.y+19,name:'Visit the lighthouse',panel:'coast'}
@@ -66,6 +67,7 @@ export class Game{
   pending?:Point
   pickup?:number
   keeper?:Keeper
+  flight?:Flight
   tracking=false
   effects:Effect[]=[]
   shake=0
@@ -143,19 +145,45 @@ export class Game{
       this.wild.find(a=>a.group===w.group)===w?q.boss:undefined
   }
   get questReady(){return ready(this.save.quests)}
-  trackQuest(){
-    if(this.starter||this.fight)return
+  get questTarget(){
     const q=active(this.save.quests)
-    if(!q||this.questReady)return this.paneTo('quests')
+    if(!q||this.questReady)return
     const targets=this.wild.filter(w=>q.groups.includes(w.group)&&(!q.boss||this.boss(w)))
     const score=(w:Wild)=>dist(this.hero,w)+(w.away?5000:0)
-    const target=targets.sort((a,b)=>score(a)-score(b))[0]
-    if(!target)return
-    // A repeat hunt can start immediately when every relevant pack is resting.
-    if(target.away)for(const w of this.wild)if(w.group===target.group)w.away=0
+    return targets.sort((a,b)=>score(a)-score(b))[0]
+  }
+  get signalTarget(){
+    const node=signals[nextSignal(this.save.lights)]
+    return node?this.wild.find(w=>w.group===node.group)!:lighthouseDoor
+  }
+  carrier(target?:Point){
+    if(target&&dist(this.hero,target)>=flightRange)
+      return this.party.find(m=>m.hp>0&&travelSkill(m)==='Flight')
+  }
+  private travel(target:Point,destination:string){
+    const mount=this.carrier(target)
+    const end=mount&&landing(this.world,this.hero,target,'group' in target)
+    if(mount&&end){
+      this.persist()
+      this.flight=new Flight(this.hero,end,target,mount,destination)
+      this.paneTo()
+      this.sound.play('summon')
+      this.sound.play('call',mount.id,0,.24)
+      return
+    }
     this.paneTo()
     this.go(target,true)
     this.tracking=!!this.pending
+  }
+  trackQuest(){
+    if(this.starter||this.fight||this.flight)return
+    const q=active(this.save.quests)
+    if(!q||this.questReady)return this.paneTo('quests')
+    const target=this.questTarget
+    if(!target)return
+    // A repeat hunt can start immediately when every relevant pack is resting.
+    if(target.away)for(const w of this.wild)if(w.group===target.group)w.away=0
+    this.travel(target,zones[q.region])
   }
   private grantXP(xp:number){
     const old=this.level
@@ -174,9 +202,9 @@ export class Game{
     this.sound.play('xp');this.persist();this.paneTo('reward')
   }
   followSignal(){
-    if(this.starter||this.fight||this.save.lights===15)return
+    if(this.starter||this.fight||this.flight||this.save.lights===15)return
     const node=signals[nextSignal(this.save.lights)]
-    const target=node?this.wild.find(w=>w.group===node.group)!:lighthouseDoor
+    const target=this.signalTarget
     if(target===lighthouseDoor&&dist(this.hero,target)<49){
       const reward=awardGear(this.save.gear,this.save.character.job,prize.slot,prize.tier)
       this.save.lights=15
@@ -188,18 +216,17 @@ export class Game{
       return
     }
     if(node)for(const w of this.wild)if(w.group===node.group)w.away=0
-    this.paneTo()
-    this.go(target,true)
-    this.tracking=!!this.pending
+    this.travel(target,node?.name??'Lighthouse')
   }
   get area(){return zone(this.hero.x,this.hero.y)}
   persist(){
-    if(this.fight||!this.save.created)return
+    if(this.flight||this.fight||!this.save.created)return
     this.save.pos={x:this.hero.x,y:this.hero.y}
     this.save.defeated=[...new Set(this.wild.filter(w=>w.away>0).map(w=>w.group))]
     try{localStorage.setItem(saveKey,JSON.stringify(this.save))}catch{this.notify('Storage unavailable · progress is temporary')}
   }
   paneTo(name=''){
+    if(this.flight&&name)return
     this.pane=name;this.stop();this.render()
     if(name)this.sound.play('open')
   }
@@ -250,6 +277,7 @@ export class Game{
     return undefined
   }
   interact(obj?:Point){
+    if(this.flight)return
     if(this.pane==='encounter')return this.start()
     if(this.pane||this.fight)return
     if(this.starter)return this.choose()
@@ -270,6 +298,7 @@ export class Game{
   }
   destination?:Point & {since:number}
   go(to:Point,action=false){
+    if(this.flight)return
     // Changing destination mid-run should preserve the current stride.
     const speed=this.runSpeed
     this.stop()
@@ -329,7 +358,7 @@ export class Game{
         this.captureLog.push(nameOf(m)+' · +25 coins for a repeat link')
       }else{
         this.party.push({...m,hp:stats(m).hp})
-        this.captureLog.push(nameOf(m)+' joined your team')
+        this.captureLog.push(nameOf(m)+' joined your team'+(travelSkill(m)?' · Travel unlocked':''))
       }
       m.hp=0;this.notify(this.captureLog.at(-1)!);this.sound.play('capture',0,0,.29)
     }else if(this.fight.cast(spell,target)){
@@ -406,6 +435,45 @@ export class Game{
     if(outcome!=='flee')this.paneTo(win?'win':'lose')
     else this.render()
   }
+  private fly(f:Flight,dt:number){
+    const old=f.sample()
+    f.age+=dt
+    const pose=f.sample()
+    const {x,y,angle,remaining}=pose
+    Object.assign(this.hero,{x,y,angle})
+    if(Math.floor(old.cycle+.2)<Math.floor(pose.cycle+.2))this.sound.wing(pose.speed)
+    if(old.remaining>0&&remaining<=0){
+      this.resetPet()
+      // Let the leader alight on the open flank, facing the encounter.
+      // Keep an unobstructed walk back to the keeper after dismissal.
+      const away=Math.atan2(y-f.target.y,x-f.target.x)
+      let best=-Infinity
+      for(let i=0;i<16;i++){
+        const a=away+i*Math.PI/8
+        const point={x:x+46*cos(a),y:y+46*sin(a)}
+        if(!clear(this.world,this.hero,point))continue
+        let score=cos(a-away)*2+Math.abs(cs*cos(a)-sn*sin(a))
+        for(const w of this.wild)if(!w.away)score-=Math.max(0,60-dist(w,point))*.13
+        if(score>best){best=score;Object.assign(this.pet,point)}
+      }
+      this.pet.angle=Math.atan2(f.target.y-this.pet.y,f.target.x-this.pet.x)
+      this.sound.play('step')
+    }
+    // Wild packs still move below the rider. Hold the selected creature
+    // at its landing site. No ground contact, pickups or battles in transit.
+    for(const w of this.wild){
+      if(w.away>0){w.away=Math.max(0,w.away-dt);continue}
+      if(w===f.target){w.moving=false;w.speed=0;continue}
+      if(Math.abs(x-w.x)<760&&Math.abs(y-w.y)<680)
+        wander(w,this.hero,w.mon.id,this.world,dt,this.time)
+    }
+    if(f.age<f.duration)return
+    this.flight=undefined
+    Object.assign(this.hero,f.end,{angle:Math.atan2(f.target.y-y,f.target.x-x)})
+    this.grace=this.time+2
+    this.persist()
+    this.interact(f.target)
+  }
   update(dt:number){
     if(this.pane)return
     this.time+=dt
@@ -416,6 +484,7 @@ export class Game{
       const e=this.effects[i];e.age+=dt;if(e.age>e.life)this.effects.splice(i,1)
     }
     if(this.starter)return
+    if(this.flight)return this.fly(this.flight,dt)
     if(this.fight){
       this.keeper?.update(dt,this.hero,this.world,this.fight,this.release)
       this.fight.update(dt)
