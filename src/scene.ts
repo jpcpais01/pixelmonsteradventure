@@ -1,3 +1,6 @@
+import {lighthouse,windmill} from './sunspire'
+import {coastPlants} from './coast'
+import {signalTower} from './signal'
 import {windows} from './buildings'
 import {Skylight,skyShader} from './lighting'
 import {Grass} from './grass'
@@ -5,7 +8,7 @@ import {stall} from './market'
 import {pads,stream,waterShader} from './water'
 import {finishSurface,filterDetail,riverbanks,wildflowers} from './materials'
 import type {Quad} from './mesh'
-import {type World,type Prop,type Point,W,H,river,width} from './world'
+import {type World,type Prop,type Point,W,E,H,mapWidth,river,width} from './world'
 import {canvas,rect,random} from './pixels'
 import {cs,sn,focal,elevation,spans,type Lens} from './depth'
 import * as forest from './trees'
@@ -45,10 +48,12 @@ varying float haze;
 uniform sampler2D atlas;
 uniform vec2 sharpness;
 void main(){
- const vec2 texels=vec2(${W*2}.0,${H*2}.0);
+ const vec2 texels=vec2(${mapWidth}.0,${H*2}.0);
  vec2 beyond=(abs(uv-.5)-.5)*texels;
  float rim=smoothstep(176.,420.,max(beyond.x,beyond.y));
  vec2 p=(1.-abs(1.-abs(uv)))*texels+.5;
+ // Fold only the last strip of deep water beyond the eastern atlas.
+ if(uv.x>1.)p.x=texels.x-abs(mod((uv.x-1.)*texels.x+48.,96.)-48.)-.5;
  vec2 samplePosition=floor(p)+clamp((fract(p)-.5)*sharpness,-.5,.5);
  vec3 c=texture2D(atlas,samplePosition/texels).rgb;
  gl_FragColor=vec4(mix(skyLight(mix(c*shade,vec3(.59,.77,.82),haze),1.),vec3(.36,.52,.52)*(1.-.72*sky.x),rim),1.);
@@ -111,6 +116,7 @@ export class Scene{
   alpha:WebGLUniformLocation
   focus:WebGLUniformLocation
   size:WebGLUniformLocation
+  private maxTexture:number
   private ground:WebGLProgram
   private groundFocus:WebGLUniformLocation
   private groundSize:WebGLUniformLocation
@@ -126,6 +132,7 @@ export class Scene{
   constructor(world:World){
     const gl=this.surface.getContext('webgl',{antialias:false,alpha:false,depth:true,preserveDrawingBuffer:true,powerPreference:'low-power'})
     if(!gl)throw Error('WebGL unavailable')
+    this.maxTexture=gl.getParameter(gl.MAX_TEXTURE_SIZE)
     this.gl=gl
     this.lighting=new Skylight(gl)
     const compile=(fragment:string,vert=vertex)=>{
@@ -186,7 +193,12 @@ export class Scene{
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,material!=='water')
     const paint=material==='detail'?filterDetail(img):
       material==='surface'||material==='foliage'?finishSurface(img,material==='foliage'):img
-    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,paint)
+    if(paint.width>this.maxTexture){
+      const compact=canvas(this.maxTexture,paint.height)
+      compact.imageSmoothingEnabled=true
+      compact.drawImage(paint,0,0,this.maxTexture,paint.height)
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,compact.canvas)
+    }else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,paint)
     const glass=windows.get(img)
     if(glass){
       const mask=gl.createTexture()!
@@ -216,23 +228,23 @@ export class Scene{
       }
       return section
     }
-    const ground=canvas(W*2,H*2)
+    const ground=canvas(mapWidth,H*2)
     ground.drawImage(world.p.canvas,0,0)
     ground.globalAlpha=.73;ground.drawImage(world.light,0,0);ground.globalAlpha=1
     this.grass=new Grass(gl,world,ground,compile)
     gl.bindBuffer(gl.ARRAY_BUFFER,this.buffer)
     const section=emit(ground.canvas,'ground')
-    const grid=12,nx=250,ny=200
+    const grid=12,nx=320,ny=200
     const v=new Float32Array((nx+1)*(ny+1)*6)
     const indices=new Uint16Array(nx*ny*6)
     const mirror=(u:number,limit:number)=>u>limit?2*limit-u:u< -limit?-2*limit-u:u
     for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){
-      const x=(i-nx/2)*grid,y=(j-ny/2)*grid
-      const u=mirror(x,W),w=mirror(y,H),z=elevation(u,w)
+      const x=(i-125)*grid,y=(j-ny/2)*grid
+      const u=x>E?E:x< -W?-2*W-x:x,w=mirror(y,H),z=elevation(u,w)
       const slope=(elevation(u+5,w+5)-z)/15
-      const edge=Math.max(Math.abs(x)-W,Math.abs(y)-H,0)
+      const edge=Math.max(-x-W,Math.abs(y)-H,0)
       const light=Math.max(.56,Math.min(1.23,1+slope*.65))-Math.min(.5,edge/220)
-      v.set([x,y,z+edge*.22,(x+W)/(2*W),(y+H)/(2*H),light],(j*(nx+1)+i)*6)
+      v.set([x,y,z+edge*.22,(x+W)/mapWidth,(y+H)/(2*H),light],(j*(nx+1)+i)*6)
     }
     // Indexed patches share vertices. Reject off-screen patches before drawing.
     for(let y=0;y<ny;y+=10)for(let x=0;x<nx;x+=10){
@@ -266,13 +278,16 @@ export class Scene{
       sec.count+=6
     }
     detailing=true
-    riverbanks(quad);wildflowers(quad);pads(quad)
+    riverbanks(quad);wildflowers(quad);pads(quad);coastPlants(quad,elevation)
     detailing=false
     for(let a of spans){ox=a.x;oy=a.y;oz=0;structures.bridge(quad)}
     const treeCache=new Map<Img,Parameters<Quad>[]>()
     for(const a of world.props){
       if(a.kind==='rail')continue
       prop=a;ox=a.x;oy=a.y;oz=elevation(ox,oy);scale=a.w/a.img.width
+      if(a.kind==='windmill'){windmill(quad);continue}
+      if(a.kind==='lighthouse'){lighthouse(quad);continue}
+      if(a.kind==='signal'){signalTower(quad,a.img);continue}
       if(a.kind==='stall'){stall(quad);continue}
       if(a.kind==='ruin'){structures.pillar(a.x*a.x+a.y*a.y,a.img.height-18,a.y<0,quad);continue}
       if(a.kind==='house'){houses.architecture(a.x===11?1:a.x===-174?0:2,quad);continue}
@@ -302,15 +317,15 @@ export class Scene{
       for(let row=0;row<5;row++){
         const edge=row*64+25
         const distant=(x:number,y:number)=>{
-          const u=mirror(x,W),v=mirror(y,H)
+          const u=x>E?E:x< -W?-2*W-x:x,v=mirror(y,H)
           ox=x;oy=y;oz=elevation(u,v)+edge*.22-15
           scale=.86+rand()*.56
           quad(spruce,[[-w,-h*.23,h],[w,-h*.23,h],[w,0,-12],[-w,0,-12]],undefined,.65-row*.085)
         }
-        for(let x=-W-280;x<W+280;x+=52+rand()*22)distant(x,-H-edge-rand()*54)
+        for(let x=-W-280;x<1510;x+=52+rand()*22)distant(x,-H-edge-rand()*54)
         for(let y=-H;y<H;y+=64+rand()*30){
           distant(-W-edge-rand()*52,y)
-          distant(W+edge+rand()*52,y)
+
         }
       }
     }

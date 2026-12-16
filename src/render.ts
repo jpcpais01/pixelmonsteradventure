@@ -1,3 +1,5 @@
+import {coastalAir} from './coastFX'
+import {drawSails} from './sunspire'
 import {daylight,sun,beacons,paintCastShadows} from './lighting'
 import type {Gear} from './gear'
 import {ambience} from './nature'
@@ -14,7 +16,7 @@ import type {Prop} from './world'
 import {impact} from './impact'
 import {projectile} from './attacks'
 import {Game,starters,type Effect} from './game'
-import {H,W,river,width,road,dist,type Point} from './world'
+import {H,W,E,river,width,road,dist,type Point} from './world'
 import {sprite,strideLength} from './sprites'
 import {moves,spellInfo} from './keeper'
 import {bossAura} from './bossArt'
@@ -134,12 +136,24 @@ export class Renderer{
       const offset=g.starter?(innerHeight<680?19:2):g.fight?-44:11
       x+=sn*offset;y+=cs*offset
     }
+    if(!this.close&&!g.fight&&x>850){
+      // Look up as the tower or the mill comes into view. Keep the keeper
+      // clear of the lower HUD, even on a short landscape display.
+      const rise=(u:number,v:number,range:number)=>{
+        const t=Math.max(0,1-Math.hypot(x-u,y-v)/range)
+        return t*t*(3-2*t)
+      }
+      const lift=Math.min(195,this.h*.418)*rise(1540,-52,315)+Math.min(96,this.h*.19)*rise(1190,294,214)
+      y-=lift
+      if(this.scene)x-=lift*sn
+    }
     if(dt===0)return
     // Give the squad room near the boundary. The 3D terrain continues
     // beyond the playable area, the canvas fallback ends at the map edge.
     const insetX=this.scene&&g.fight?Math.min(150,this.w/2):this.w/2
     const insetY=this.scene&&g.fight?Math.min(118,this.h/2):this.h/2
-    const tx=Math.max(insetX-W,Math.min(W-insetX,x))-this.w/2
+    const coastInset=this.scene?Math.min(180,insetX):insetX
+    const tx=Math.max(insetX-W,Math.min(E-coastInset,x))-this.w/2
     const ty=Math.max(insetY-H,Math.min(H-insetY,y))-this.h/2
     const tz=floor(g.hero.x,g.hero.y)
     // Integrate an exponentially damped camera over a linearly moving
@@ -198,7 +212,7 @@ export class Renderer{
       const nearbyWild=visibleWild.filter(w=>dist(w,g.hero)<128)
       const members=[g.hero,...(g.fight?.fighters??(g.starter?[]:[g.pet,...nearbyWild]))].map(a=>this.at(a))
       for(let a of g.world.props){
-        if(!['tree','cherry','house','ruin','stall'].includes(a.kind))continue
+        if(!['tree','cherry','house','ruin','stall','signal','lighthouse','windmill'].includes(a.kind))continue
         if(Math.abs(a.x-g.hero.x)>800||Math.abs(a.y-g.hero.y)>820)continue
         const base=this.at(a)
         if(members.some(m=>m.y<base.y-2&&m.y>base.y-a.h*base.scale-15&&Math.abs(m.x-base.x)<a.w*base.scale*.48))fade.add(a)
@@ -208,7 +222,7 @@ export class Renderer{
       if(g.fight){
         for(const fighter of g.fight.fighters)if(fighter.mon.hp)actors.push(fighter)
         if(!low)for(const e of g.effects){
-          if(e.kind==='damage'&&e.age<.26&&(e.move||e.id===6||e.special))
+          if(e.kind==='damage'&&e.age<.26&&(e.move||e.id===9||e.special))
             actors.push({...e.target,shock:e.age/.26})
         }
       }else if(!g.starter){
@@ -220,6 +234,7 @@ export class Renderer{
     if(this.scene)p.translate(-x,-y)
     else p.translate(-x+shake*sin(t*70),-y+shake*cos(t*90))
     if(!this.scene)p.drawImage(g.world.p.canvas,-W,-H)
+    if(x+this.w>830)coastalAir(p,g,this.scene?this.lens:undefined,x,y,t,dark,low)
     const visibility=(obj:Point,hidden:boolean)=>{
       const target=hidden?0:1,alpha=this.occlusion.get(obj)??target
       const next=alpha+Math.sign(target-alpha)*Math.min(Math.abs(target-alpha),dt*6)
@@ -309,14 +324,14 @@ export class Renderer{
         const distance='distance' in a?Number(a.distance):0
         let run=this.gait.get(actor)
         if(!run){
-          run={x:a.x,y:a.y,distance,cycles:id===3||id===4?time%1:0,angle:NaN}
+          run={x:a.x,y:a.y,distance,cycles:id===3||id===4||id===8?time%1:0,angle:NaN}
           this.gait.set(actor,run)
         }
         // Grounded feet use actual travel. Wings keep beating while hovering.
-        const flight=id===3?18:id===4?26:0
+        const flight=id===3?18:id===4?26:id===8?16:0
         const travel='distance' in a?distance-run.distance:dist(run,a)
         const advance=state==='walk'?travel/(scale*strideLength(id,evo)):0
-        const minimum=state==='walk'?(id===3?1.65:2.3):flight/16
+        const minimum=state==='walk'?(id===3?1.65:id===8?1.4:2.3):flight/16
         run.cycles+=flight?Math.max(dt*minimum,advance):advance
         run.x=a.x;run.y=a.y;run.distance=distance
         if(state==='walk')time=run.cycles
@@ -341,8 +356,8 @@ export class Renderer{
       const occlusion=this.scene?.lighting.shade(origin.x,origin.y,footZ+16)??0
       const shade=occlusion+((this.shade.get(actor)??occlusion)-occlusion)*Math.exp(-dt*13)
       this.shade.set(actor,shade)
-      const airborne=id===3||id===4
-      const radius=(id===-1?9:id===5?15:id===4?10:id===3?12:11)*scale
+      const airborne=id===3||id===4||id===8
+      const radius=(id===-1||id===6?9:id===5||id===7?15:id===4?10:id===3?12:11)*scale
       let warm=0
       if(dark)for(const b of this.lights){
         const dx=b.x-origin.x,dy=b.y-origin.y
@@ -454,10 +469,14 @@ export class Renderer{
       if(this.scene)continue
       if(a.x+a.w/2<x||a.x-a.w/2>x+this.w||a.y<y||a.y-a.h>y+this.h)continue
       while(k<cast.length&&cast[k].y<a.y)cast[k++].draw()
-      const faded=(a.kind==='tree'||a.kind==='cherry'||a.kind==='house'||a.kind==='stall')&&
+      const faded=(a.kind==='tree'||a.kind==='cherry'||a.kind==='house'||a.kind==='stall'||a.kind==='signal'||a.kind==='lighthouse'||a.kind==='windmill')&&
         (h.y<a.y&&h.y>a.y-a.h-4&&Math.abs(h.x-a.x)<a.w*.47||(!g.starter&&!g.fight&&g.wild.some(w=>!w.away&&w.y<a.y&&w.y>a.y-a.h+4&&Math.abs(w.x-a.x)<a.w*.41&&dist(w,h)<185))||g.fight?.fighters.some(f=>f.y<a.y&&f.y>a.y-a.h&&Math.abs(f.x-a.x)<a.w*.48))
       if(faded)p.globalAlpha=.23
       p.drawImage(a.img,round(a.x-a.w/2),a.y-a.h,a.w,a.h)
+      if(a.kind==='windmill'){
+        p.save();p.translate(a.x,a.y);drawSails(p,low?0:t,undefined,dark);p.restore()
+      }
+      if(a.kind==='lighthouse'||a.kind==='signal')coastalAir(p,g,undefined,x,y,t,dark,low,a)
       p.globalAlpha=1
       if(a.kind==='lamp')glow(a.x+6,a.y-43,21,p,'#ffb736',.34+.055*sin(t*7))
     }

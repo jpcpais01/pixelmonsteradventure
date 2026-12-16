@@ -8,7 +8,7 @@ try{
   await page.route('**/src/main.ts*',r=>r.fulfill({contentType:'text/javascript',body:''}))
   await page.goto(process.env.DEV_URL||'http://localhost:3000')
   const result=await page.evaluate(async()=>{
-    const {projectile}=await import('/src/attacks.ts')
+    const {projectile,attackFrame}=await import('/src/attacks.ts')
     const {impact}=await import('/src/impact.ts')
     const c=document.createElement('canvas')
     c.width=c.height=320
@@ -25,14 +25,32 @@ try{
       if(!pixels.some(n=>n>>>24))errors.push({e,stage,error:'Empty frame'})
       frames++
     }
-    for(let i=0;i<16;i++)for(let k=0;k<20;k++){
+    // Every Sunspire keyframe needs a unique silhouette in each direction,
+    // including the two keeper attacks that moved to the end of the atlas.
+    const seen=new Set()
+    for(let id=6;id<=10;id++)for(let move=0;move<(id<9?3:1);move++){
+      for(let i=0;i<16;i++)for(let f=0;f<8;f++){
+        const art=attackFrame(id,i,f,move!==0,move)
+        const rgba=art.getContext('2d').getImageData(0,0,art.width,art.height)
+        let hash=0
+        for(const v of new Uint32Array(rgba.data.buffer))hash=Math.imul(hash^v,16777619)>>>0
+        if(!hash||seen.has(hash))errors.push({id,move,i,f,error:'Blank or duplicate directional frame'})
+        seen.add(hash)
+        frames++
+      }
+    }
+    for(let i=0;i<16;i++)for(let k=0;k<29;k++){
       const a=i*Math.PI/8
       const e={source:{x:160,y:170},caster:{x:162,y:170},
         target:{x:160+78*Math.cos(a),y:170+78*Math.sin(a)},scale:1.15,targetScale:1.28,
-        id:Math.floor(k/3),move:k%3,special:k%3>0,kind:k===19?'link':k===18?'bolt':'attack',life:.45}
+        id:k<27?Math.floor(k/3):k-18,move:k<27?k%3:0,special:k<27&&k%3>0,kind:k===28?'link':k===27?'bolt':'attack',life:.45}
       for(const t of [.18,.55,.91]){
         e.age=e.life*t
         check(e,'flight',()=>projectile(p,e))
+      }
+      if(k===20||k===7){
+        const branch={...e,life:k===20?.18:.25,age:.08}
+        check(branch,'fork',()=>projectile(p,branch))
       }
       if(e.kind==='link')continue
       e.age=.105

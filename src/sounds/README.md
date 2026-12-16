@@ -1,1 +1,3 @@
-MP3 masters in this directory are bundled into the offline game by Vite. File names match the cue IDs in `scripts/soundtrack.mjs`. See the root README for generation and import. Never put API keys or .env files in this directory.
+MP3 masters in this directory are bundled into the offline game by Vite. Original file names match the 40 cue IDs in `scripts/soundtrack.mjs`. See the root README for generation and import. Never put API keys or .env files in this directory.
+
+Sunspire Coast uses local remixes of the existing recordings, synthesized tones and filtered noise. The 16 new files have no provider requests. `sunspire` combines wind and gulls, while `surf` fades in separately near the shore. `beacon` and `lighthouse` share a rising bell motif. For species 6–8, `call-N` is the greeting, `attack-N` is the basic attack and `attack-N-1` and `attack-N-2` are the two specials. Contact falls 0.30, 0.50 and 0.65 seconds into the three attacks respectively.

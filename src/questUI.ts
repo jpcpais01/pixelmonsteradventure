@@ -1,7 +1,8 @@
-import type {Game} from './game'
+import {signals,nextSignal,signalCount,prize,coastPacks} from './coastStory'
+import {type Game,lighthouseDoor} from './game'
 import {active,campaign,quests,ready} from './quests'
 import {itemName,qualities,slots} from './gear'
-import {zones} from './world'
+import {dist,zones} from './world'
 import './quests.css'
 
 const pic=(name:string)=>`<i data-pic="${name}" aria-hidden="true"></i>`
@@ -9,6 +10,15 @@ const needle='<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"
 const check='<svg width="17" height="17" viewBox="0 0 16 16" aria-hidden="true"><path d="m2 8 4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>'
 
 export function tracker(g:Game):string{
+  if(g.area===5&&g.save.lights!==15&&!g.questReady){
+    const lit=g.save.lights,node=signals[nextSignal(lit)]
+    return `<div class="qTracker frame" role="group" aria-label="Sunspire Coast">
+      <button class="qScroll" data-do="coast" title="Beacon quest" aria-label="Open beacon quest">${pic('scroll')}</button>
+      <button class="qTrack" data-do="${node?'followSignal':'coast'}" title="${node?'Travel to '+node.name:'Restore the lighthouse'}">
+        <strong>The Last Light</strong><span class="qMark">${needle}</span>
+        <span class="qGoal">${node?.name??'Lighthouse'}</span><small>${signalCount(lit)}/3</small>
+      </button></div>`
+  }
   const state=g.save.quests,q=active(state)
   if(!q)return `<button class="qTracker frame qEnd" data-do="quests" title="Quest log">${pic('scroll')} Quest log ${check}</button>`
   const done=ready(state)
@@ -64,6 +74,35 @@ export function questPanel(g:Game,archive=false,reading?:number):string{
           <div class="qPurse">${pic('coin')}${q.coins}<span>+${q.xp} XP</span></div></div></div>
         <button class="primary" data-do="${done?'claimQuest':'trackQuest'}">${done?'Claim rewards':'Travel to target'}${done?check:needle}</button>
       </footer>`}
+    </div>
+  </section>`
+}
+
+export function coastPanel(g:Game){
+  const lit=g.save.lights,done=lit===15,here=dist(g.hero,lighthouseDoor)<49
+  const node=signals[nextSignal(lit)],light=!node&&here
+  const reward=itemName(g.save.character.job,prize.slot,prize.tier)
+  const story=done?'Each night the lighthouse sweeps the strait. The fishing boats have begun sailing home again.':
+    node?'A storm scattered the lighthouse fire into three beacons. Defeat or link with the creatures guarding each flame to rekindle it.':
+    'Three flames burn along the coast. Carry their light to the lantern room before the fleet sails home.'
+  return `<section class="panel frame questLog" role="dialog" aria-modal="true" aria-label="The Last Light">${close}
+    <div class="qBanner">
+      <div class="qArt" data-chapter="16"></div>
+      <button data-do="quests" class="qIndex">${pic('book')} Story</button>
+      <div class="qHeading"><small>Sunspire Coast &nbsp;·&nbsp; ${done?'Completed':'Side quest'}</small><h2>The Last Light</h2></div>
+    </div>
+    <div class="qPage">
+      <p class="qStory">${story}</p>
+      <div class="qObjective ${node?'':'qDone'}"><span class="qSigil">${node?needle:check}</span>
+        <div><strong>${node?'Light the beacon at '+node.name:done?'Lighthouse restored':light?'Rekindle the lantern':'Visit the lighthouse'}</strong>
+        <small>${node?'Guardians · Lv. '+coastPacks.find(a=>a[0]===node.group)![3]:'Sunspire Coast'}</small></div>
+        <b>${signalCount(lit)} <span>/</span> 3</b>
+        <span class="qProgress" style="width:${100*signalCount(lit)/3}%"></span></div>
+      <footer>
+        <div class="qRewards"><span class="qGear tier3">${pic('capePrize')}</span>
+          <div><strong>${reward}</strong><div class="qPurse">${pic('coin')}${prize.coins}<span>+${prize.xp} XP</span></div></div></div>
+        <button class="primary" data-do="${done?'close':'followSignal'}">${done?'Explore':light?'Light the tower':'Travel to target'}${done?check:needle}</button>
+      </footer>
     </div>
   </section>`
 }

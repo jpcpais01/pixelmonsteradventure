@@ -5,23 +5,31 @@ import {canvas,random,round,rect,oval,line,sin,cos,type Ctx} from './pixels'
 import {tree} from './trees'
 import {building} from './buildings'
 import {deck,fence,lamp,shrub,sign,stone} from './props'
-export const W=1000,H=720
+import {W,H,mapWidth,limits,E} from './bounds'
+import {shore,paintCoast,coastRoad,coastCliff,lavender} from './coast'
+import {mill,spire,signals} from './coastStory'
+import {towerStamp} from './sunspire'
+import {signalStamp} from './signal'
+export {W,H,mapWidth,limits,E}
 export type Point={x:number,y:number}
 export const dist=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y)
-export const limits=[900,620]
+
 const {min,max,abs}=Math
-export const zones=['Willowbrook','Amberwood','Starfall Ridge','Bloomfen','Mistwater Bend']
+export const zones=['Willowbrook','Amberwood','Starfall Ridge','Bloomfen','Mistwater Bend','Sunspire Coast']
 export function zone(x:number,y:number){
-  return x < -420?1:y< -290?2:x>320?3:y>245?4:0
+  return x>900?5:x < -420?1:y< -290?2:x>320?3:y>245?4:0
 }
 export function river(y:number){
   return 246+sin(y/104)*40+sin(y/38)*9+sin(y/11)*3
 }
 export function width(y:number){return 48+sin(y/22)*4+max(0,1-abs(y-519)/115)*79}
-export function water(x:number,y:number){return abs(x-river(y))<width(y)+4}
+export function water(x:number,y:number){return x>1500?x>=shore(y):abs(x-river(y))<width(y)+4}
 const pathX=(y:number)=>y>0?sin(y/60)*31: -79*(1-Math.exp(y/36))+min(0,y+170)*.22
 const pathY=(x:number)=>sin(x/62)*min(19,abs(x-246)*.13)+8
 export function road(x:number,y:number){
+  return x>=840?coastRoad(x,y):oldRoad(x,y)
+}
+function oldRoad(x:number,y:number){
   return min(abs(y-pathY(x))-26,abs(x-pathX(y))-(y>0?21:15),
     max(-y-88,y-12,abs(x+174)-19),max(-y-132,y-27,abs(x-12)-28),
     Math.hypot(x*.69,y*.92)-55,abs(y-399)-16,abs(x-600+sin(y/58)*37)-15)
@@ -158,23 +166,27 @@ function terrain(p:Ctx){
       if(rand()<.4){oval(p,'#ff6fb7',x,y-3,3,2);rect(p,'#ffdeb9',x-2,y-5,3)}
     }
   }
-
+  paintCoast(p)
 }
 export type Prop=Point&{img:HTMLCanvasElement,w:number,h:number,kind:string,species?:number}
 export class World{
-  p=canvas(2*W,2*H)
+  p=canvas(mapWidth,2*H)
   light=lightMap()
   props:Prop[]=[]
-  solid=new Uint8Array(2*W*2*H)
-  walkable=(x:number,y:number)=> abs(x)<=900&&abs(y)<=620&&!this.solid[(round(y)+H)*2*W+round(x)+W]
+  solid=new Uint8Array(mapWidth*2*H)
+  walkable=(x:number,y:number)=> x>=-limits[0]&&x<=limits[2]&&abs(y)<=limits[1]&&!this.solid[(round(y)+H)*mapWidth+round(x)+W]
   constructor(){
     const p=this.p,s=random(781)
     terrain(p)
     const solid=(x:number,y:number,w:number,h:number)=>{
       for(let j=max(-H,round(y));j<min(H,y+h);j++)
-        this.solid.fill(1,(j+H)*2*W+max(0,W+round(x)),(j+H)*2*W+min(W*2,W+round(x+w)))
+        this.solid.fill(1,(j+H)*mapWidth+max(0,W+round(x)),(j+H)*mapWidth+min(mapWidth,W+round(x+w)))
     }
     for(let y=-H;y<H;y++)if(abs(y-6)>19&&abs(y-399)>19)solid(river(y)-width(y)-7,y,width(y)*2+14,1)
+    for(let y=-H;y<H;y++){
+      const x=round(shore(y)-11-coastCliff(y)*12)
+      solid(x,y,E-x,1)
+    }
     const add=(img:HTMLCanvasElement,x:number,y:number,w:number,h:number,kind='',scale=1)=>{
       const pw=round(img.width*scale),ph=round(img.height*scale)
       this.props.push({img,x,y,w:pw,h:ph,kind})
@@ -197,12 +209,14 @@ export class World{
     add(lamp(),163,-17,9,9,'lamp');add(lamp(),333,40,9,9,'lamp');add(lamp(),-308,-17,9,9,'lamp')
     for(let [x,y] of [[161,7],[round(river(399))-85,399]]){
       this.props.push({x:x+85,y:y+37,w:171,h:26,img:fence(6,true),kind:'rail'})
-      for(let j=y-18;j<=y+18;j++)this.solid.fill(0,(j+H)*2*W+W+x,(j+H)*2*W+W+x+170)
+      for(let j=y-18;j<=y+18;j++)this.solid.fill(0,(j+H)*mapWidth+W+x,(j+H)*mapWidth+W+x+170)
     }
     const trees=[0,1,2,3].map(k=>[1,2,3].map(i=>tree(k,99321*i+123)))
     const bushes=[0,1,2].map(k=>[1,2,3].map(i=>shrub(i*1381,k)))
     const grow=(x:number,y:number,k:number,scale:number)=>{
       const img=trees[k][Math.floor(s()*3)]
+      // Keep old random draws while reopening the eastern boundary.
+      if(x>830&&road(x,y)<25)return
       add(img,x,y,28*scale,23*scale,k===1?'cherry':'tree',scale)
       this.props[this.props.length-1].species=k
     }
@@ -228,7 +242,7 @@ export class World{
     for(let [x,y] of [[-274,-40],[-235,-34],[-102,-39],[100,-43],[160,-51],[-295,110],[-236,145],[-324,89],[109,178]])bush(x,y)
     for(let i=0;i<520;i++){
       const x=round(s()*2*W-W),y=round(s()*2*H-H)
-      if(abs(x)<386&&y> -260&&y<240||road(x,y)<34||abs(x-river(y))<width(y)+15)continue
+      if(abs(x)<386&&y> -260&&y<240||oldRoad(x,y)<34||abs(x-river(y))<width(y)+15)continue
       if(this.props.some(a=>abs(a.x-x)<(a.kind==='house'?136:52)&&abs(a.y-y)<50))continue
       if(i<265){
         // Keep the original blossom roll, including which sites consume it.
@@ -250,6 +264,19 @@ export class World{
     for(let [x,y,h] of [[-361,-422,78],[-212,-409,42],[-231,-483,75],[-344,-514,29],[568,-416,90],[660,-414,55],[667,-512,92],[576,-511,38],[-659,397,66],[-597,430,45],[-559,352,28],[451,339,51],[509,329,75],[415,272,32],[770,-271,66]]){
       ruinFooting(p,x,y)
       add(pillar(x*x+y*y,h,y<0),x,y,36,19,'ruin')
+    }
+    add(towerStamp('windmill'),mill.x,mill.y,130,130,'windmill')
+    add(towerStamp('lighthouse'),spire.x,spire.y,96,96,'lighthouse')
+    for(const node of signals)add(signalStamp(node.color),node.x,node.y,45,33,'signal')
+    for(const [x,y] of [[936,-22],[1134,272],[1264,229],[1474,-87],[1606,-110]])add(lamp(),x,y,9,9,'lamp')
+    for(const [x,y,n] of [[1014,38,3],[1199,307,4],[1314,212,3],[1568,-220,3],[1294,-297,3]])rail(x,y,n)
+    for(let i=0;i<320;i++){
+      const x=round(944+s()*751),y=round(s()*1412-706)
+      if(x>shore(y)-74||road(x,y)<35||lavender(x,y)>.26)continue
+      if(this.props.some(a=>abs(a.x-x)<(a.kind==='windmill'||a.kind==='lighthouse'?138:56)&&abs(a.y-y)<(a.kind==='windmill'||a.kind==='lighthouse'?185:60)))continue
+      if(i<123)grow(x,y,y< -398?2:s()<.18?1:0,.68+s()*.38)
+      else if(i<238)bush(x,y)
+      else add(stone(i,round(10+s()*13)),x,y,19,13)
     }
     this.props.sort((a,b)=>a.y-b.y)
   }

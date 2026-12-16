@@ -1,9 +1,9 @@
-import {dist,type Point,type World} from './world'
+import {limits,dist,type Point,type World} from './world'
 
 // Find the nearest reachable point to a tap, even if the tap lands on scenery.
-const cell=8,cols=225,rows=155
+const cell=8,north=Math.floor(limits[1]/cell),west=Math.floor(limits[0]/cell),east=Math.floor(limits[2]/cell),cols=west+east+1,rows=north*2+1
 const clamp=(n:number,m:number)=>Math.max(-m,Math.min(m,Math.round(n)))
-const index=(x:number,y:number)=>(clamp(y/cell,77)+77)*cols+clamp(x/cell,112)+112
+const index=(x:number,y:number)=>(clamp(y/cell,north)+north)*cols+Math.max(-west,Math.min(east,Math.round(x/cell)))+west
 export function clear(world:World,a:Point,b:Point){
   const steps=Math.ceil(dist(a,b)/2)
   for(let i=1;i<=steps;i++){
@@ -11,7 +11,7 @@ export function clear(world:World,a:Point,b:Point){
   }
   return true
 }
-const point=(i:number)=>({x:(i%cols-112)*cell,y:(Math.floor(i/cols)-77)*cell})
+const point=(i:number)=>({x:(i%cols-west)*cell,y:(Math.floor(i/cols)-north)*cell})
 export function route(world:World,from:Point,to:Point){
   if(clear(world,from,to))return [to]
   const path:Point[]=[]
@@ -27,7 +27,7 @@ export function route(world:World,from:Point,to:Point){
       const next=a+delta
       if(prev[next]!==-1)continue
       const pt=point(next)
-      if(Math.abs(pt.x-p.x)>cell||!world.walkable(pt.x,pt.y)||!world.walkable((p.x+pt.x)/2,(p.y+pt.y)/2))continue
+      if(Math.abs(pt.x-p.x)>cell||!world.walkable(pt.x,pt.y)||!clear(world,p,pt))continue
       q[last++]=next;prev[next]=a
     }
   }

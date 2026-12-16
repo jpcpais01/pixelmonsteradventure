@@ -1,11 +1,14 @@
+import {shore,lavender} from './coast'
+import {signals} from './coastStory'
+import {drawSails} from './sunspire'
 import {spans} from './depth'
 import type {Game} from './game'
 import {canvas,line,oval,random,rect,round,type Ctx} from './pixels'
-import {H,W,limits,river,road,width,type World} from './world'
+import {H,W,mapWidth,limits,river,road,width,type World} from './world'
 
 // One chart pixel covers four world units. The compass and the travel screen
 // share this immutable layer, so moving only costs a blit and a few markers.
-const scale=4, cols=W*2/scale, rows=H*2/scale, size=168
+const scale=4, cols=mapWidth/scale, rows=H*2/scale, size=168
 const mx=(x:number)=>round((x+W)/scale)
 const my=(y:number)=>round((y+H)/scale)
 const {abs,min,max,sin,cos}=Math
@@ -16,6 +19,7 @@ const meadow=colors([0x6a924f,0x82aa51,0x97b956,0xa9c660,0xb7d270,0xc6d775])
 const ridge=colors([0x457760,0x548460,0x619c71,0x79aa75,0x88b782,0x9ec68c])
 const autumn=colors([0x936633,0xb87c39,0xce953f,0xdda545,0xe8b84d,0xf6c868])
 const water=colors([0xa3ead2,0x5bcfbc,0x39b6b8,0x259ba8,0x20839e,0x166f95])
+const coast=colors([0x748747,0x90a349,0xaab357,0xbcc961,0xdcdc80,0xffe6a8])
 const trail=colors([0x99713e,0xca9554,0xe2af69,0xf3cb83,0xffdd94])
 const wood=['#1b4539','#266442','#338345','#589d42','#8bc443','#c6df60']
 const blossom=['#5f3541','#963f68','#c45376','#ed8092','#ffa99b','#ffd9b2']
@@ -93,9 +97,11 @@ function chart(world:World){
     for(let i=0;i<cols;i++){
       const x=i*scale-W,bank=r-abs(x-mid)
       const n=sin((i+j)/9)+sin(i/6-j/8)+cos(j/5)+2*rand()-1
-      const palette=x+n*8< -420?autumn:y+n*9< -290?ridge:meadow
+      const palette=x+n*9>900?coast:x+n*8< -420?autumn:y+n*9< -290?ridge:meadow
       let c=palette[min(5,max(0,round(2.5+n*.93)))]
-      if(bank>=0)c=water[min(5,max(0,round(bank/8+n*.4)))]
+      if(x>1500&&x>shore(y)-14)c=x<shore(y)?coast[5]:water[min(5,max(0,round((x-shore(y))/23+n*.32)))]
+      else if(x>900&&lavender(x,y)>.4&&sin((x+y*2)*.22)>-.3)c=0xffbc8b9b
+      else if(bank>=0)c=water[min(5,max(0,round(bank/8+n*.4)))]
       else if(bank> -7)c=ridge[0]
       else{
         const d=road(x,y)+n
@@ -125,6 +131,12 @@ function chart(world:World){
     switch(a.kind){
       case 'tree':case 'cherry': tree(p,x,y,max(6,round(a.w/16)),leaves);break
       case 'bush':oval(p,leaves[1],x,y-1,4,3);oval(p,leaves[4],x-1,y-2,3,2);break
+      case 'lighthouse':case 'windmill':
+        p.save();p.translate(x,y);p.scale(.2,.2)
+        p.drawImage(a.img,-a.w/2,-a.h,a.w,a.h)
+        if(a.kind==='windmill')drawSails(p,0)
+        p.restore()
+        break
       case 'stall':
         rect(p,'#562d21',x-6,y-5,13,7)
         for(let i=0;i<5;i++)rect(p,i%2?'#fff1c1':'#ce4941',x-5+i*2,y-5,2,5)
@@ -144,8 +156,8 @@ function chart(world:World){
     }
   }
   for(const side of [-1,1]){
-    rect(p,'#1928319c',side<0?0:mx(limits[0]),0,mx(-limits[0]),rows)
-    rect(p,'#1928319c',mx(-limits[0]),side<0?0:my(limits[1]),limits[0]*2/scale,my(-limits[1]))
+    rect(p,'#1928319c',side<0?0:mx(limits[2]),0,mx(-limits[0]),rows)
+    rect(p,'#1928319c',mx(-limits[0]),side<0?0:my(limits[1]),(limits[0]+limits[2])/scale,my(-limits[1]))
   }
   return p.canvas
 }
@@ -199,6 +211,17 @@ export class Minimap{
       oval(p,'#f7362e',x,y,small?3:2,small?3:2)
     }
     p.setLineDash([])
+    signals.forEach((s,i)=>{
+      const x=mx(s.x)-left,y=my(s.y)-top
+      if(x< -10||x>p.canvas.width+10||y< -10||y>p.canvas.height+10)return
+      const lit=g.save.lights&(1<<i)
+      for(let j=-9;j<=9;j++){
+        const w=round((9-abs(j))*.76)
+        rect(p,'#1c294a',x-w-1,y+j,w*2+3)
+        rect(p,lit?'#fffbd7':'#ffc953',x-w,y+j,w*2+1)
+        if(w>=2)rect(p,lit?s.color:'#374158',x-w+2,y+j,w*2-3)
+      }
+    })
     hero(p,mx(h.x)-left,my(h.y)-top,h.angle,small)
   }
 }

@@ -1,7 +1,8 @@
+import {shore,lavender} from './coast'
 import {skyShader} from './lighting'
 import {canvas,random,rect,oval,type Ctx} from './pixels'
 import {cover,turf} from './biome'
-import {H,W,road,river,width,type World,type Point} from './world'
+import {H,W,mapWidth,road,river,width,type World,type Point} from './world'
 import {cs,sn,focal,elevation,tilt,type Lens} from './depth'
 
 const {sin,cos,min,max,abs,round,sqrt}=Math
@@ -73,23 +74,24 @@ type Tuft={
 function scatter(world:World,ground:Ctx){
   const s=random(8234191),tufts:Tuft[]=[]
   // Sample the painted light map once, including cast shadows of buildings.
-  const small=canvas(W/2,H/2)
+  const small=canvas(mapWidth/4,H/2)
   small.imageSmoothingEnabled=true
-  small.drawImage(ground.canvas,0,0,W/2,H/2)
-  const ambient=small.getImageData(0,0,W/2,H/2).data
+  small.drawImage(ground.canvas,0,0,mapWidth/4,H/2)
+  const ambient=small.getImageData(0,0,mapWidth/4,H/2).data
   function plant(x:number,y:number,energy:number){
     const edge=road(x,y)
+    if(x>900&&(x>shore(y)-53||lavender(x,y)>.33))return
     if(edge<4||abs(x-river(y))<width(y)+17||!world.walkable(x,y))return
     const verge=min(1,(edge+3)/19)
     const field=abs(x)>350||y>180||y< -160
     const h=(6+energy*14)*(.82+s()*.37)*verge*(field?1:.87)
     if(h<4)return
     const w=h*(1.17+s()*.40)
-    const i=((x+W>>2)+(y+H>>2)*(W/2))*4
+    const i=((x+W>>2)+(y+H>>2)*(mapWidth/4))*4
     const l=ambient[i+1]*.76+ambient[i]*.24
     const light=min(1.13,max(.58,.42+l*.004))*(.9+s()*.17)
     const phase=s()*Math.PI*2
-    const biome=turf(cover(x,y,river(y)),s())
+    const biome=x>936?(s()<.55?4:7):turf(cover(x,y,river(y)),s())
     const uvX=pitch*Math.floor(s()*columns),uvY=rows*biome
     if(abs(x+662)<=19&&y>=-54&&y<=0)return
     const z=elevation(x,y)
@@ -117,6 +119,7 @@ function scatter(world:World,ground:Ctx){
     cluster(x,y,r,r*.61,tall?round(r*r*.017):round(r*r*.011),tall ? .96 : .61)
   }
   for(let i=0;i<2500;i++)plant(round(s()*1800-900),round(s()*1240-620),s()*.4)
+  for(let i=0;i<246;i++)cluster(907+s()*748,s()*1220-610,48,29,25,.75)
   for(const [x,y,rx,ry,n] of [[-198,65,41,12,17],[-89,63,38,19,21],
     [76,61,23,20,19],[109,113,36,22,25],[160,73,22,25,11],
     [-65,132,34,36,41],[54,167,43,33,45],[-112,-38,30,12,15],

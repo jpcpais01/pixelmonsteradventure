@@ -1,6 +1,6 @@
 # Wildkin · Willow Vale
 
-A single-player, offline-capable creature RPG in TypeScript. The first map includes Willowbrook, Amberwood, Starfall Ridge, Bloomfen and Mistwater Bend. Six species each have a second form at level 4.
+A single-player, offline-capable creature RPG in TypeScript. The first map includes Willowbrook, Amberwood, Starfall Ridge, Bloomfen, Mistwater Bend and Sunspire Coast. Nine species each have a second form at level 4.
 
 ## Run locally
 
@@ -30,6 +30,8 @@ Progress lives in the current browser's local storage under `wildkin/1`. Changin
 
 - Create a Warrior, Mage or Archer. Choose your name, hairstyle, hair color and skin tone, then pick your first companion. An older save gets a one-time class selection and keeps its party, wallet, wins and world progress. Each existing win contributes 100 keeper XP.
 - Tap a destination, drag to steer or use WASD or the arrow keys. Shift turns a keyboard heading clockwise by 22.5 degrees. The minimap shows your heading, planned route and nearby creatures. Open it for map travel.
+- Take either road east from Bloomfen to **Sunspire Coast**, or open the map and select **Sunspire Coast → Travel to target**. The windmill offers free rest. Catch Sparkfoot (Lightning), Reefling (Tide) and Aster (Celestial) in the fields, along the coast and on the high ground. They evolve into Stormjack, Atollus and Solstice.
+- In **The Last Light**, win the three guardian encounters in any order and visit the lighthouse to restore its beam. You earn an Epic cape for your class, 360 coins and 500 keeper XP. Watch for an answering signal offshore. Beacon progress is independent of the main story. Press Q to see the main quest at any time during exploration.
 - Follow **Five Notes Home** through 16 quests and five bosses. The right-hand tracker travels to the next encounter. Tap the scroll or press Q for an illustrated quest page with the story, objective and rewards. Open Chapters to revisit each completed quest and its outcome. Defeating or linking creatures in a winning encounter counts toward the current objective.
 - Tap a creature or press E nearby. Choose up to two extra companions, select an opponent and equip up to three keeper spells. Tap an equipped spell to free a slot. The keeper remembers your choices, moves to a flank and casts automatically. Esc pauses. There are no combat inputs after you press Auto battle.
 - Mend restores health, Rally boosts power and speed, and Bolt targets a vulnerable opponent. Link recruits your selected foe at 30% health. Linking a species you own gives 25 coins. Unequip Link to fight without catching.
@@ -47,13 +49,13 @@ Trees, fences, buildings, bridges, pillars and other props cast shadows from the
 
 Biome transitions blend ground, grass and foliage across irregular borders. Quest boundaries, routes and collisions stay fixed. Gusts lift leaves and petals from nearby trees. Watch for butterflies near the flower beds, fireflies after dusk and low mist over Mistwater Bend. Reduced effects and the system preference for reduced motion disable those ambient particles.
 
-There are 37 wild creatures in 22 groups. Grounded grass clumps in each biome respond to nearby feet and spring back after contact. The scene batches visible blades and caches still terrain. Carved pillars use layered stone geometry with inset crystals.
+There are 53 wild creatures in 31 groups. Grounded grass clumps in each biome respond to nearby feet and spring back after contact. The scene batches visible blades and caches still terrain. Carved pillars use layered stone geometry with inset crystals.
 
-Sprite frames are generated on demand and cached. The character and creature rigs use nine facing views with mirrored side angles for 16 headings. Walk cycles have 16 frames. Grounded strides follow distance travelled, and flying companions continue their wingbeats while hovering. Combat uses a fixed 60 Hz simulation, interpolated positions, and 16-direction art for all 18 techniques. Portraits use their own artwork. Fonts are bundled locally through Fontsource.
+Sprite frames are generated on demand and cached. The character and creature rigs use nine facing views with mirrored side angles for 16 headings. Walk cycles have 16 frames. Grounded strides follow distance travelled, and flying companions continue their wingbeats while hovering. Combat uses a fixed 60 Hz simulation, interpolated positions, and 16-direction art for all 27 techniques. Portraits use their own artwork. Fonts are bundled locally through Fontsource.
 
 ## ElevenLabs soundtrack
 
-The game mixes audio locally with Web Audio. The soundtrack has three instrumental scores, five daytime environments, a night loop, a spatial river layer and 30 one-shot effects including calls and attacks for each species. Settings has independent 0–100% sliders for music, ambience and sound effects. Tap a speaker to mute or restore the previous volume. Footsteps have a separate on/off switch. The creature calls and attacks combine locally remixed ElevenLabs samples with short tonal layers. Levels are saved locally under `wildkin/audio`, including during battle and before starter selection. The synth supplies a fallback for missing music, ambient beds and core actions. There are no ElevenLabs calls from the PWA or the Vercel build.
+The game mixes audio locally with Web Audio. The soundtrack has three instrumental scores, six daytime environments, a night loop, spatial river and surf layers and 44 one-shot effects including calls and attacks for each species. Settings has independent 0–100% sliders for music, ambience and sound effects. Tap a speaker to mute or restore the previous volume. Footsteps have a separate on/off switch. The creature calls and attacks combine locally remixed ElevenLabs samples with short tonal layers. Levels are saved locally under `wildkin/audio`, including during battle and before starter selection. The synth supplies a fallback for missing music, ambient beds and core actions. There are no ElevenLabs calls from the PWA or the Vercel build.
 
 Run `npm run audio:plan` to see which files are present and what remains. The briefs live in `scripts/soundtrack.mjs`. Generation and mastering require Node 24, FFmpeg with libmp3lame, and ffprobe.
 
@@ -70,9 +72,10 @@ Run `npm run audio:plan` to see which files are present and what remains. The br
 | --- | --- | --- |
 | `npm run test:wardrobe` | Development | Verify 10,752 equipped poses, individual pieces, portraits and upgrade details across all classes. |
 | `npm run test:lighting` | Development | Check shadows, night illumination, clock transitions and a switch to the flat map. Set `SHOTS` to a screenshot directory. |
-| `npm run test:dialogs` | Development | Check 147 menu layouts, all 16 quest illustrations and archive navigation. Set `ART` to a PNG path to save the chapter art sheet. |
-| `npm run test:effects` | Development | Exercise all 18 techniques, Bolt and Link across 16 directions, with ground contacts and reduced effects. |
-| `npm run test:art` | Development | Check all spawn routes and 24,192 rendered direction samples. Set `SHEET` to a PNG path for the sprite sheet. |
+| `npm run test:dialogs` | Development | Check 161 menu layouts, all 16 main quest illustrations and archive navigation. Set `ART` to a PNG path to save the chapter art sheet. |
+| `npm run test:coast` | Development | Travel to every landmark, recruit three species in battle, restore the lighthouse, reload progress and check responsive layouts. |
+| `npm run test:effects` | Development | Exercise all 27 techniques, Bolt and Link across 16 directions, with ground contacts and reduced effects. |
+| `npm run test:art` | Development | Check all spawn routes and 33,792 rendered direction samples. Set `SHEET` to a PNG path for the sprite sheet. |
 | `npm run icons` | Development | Rebuild the install icons from the Link artwork before building. |
 | `node scripts/field-guide.mjs` | Development | Draw the 4K portrait and sprite reference sheet. |
 | `npm run test:meadow` | Development | Check grass recovery for all four actor groups, placement, WebGL errors and population. |
@@ -80,7 +83,7 @@ Run `npm run audio:plan` to see which files are present and what remains. The br
 | `npm run test:campaign` | Development | Travel to every objective, fight all bosses, claim equipment and finish the story as each class. |
 | `npm run test:play` | Production preview | Create a keeper, recruit a companion, claim gear, visit the market, reload offline, cross the river and test touch controls. |
 | `npm run test:volume` | Production preview | Verify slider gain, mute restore, touch and keyboard controls and saved preferences. |
-| `npm run test:audio` | Production preview with all 40 MP3s | Decode the full bank offline and check scene changes, combat and mute controls. |
+| `npm run test:audio` | Production preview with all 56 MP3s | Decode the full bank offline and check scene changes, combat and mute controls. |
 | `node tests/team.mjs` | Production preview | Exercise a three-on-three encounter from a seeded test save. |
 | `node scripts/capture.mjs` | Production preview | Capture the village and bridge directly at 3840 × 2160. |
 

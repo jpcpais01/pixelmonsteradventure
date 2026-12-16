@@ -1,4 +1,5 @@
 import {choreography} from './poses'
+import {eastCreature} from './eastCreatures'
 import {castPose} from './casting'
 import {appearanceKey,HAIR_RAMPS,SKIN_RAMPS,SCARF_RAMPS,COAT_RAMPS,GEAR_RAMPS} from './characterArt'
 import type {Character} from './progression'
@@ -43,7 +44,7 @@ const ember = palette('481d2e 812738 c43820 ed5016 ff9839 fff3a2')
 const jade = palette('132b31 214345 1b7261 2e9771 67cc7e d6ed94')
 const tide = palette('101f43 243970 29599d 2b8fab 6ecbea e0fffb')
 
-const strideDistances = [52,53,56,60,52,36,36]
+const strideDistances = [52,53,56,60,52,36,36,56,27,64]
 // One lap from heel strike to the next heel strike. On frames 0–5 the sole
 // travels precisely -52/16 on each sample. Heel and toe roll separately.
 const runFoot=[8,4.75,1.5,-1.75,-5,-8.25,-10.5,-11,-10,-8,-5,-1,3,7,9.5,10]
@@ -2103,6 +2104,11 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
     arm(-1)
   }
 
+  if(id>=6){
+    eastCreature(id,{x,y,d,dx,dy,evo,phase,frame,walking,idle,blink,hit,attack},
+      {line,poly,oval,box,move,gem},{white,ink,black,cream,gold,crystal,plum,blue,tide,fur,red})
+  }
+
   // The bounding box includes a one-pixel silhouette. Use a temporary
   // value for the outline so it cannot spread into adjacent pixels.
   for(let y=top;y<=bottom;y++){
@@ -2168,8 +2174,8 @@ export function sprite(ctx:CanvasRenderingContext2D,id:number,x:number,y:number,
   const d=Math.abs(side)
   let frame:number
   if(state==='idle'){
-    const tick=time*(id===3?18:id===4?26:8)
-    const period=id===3?64:id===4?96:32
+    const tick=time*(id===3?18:id===4?26:id===8?16:8)
+    const period=id===3?64:id===4?96:id===8?64:32
     frame=Math.floor(tick)%period===11 ? 16 : Math.floor(tick)&15
   } else if(state==='walk'){
     // Mirroring swaps the left and right limbs. Offset a half-stride so a
@@ -2180,7 +2186,9 @@ export function sprite(ctx:CanvasRenderingContext2D,id:number,x:number,y:number,
     const count=state==='attack'?16:8
     frame=Math.max(0,Math.min(count-1,Math.floor(time*count/(state==='hit'?.16:.40))))
   }
-  const variant=id===-1&&character?14+appearanceKey(character):(id+1)*2+Number(evolved)
+  // Hero variants are nonpositive, leaving all positive pairs for species
+  // and their evolutions, even as the field guide grows.
+  const variant=id===-1?(character?-appearanceKey(character):0):(id+1)*2+Number(evolved)
   const base=(variant*9+d)*512+codes[state]*32+frame+(state==='attack'?skill*64:0)
   // Equipment has 17 choices per slot including rank. Keep its exact code
   // separate from the body key to stay below JS integer precision limits.

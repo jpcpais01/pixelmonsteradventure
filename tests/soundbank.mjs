@@ -2,6 +2,9 @@ import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {soundtrack} from '../scripts/soundtrack.mjs'
 
+// These local mixes deliberately have no provider request or generation brief.
+const coastalMixes=['sunspire','surf','beacon','lighthouse',
+ ...[6,7,8].flatMap(id=>['call-'+id,'attack-'+id,'attack-'+id+'-1','attack-'+id+'-2'])]
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM || '/usr/bin/chromium'})
 try{
  const page=await browser.newPage({viewport:{width:960,height:540}})
@@ -27,7 +30,11 @@ try{
    const cache=await caches.open((await caches.keys()).find(k=>k.startsWith('wildkin-')))
    return (await cache.keys()).map(k=>new URL(k.url).pathname).filter(path=>path.endsWith('.mp3'))
  })
- for(const cue of soundtrack)assert.ok(files.some(path=>path.includes('/'+cue.id+'-')),cue.id+' missing from offline cache')
+ const expected=[...soundtrack.map(cue=>cue.id),...coastalMixes]
+ // Strip the Vite asset hash before comparing names, so attack-6-1
+ // cannot accidentally satisfy the check for attack-6.
+ const cached=files.map(path=>path.split('/').at(-1).replace(/-[\w-]{8}\.mp3$/,''))
+ assert.deepEqual(cached.sort(),expected.sort())
  await page.context().setOffline(true)
  const lengths=await page.evaluate(async inputs=>{
    const decoder=new OfflineAudioContext(2,1,44100)
@@ -67,6 +74,11 @@ try{
  }
  await move(246,7,0)
  await waitForLoops(3)
+ await move(1153,8,0)
+ await waitForLoops(2)
+ assert.equal(await page.locator('.location div').innerText(),'Sunspire Coast')
+ await move(1540,-94,0)
+ await waitForLoops(3)
  await move(-64,-343,244)
  await waitForLoops(2)
  assert.equal(await page.locator('.location div').innerText(),'Starfall Ridge')
@@ -78,5 +90,5 @@ try{
  await page.locator('.result').waitFor({timeout:65000})
  await waitForLoops(4)
  assert.deepEqual(errors,[])
- console.log('Music, river, ambience toggles, exploration, battle and return to exploration passed offline.')
+ console.log('Music, river, Sunspire Coast, surf, ambience toggles, exploration, battle and return to exploration passed offline.')
 }finally{await browser.close()}

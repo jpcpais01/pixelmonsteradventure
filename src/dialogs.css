@@ -250,3 +250,18 @@
 @media(prefers-reduced-motion:reduce){
  #overlay *,#hud *,#toast{animation:none!important;transition:none!important}
 }
+
+.t6{color:#ffdc79}.t7{color:#7df3db}.t8{color:#dcc1ff}
+.legend .coastLink{display:block;color:var(--gold);font-size:14px;margin:12px auto 0;padding:7px 16px}
+@media(min-height:511px){
+  .panel:has(.atlas){max-width:min(94vw,calc(166dvh - 360px),768px);width:100%}
+}
+@media(max-height:510px) and (orientation:landscape){
+  .panel:has(.atlas){max-width:min(98vw,calc(168dvh + 162px))}
+  .legend p{margin-bottom:10px}
+  .legend .coastLink{font-size:13px;padding:5px}
+}
+@media(max-width:480px){
+  .panel .roster:has(button:nth-child(7)){flex-wrap:wrap}
+  .panel .roster:has(button:nth-child(7)) button{flex:0 1 calc(20% - 5px)}
+}

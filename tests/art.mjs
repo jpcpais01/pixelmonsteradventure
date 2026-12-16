@@ -19,7 +19,7 @@ try{
    if(!path.length||dist(path.at(-1),w)>18)routes.push([w.group,w.x,w.y,path.at(-1)])
   }
   const sheet=document.createElement('canvas')
-  sheet.width=16*180;sheet.height=33*144
+  sheet.width=16*180;sheet.height=48*144
   const p=sheet.getContext('2d')
   const c=document.createElement('canvas')
   c.width=200;c.height=152
@@ -51,14 +51,14 @@ try{
     n++
    }
   }
-  for(let row=0;row<13;row++){
+  for(let row=0;row<19;row++){
     for(let state of ['idle','walk','attack','hit']){
       const steps=state==='hit'?8:16
       const variations=state==='attack'?(row?3:4):1
       for(let move=0;move<variations;move++)for(let f=0;f<steps;f++){
-        const id=(row-1)%6
-        const time=state==='idle'?(f+.5)/(id===3?18:id===4?26:8):(f+.1)/steps*({walk:1,attack:.4,hit:.16})[state]
-        check(state+f+'-'+move,row,i=>sprite(q,id,50,62,1,i*Math.PI/8,time,state,row>6,false,move),state==='idle'&&f===0)
+        const id=(row-1)%9
+        const time=state==='idle'?(f+.5)/(id===3?18:id===4?26:id===8?16:8):(f+.1)/steps*({walk:1,attack:.4,hit:.16})[state]
+        check(state+f+'-'+move,row,i=>sprite(q,id,50,62,1,i*Math.PI/8,time,state,row>9,false,move),state==='idle'&&f===0)
       }
     }
   }
@@ -71,8 +71,8 @@ try{
       }
     }
   }
-  for(let id=0;id<8;id++)for(let f=0;f<8;f++)for(let move=0;move<(id<6?3:1);move++){
-    check('projectile'+f+'-'+move,13+id+move*6+(id>=6?12:0),i=>q.drawImage(attackFrame(id,i,f,move!==0,move),14,0),f===4)
+  for(let id=0;id<11;id++)for(let f=0;f<8;f++)for(let move=0;move<(id<9?3:1);move++){
+    check('projectile'+f+'-'+move,19+id+move*9+(id>=9?18:0),i=>q.drawImage(attackFrame(id,i,f,move!==0,move),14,0),f===4)
   }
   return {n,failures,routes,url:sheet.toDataURL()}
  })

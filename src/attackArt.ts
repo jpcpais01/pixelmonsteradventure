@@ -13,7 +13,10 @@ export const inks=[
   '131e69 1645b0 0d7bda 12bdfe 50efff b9fcff ffffff 8762fa fca1ed 6322a1',
   '55334c 99613d e3a43a ffe179 fff19a fff9da ffffff 61bcc1 8cf3df e9ffff',
   '280b55 59158c 9a32d4 dd51f7 ff99f9 ffdbff ffffff 6757db c09aff ffea95',
-  '121c35 26415c 096f90 13bcdc 58ede9 acfff6 f1ffff 424659 757b8c c6cbcc'
+  '121c35 26415c 096f90 13bcdc 58ede9 acfff6 f1ffff 424659 757b8c c6cbcc',
+  '362260 773e2d d9770b ffb121 ffe941 fffda3 fefeff 2157da 56caff cbfcff',
+  '092748 065d75 028a97 07c7ba 64f4d8 bdfbe5 ffffee a72932 f35735 ffa061 ffe7a8',
+  '1b1552 4132a3 7054ef 9381ff c4bfff ede0ff ffffff e69a39 ffe897 29bfcb 92fff5'
 ].map(p=>p.split(' ').map(c=>'#'+c))
 
 const packed=inks.map(p=>p.map(c=>{
@@ -435,6 +438,151 @@ export function paintAttack(id:number,turn:number,frame:number,move:Move){
         if(i%2!==0)sparkle(u,y)
       }
       sparks(10,26,true)
+      break
+    }
+    case 18:{
+      // Static Kick. A thin hot arc above a jagged, ionized blue edge.
+      const sweep=13+beat*8
+      crescent(8,0,sweep,3,7,.87)
+      crescent(10,0,sweep-1,2,3,.87)
+      crescent(12,0,sweep-2,1,6,.87)
+      for(let j=-2;j<=2;j++){
+        const w=j*6,u=9-w*w*.042
+        ray(8,u,w,u-11,w-5*sin(j+phase),1,0)
+        ray(9,u-11,w-5*sin(j+phase),u-7,w)
+        ray(4,u-7,w,u-22,w+7*cos(j+phase))
+      }
+      sparkle(10,beat*9-6,4,5);sparks(7,25)
+      break
+    }
+    case 19:{
+      // Thunderstep. Branching streaks sweep back behind a fast gold lance.
+      for(let j=-2;j<=2;j++){
+        const y=j*6,hot=abs(j)<2,u=22-abs(j)*11
+        const d=sin(j*3+phase)*6
+        poly(hot?2:7,u,y,u-18,y+5,u-14,y+1,u-26,y+d,u-7,y-4)
+        ray(hot?4:8,u-24,y+d,u-9,y-2,0,2)
+        ray(hot?5:9,u-13,y+1,u,y,2,0)
+        ray(6,u-21,y+d,u,y)
+      }
+      ray(6,-18,0,22,0,2,0);sparkle(14,0,3);sparks(9,24)
+      break
+    }
+    case 20:{
+      // Storm Crown. Forks branch away from the contact point.
+      for(let j=0;j<7;j++){
+        const th=TAU*j/7+.48*a,d=20+6*sin(phase+j*7.7)
+        const x=cos(th)*d,y=sin(th)*d,u=x*.48-y*.24,v=y*.48+x*.24
+        for(let l=0;l<2;l++){
+          const c=l?(j%2?9:5):(j%2?7:2)
+          ray(c,0,0,u,v,3-l*2,2-l)
+          ray(c,u,v,x*.45,y*.45,2-l)
+          ray(c,x*.45,y*.45,x,y,2-l,0)
+          ray(c,u,v,x*.62-y*.54,y*.62+x*.54)
+        }
+        if(j%2===0)sparkle(x,y,2,8)
+      }
+      dot(4,0,0,6);sparkle(0,0,6,6)
+      break
+    }
+    case 21:{
+      // Pincer Chop. A segmented claw shears the crest off a wave.
+      const edge=14+beat*4
+      crescent(8,0,edge,5,7)
+      crescent(10,0,edge,4,8)
+      crescent(11,0,edge-2,3,9)
+      crescent(13,0,edge-3,1,6)
+      for(let j=-2;j<=2;j++){
+        const v=j*5,u=6-.04*v*v
+        poly(7,u+1,v-3,u,v+3,u-9,v+2*sin(phase+j))
+        ray(10,u+1,v-3,u-7,v)
+      }
+      crescent(17,0,edge+3,1,4)
+      sparks(12,32)
+      break
+    }
+    case 22:{
+      const gap=(1-a)*13+4
+      for(const sign of [-1,1]){
+        const v=gap*sign
+        // Sawtooth mandibles fold together into a foaming clamp.
+        poly(7,-22,0,-13,v+sign*7,-1,v+sign*9,13,v+sign*3,20,v*.33,3,v-3*sign,-5,v-4*sign)
+        ray(8,-21,0,-4,v+4*sign,1,5)
+        ray(8,-3,v+4*sign,18,v*.33,5,0)
+        ray(9,-15,v+sign*4,-3,v+7*sign,1,2)
+        ray(10,-5,v+sign*7,16,v*.6,1,0)
+        for(let j=0;j<4;j++){
+          const x=j*5-7,m=v*(1-j*.11)
+          poly(10,x,m-5*sign,x+1,m+sign,x-3,m)
+        }
+        for(let j=0;j<13;j++){
+          const x=-19+j*2,y=v+sign*(8+5*sin(j*.36+phase))
+          dot(j%2?4:3,x,y,1);dot(6,x,y-sign)
+        }
+      }
+      sparks(10,23)
+      break
+    }
+    case 23:{
+      // Coral Bastion. Sea fans grow in tiers along the foaming tide line.
+      for(let j=-2;j<=2;j++){
+        const v=j*5,h=18+7*a-abs(j)*3
+        const x=h-8,u=v*(1.4+.42*a)
+        for(let layer=0;layer<3;layer++){
+          const c=7+layer
+          ray(c,-23,0,-7,v,5-layer,3-layer)
+          ray(c,-7,v,x,u,4-layer,2-layer)
+          ray(c,x*.58,v*1.35,x+2,u+6,3-layer,2-layer)
+          ray(c,x,u,h,u-2,3-layer,2-layer)
+        }
+        dot(10,h,u-3,1);dot(10,x+2,u+5,1)
+      }
+      crescent(-8,0,17,3,2,.56);crescent(-6,0,17,2,4,.56);crescent(-5,0,16,1,6,.56)
+      sparks(16,30,true)
+      break
+    }
+    case 24:{
+      // Star Quill. A trailing eye of turquoise and gold, with split barbs.
+      const bend=4*cos(phase)
+      for(let i=0;i<11;i++){
+        const x=14-2*i,y=bend*i/10
+        const w=2+7*sin(i*.27)
+        ray(1,x,y,x-9,y-w,3,0);ray(2,x,y,x-9,y+w,3,0)
+        ray(i%2?9:10,x,y,x-9,y-w,1,0)
+        ray(i%2?3:4,x,y,x-9,y+w,1,0)
+      }
+      ray(7,-23,bend,19,0,2,0);ray(8,-22,bend,19,0,1,0)
+      dot(9,-13,bend,7);dot(8,-13,bend,5);dot(0,-13,bend,4)
+      sparkle(-13,bend,2,10);sparkle(15,0,3,8)
+      break
+    }
+    case 25:{
+      // Comet Veil. Flowing bi-colour tails spiral into a radiant core.
+      for(let j=-2;j<=2;j++){
+        for(let i=0;i<28;i++){
+          const f=i/28,v=(1-f)*(j*8+9*sin(f*6+phase+j)),x=i-22
+          dot(j%2?1:9,x,v,2);dot(j%2?4:10,x,v-1,1)
+        }
+      }
+      dot(1,4,0,11);dot(8,4,0,9);dot(3,4,0,8)
+      for(let i=0;i<4;i++)leaf(4,0,phase*.24+i*PI*.5,14+4*beat,5,4)
+      sparkle(4,0,5,8);sparks(8,30,true)
+      break
+    }
+    case 26:{
+      // Celestial Choir. Slender gilded star with a shifting orbital halo.
+      for(let i=0;i<65;i++){
+        const t=i*.098+phase,r=17+beat*2
+        const x=r*cos(t),y=r*sin(t)
+        if(i%16<11)dot(i%2?9:10,x,y)
+        if(i%16===6)sparkle(x,y,2,8)
+      }
+      for(let i=0;i<8;i++){
+        const theta=i*PI/4+phase*.14
+        leaf(0,0,theta,(i%2?11:20)+beat*5,5,i%2?2:7)
+      }
+      dot(1,0,0,7);dot(4,0,0,5);sparkle(0,0,6,6)
+      sparks(10,27,true)
       break
     }
   }

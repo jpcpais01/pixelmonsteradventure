@@ -15,14 +15,14 @@ export function attackFrame(id:number,turn:number,frame:number,special:boolean,m
   const key=((id*3+move)*16+turn)*8+frame
   const cached=frames.get(key)
   if(cached)return cached
-  const img=id<6?paintAttack(id,turn,frame,move):spellFrame(id,turn,frame,special)
+  const img=id<inks.length?paintAttack(id,turn,frame,move):spellFrame(id,turn,frame,special)
   if(frames.size>=320)frames.delete(frames.keys().next().value!)
   frames.set(key,img)
   return img
 }
 
 function spellFrame(id:number,turn:number,frame:number,special:boolean){
-  const p=canvas(72,72),pal=spellColors[id-6],theta=turn*stepAngle
+  const p=canvas(72,72),pal=spellColors[id-inks.length],theta=turn*stepAngle
   const dx=cos(theta),dy=sin(theta),a=frame/7
   const X=(x:number,y:number)=>round(36+x*dx-y*dy)
   const Y=(x:number,y:number)=>round(36+x*dy+y*dx)
@@ -36,7 +36,7 @@ function spellFrame(id:number,turn:number,frame:number,special:boolean){
   }
   for(let j=-1;j<=1;j++){
     const z=sin(frame*2+j)*6
-    if(id===7){
+    if(id===10){
       ray(2,1,0,-12,z+j*6,2);ray(3,-12,z+j*6,-28,0)
     }else{
       ray(1,-26,j*6,-10,z-j*4,4);ray(3,-24,j*6,-10,z-j*4,2)
@@ -191,8 +191,8 @@ function spell(p:Ctx,e:Effect){
   p.restore()
 }
 
-const lift=[3,9,5,7,5,0,24,0,0,10,7,12,10,6,16,6,0,15]
-const release=[15,15,16,21,21,2,15,13,9,26,27,25,24,24,24,15,0,19]
+const lift=[3,9,5,7,5,0,24,0,0,10,7,12,10,6,16,6,0,15,5,9,16,6,3,7,10,23,54]
+const release=[15,15,16,21,21,2,15,13,9,26,27,25,24,24,24,15,0,19,12,16,24,14,14,8,24,26,29]
 
 /** Projected feet, not the sprite center, define the path on the terrain.
  * A separate height function drives the airborne material above its shadow. */
@@ -200,13 +200,13 @@ export function projectile(p:Ctx,e:Effect){
   if(e.kind==='bolt'||e.kind==='link')return spell(p,e)
   const id=e.id,pal=inks[id],move=e.move??(e.special?1:0)
   const key=id*3+move,t=clip(e.age/e.life)
-  const hop=key===7&&e.life<.35
-  const charge=hop?.01:key===1?.32:key===11?.43:move===0?.16:move===1?.24:.28
+  const hop=(key===7||key===20)&&e.life<.35
+  const charge=hop?.01:key===1?.32:key===11?.43:key===19?.46:move===0?.16:move===1?.24:.28
   const wind=clip(t/charge),fly=clip((t-charge)/(1-charge)),end=clip((t-.8)/.2)
   const source=e.caster??e.source,scale=e.scale??1,receiver=e.targetScale??1
   const tx=e.target.x,ty=e.target.y,air=key!==5&&key!==16
   const facing=atan2(ty-source.y,tx-source.x)
-  const base=key===1||key===11?e.source:source
+  const base=key===1||key===11||key===19?e.source:source
   const angle=atan2(ty-base.y,tx-base.x)
   const ux=cos(angle),uy=sin(angle),nx=-uy,ny=ux
   const muzzle=hop?0:scale*min(13,hypot(tx-base.x,ty-base.y)*.25)
@@ -215,7 +215,7 @@ export function projectile(p:Ctx,e:Effect){
   const distance=hypot(tx-sx,ty-sy)
   const X=(u:number)=>blend(sx,tx,u)
   const G=(u:number)=>blend(sy,ty,u)
-  const height=(u:number)=>key===7?blend(z0,z1,u)*abs(cos(u*PI))+sin(2*PI*u)**2*10:
+  const height=(u:number)=>hop&&key===20?blend(z0,z1,u):key===7?blend(z0,z1,u)*abs(cos(u*PI))+sin(2*PI*u)**2*10:
     blend(z0,z1,u)+lift[key]*sin(u*PI)
   const Y=(u:number)=>G(u)-height(u)
   const flame=id===0,ink=pal[3]
@@ -249,7 +249,7 @@ export function projectile(p:Ctx,e:Effect){
   // Ground strikes race along the path and flower upwards only on arrival.
   const burst=clip((fly-.48)/.52)
   const progress=key===5||key===16||key===8||key===4?clip(fly*1.58):
-    key===13?clip(fly*2.45):key===1||key===11?fly:fly*(.66+.34*fly)
+    key===13?clip(fly*2.45):key===1||key===11||key===19||key===26?fly:fly*(.66+.34*fly)
   const x=X(progress),y=Y(progress),g=G(progress)
   const tangent=atan2(y-Y(progress-.07),x-X(progress-.07))
   const width=blend(scale,receiver,progress)
@@ -538,6 +538,159 @@ export function projectile(p:Ctx,e:Effect){
       if(i%4===0)glint(p,px,py,1,pal[5])
       else rect(p,pal[i%2?8:4],px,py,2,2)
     }
+  }else if(id===6){
+    // A forked return stroke. Noise changes in distinct beats, preserving
+    // the same pair of endpoints and a continuous luminous white core.
+    const spark=(ax:number,ay:number,bx:number,by:number,seed:number,hot:boolean)=>{
+      const d=hypot(bx-ax,by-ay),n=max(3,round(d/8))
+      const qx=(ay-by)/max(1,d),qy=(bx-ax)/max(1,d)
+      const phase=seed+Math.floor(t*9)*7.2
+      let px=ax,py=ay
+      for(let j=1;j<=n;j++){
+        const f=j/n,swing=sin(PI*f)*(sin(j*3.85+phase)*7+cos(j*7.1-phase)*4)
+        const ex=blend(ax,bx,f)+qx*swing,ey=blend(ay,by,f)+qy*swing
+        streak(p,pal[hot?3:7],px,py,ex,ey,hot?4:2)
+        streak(p,pal[hot?6:9],px,py,ex,ey,hot?2:1)
+        if(hot&&j%3===2){
+          const branch=13*sin(phase+j*4.87)
+          streak(p,pal[8],ex,ey,ex+branch*qx,ey+branch*qy,2,1)
+          streak(p,pal[9],ex+branch*qx,ey+branch*qy,ex+branch*1.6*qx+3,ey+branch*1.6*qy-5)
+        }
+        px=ex;py=ey
+      }
+    }
+    const dash=move===1,storm=move===2&&!hop
+    if(storm){
+      alpha(.63)
+      wake(max(0,progress-.46),progress,0,8,3,7)
+      // An upward leader from the antlers forms the crown before its
+      // return stroke descends. Both tracks stay attached to moving units.
+      const rise=clip(fly/.42),bolt=clip((fly-.42)/.55)
+      const ax=tx-ux*14,ay=ty-85*receiver
+      const peakX=blend(sx,ax,rise),peakY=blend(sy-z0,ay,rise)-12*sin(rise*PI)
+      alpha(.72-.61*bolt)
+      spark(sx,sy-z0,peakX,peakY,1,false)
+      alpha(1-end*.83)
+      light(p,peakX,peakY,22,18,pal[8],.68)
+      glint(p,peakX,peakY,3,pal[5])
+      for(const side of [-1,1]){
+        const endX=peakX+side*15*rise
+        streak(p,pal[8],peakX,peakY,endX,peakY-4,2,1)
+        streak(p,pal[5],endX,peakY-4,endX+side*4,peakY-11)
+      }
+      if(bolt>0){
+        alpha(clip(bolt*4))
+        spark(ax,ay,blend(ax,tx,bolt),blend(ay,ty-z1,bolt),4,true)
+        light(p,tx,ty,43,16,pal[8],bolt*.87)
+        light(p,tx,ty-z1,33,33,pal[4],bolt*.65)
+      }
+      stamp(12+burst*23,.93,x,y,tangent)
+    }else{
+      const k=dash&&e.caster?max(progress,clip(((source.x-sx)*ux+(source.y-sy)*uy+12)/max(1,distance))):progress
+      const ax=X(k),ay=Y(k)
+      if(dash||hop){
+        for(const side of [-1,1]){
+          const lateral=side*12*scale
+          spark(sx+nx*lateral,sy-z0+ny*lateral,ax,ay,side,false)
+        }
+      }
+      spark(sx,sy-z0,ax,ay,3,true)
+      if(!hop)stamp(dash?25:20+7*progress,.92,ax,ay,angle)
+      light(p,ax,ay,19,19,pal[8],.34)
+    }
+    for(let i=0;i<14;i++){
+      const a=i*2.4,r=(9+i%4*4)*fly
+      const u=x+r*cos(a),v=y+r*sin(a)
+      streak(p,pal[i%3===0?8:5],u-ux*5,v-uy*5,u,v,1,2)
+    }
+  }else if(id===7){
+    const clamp=move===1,bastion=move===2
+    const open=sin(PI*progress)
+    // The wake spreads away from the caster for Chop. The double claw
+    // flares out along the sides of the target and pulls spray back inward.
+    for(const side of [-1,1]){
+      const spread=side*((clamp?19:8)*open+4)
+      alpha(.77)
+      wake(clamp?0:max(0,progress-.48),progress,spread,side*11,5,2,side+fly)
+      wake(clamp?0:max(0,progress-.59),progress,spread*1.36,side*15,1,5,side+fly)
+      if(clamp){
+        const edge=spread*(1-end)
+        const d=max(0,progress-.34)
+        const bx=X(d)+nx*edge,by=Y(d)+ny*edge
+        streak(p,pal[7],bx,by,x+nx*edge,y+ny*edge,2,6)
+        streak(p,pal[9],bx,by-1,x+nx*edge,y+ny*edge-2,1,3)
+      }
+    }
+    stamp((bastion?24:19)+8*progress,.95)
+    if(bastion){
+      // Fans grow along a moving elliptical reef rooted at the shell.
+      const r=scale*(18+22*fly)
+      light(p,source.x,source.y,r*1.3,r*.61,pal[4],.52)
+      for(let j=0;j<10;j++){
+        const a=angle+j*TAU/10
+        const reach=r*(1+.07*sin(j*9)),age=clip(1.7*fly-j%3*.22)
+        const ax=source.x+cos(a)*reach,ay=source.y+.43*sin(a)*reach
+        const h=age*(11+7*cos(j*4.8))*scale
+        alpha(.76)
+        arc(p,source.x,source.y,r,a,.51,pal[j%2?4:6],2)
+        if(h<1)continue
+        const lean=h*cos(a)*.56,stem=ax+lean*.42
+        alpha(.96)
+        for(let l=0;l<=2;l++){
+          const tint=pal[7+l]
+          streak(p,tint,ax,ay-l,stem,ay-h*.62-l,6-l*2,4-l)
+          for(const s of [-1,1]){
+            const ex=ax+lean+s*h*.24,ey=ay-h*(s<0?.91:1.19)
+            streak(p,tint,stem,ay-h*.62-l,ex,ey-l,5-l*2,3-l)
+            if(l===2)rect(p,pal[10],ex,ey-2,2,2)
+          }
+        }
+      }
+    }
+    for(let j=0;j<15;j++){
+      const age=(j*.618+fly*1.59)%1,d=progress-age*.46
+      if(d<0)continue
+      const shift=sin(j*12.89)*(9+age*18)
+      const px=X(d)+nx*shift,py=blend(Y(d),G(d),age)+ny*shift-sin(PI*age)*(12+j%9)
+      alpha(1-age*.74)
+      streak(p,pal[3],px,py,px-ux*3,py-uy*3-3,3,1)
+      rect(p,pal[6],px,py-1,2)
+    }
+  }else if(id===8){
+    const choir=move===2,comet=move===1
+    // Indigo, turquoise and gold feather strands uncurl in counterphase.
+    const span=choir?.28:comet?.73:.45
+    for(let j=-move-1;j<=move+1;j++){
+      alpha(j===0?.81:.6)
+      const start=max(0,progress-span+.04*abs(j))
+      const tint=j===0?2:j%2===0?8:9
+      wake(start,progress,j*(comet?9:5),j*(choir?6:8),j===0?5:1,tint,j*1.7)
+      if(j&&comet){
+        const px=X(start)+nx*j*9,py=Y(start)+ny*j*9
+        glint(p,px,py,2,pal[j<0?8:10])
+      }
+    }
+    if(choir){
+      const rad=receiver*(27-11*progress)
+      for(let j=0;j<6;j++){
+        const a=t*3+j*TAU/6
+        const px=tx+rad*cos(a),py=ty+.42*rad*sin(a)
+        alpha(.28+.55*progress)
+        arc(p,tx,ty,rad,a,.82,pal[j%2?10:8],2)
+        glint(p,px,py,j%2?1:2,pal[8])
+      }
+      light(p,tx,ty,36,16,pal[3],.48*progress)
+    }
+    stamp(choir?22+12*end:comet?30:23,.97)
+    for(let i=0;i<(move?18:8);i++){
+      const age=(i*.382+fly*1.5)%1,d=progress-span*age
+      if(d<0)continue
+      const a=i*2.4+age*1.5,r=age*(14+move*7)
+      const px=X(d)+r*cos(a),py=Y(d)+r*sin(a)
+      alpha((1-age)*.92)
+      if(i%3===0)glint(p,px,py,2,pal[i%2?10:8])
+      else rect(p,pal[i%2?5:8],px,py,2,2)
+    }
   }else{
     const guard=key===17
     if(guard){
@@ -566,7 +719,7 @@ export function projectile(p:Ctx,e:Effect){
   }
   alpha(1)
   if(air&&key!==8){
-    light(p,x,y,12+end*11,12+end*11,pal[4],.49+end*.36)
+    light(p,x,y,12+end*11,12+end*11,pal[4],id===6?.21+end*.22:.49+end*.36)
     if(end>.15)glint(p,x,y,round(4*end),pal[6])
   }
   p.restore()

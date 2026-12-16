@@ -1,0 +1,579 @@
+import type {choreography} from './poses'
+
+type Ramp=number[]
+type Pens={
+  line:(c:number,x:number,y:number,u:number,v:number,w?:number)=>void
+  poly:(c:number,...v:number[])=>void
+  oval:(c:number,x:number,y:number,w:number,h:number)=>void
+  box:(c:number,x:number,y:number,w?:number,h?:number)=>void
+  move:(x:number,y:number)=>void
+  gem:(p:Ramp,x:number,y:number,w:number,h:number)=>void
+}
+type State={
+  x:number,y:number,d:number,dx:number,dy:number,evo:boolean,phase:number,frame:number,
+  walking:boolean,idle:boolean,blink:boolean,hit:boolean,attack?:ReturnType<typeof choreography>
+}
+type Pigments={
+  white:number,ink:number,black:number,cream:Ramp,gold:Ramp,crystal:Ramp,
+  plum:Ramp,blue:Ramp,tide:Ramp,fur:Ramp,red:Ramp
+}
+const both=[1,-1]
+const {sin,cos,abs}=Math
+
+/** Sunspire wildlife uses the field renderer's native half-unit pixel grid.
+ * Coordinates are joint positions, projected with a separate height axis. */
+export function eastCreature(id:number,
+  {x,y,d,dx,dy,evo,phase,frame,walking,idle,blink,hit,attack:a}:State,
+  {line,poly,oval,box,move,gem}:Pens,
+  {white,ink,black,cream,gold,crystal,plum,blue,tide,fur,red}:Pigments
+){
+  const E=+evo, rear=d>4, side=d===4, turn=Math.min(d,8-d)
+  const wave=sin(phase),breath=cos(phase),charge=a?.charge??0
+  const thin=(c:number,x:number,y:number,u:number,v:number)=>line(c,x,y,u,v,.5)
+  const dot=(c:number,x:number,y:number)=>box(c,x,y,.5,.5)
+  // Two-pointed tufts, lit from their upper left edge.
+  function tuft(p:Ramp,x:number,y:number,u:number,v:number,w:number){
+    const l=Math.max(1,Math.hypot(u-x,v-y))
+    const b=w*(v-y)/l,h=w*(x-u)/l
+    const m=(x+u)/2,n=(y+v)/2
+    poly(p[1],x-b,y-h,m-b,n-h,u,v,m+b*.5,n+h*.5,u+b,v+h,x+b,y+h)
+    poly(p[3],x-b*.85,y-h*.85,m-b*.75,n-h*.75,u,v,m,n,m+b,n+h,x,y)
+    thin(p[4],m-b*.65,n-h*.65,u,v)
+  }
+  if(id===6){
+    // A jackrabbit lands on the front feet, gathers both hocks, then
+    // springs into a single long suspension phase with its ears streaming.
+    const tuck=walking?cos(phase-.65):0
+    const fly=walking?Math.max(0,-tuck):0
+    const bounce=walking?1.5*tuck-4.5*fly:y
+    const shift=walking?sin(phase-.3)*2.5:0
+    const spine=5+E*1.5+(walking?2.5-tuck*3:0)
+    const hip=x-dx*spine, hy=bounce-9-E*2-dy*3+shift
+    const neck=x+dx*spine, ny=bounce-13-E*3+dy*2-shift*.55-(a?.chest??0)
+    const reach=spine+3+E+(walking?2:0)+(a?.reach??0)
+    const head=x+dx*reach+dy*(idle?.65*wave:0)
+    const top=bounce*.76-20-3*E+dy*3+(walking?3-shift*.45:0)+(a?.bow??0)-(a?.chest??0)
+    const pace=[10,6.5,3,-.5,-4,-7.5,-9,-9.5,-8.5,-6,-2,2,6,9,11,11.5]
+    const lift=[0,0,0,0,0,1,3,5,6,6.5,6,6,5,4,3,1.5]
+    function paw(s:number,hind:boolean){
+      const offset=s*(hind?4.7:3.1)
+      const q=(frame-(hind?4:0)+(s===1?1:0)+16)&15
+      const f=walking?pace[q]*(1+.1*E):0
+      const kick=hind&&s===-1?(a?.kick??0):0
+      const stride=(hind?-4:5)+f+(hind?(a?.trail??0)+kick:0)
+      const foot=x+stride*dx+dy*offset
+      const sole=(stride*dy-dx*offset)*.53-(walking?lift[q]:a?Math.max(0,a.height)+(hind?a.hind:a.fore):0)
+      const b=(hind?hip:neck)+dy*offset*.8,h=(hind?hy:ny)-dx*offset*.4
+      const bend=hind?-4:1
+      const kx=(foot+b)*.5+dx*bend,ky=(h+sole)*.5+dy*bend*.45
+      const w=hind?4:2.5
+      const p=hind?gold:cream
+      line(p[0],b-w*.55,h-w*.5,kx-w*.5,ky-w*.5,w+1)
+      line(p[2],b-w*.5,h-w*.5,kx-w*.5,ky-w*.5,w)
+      line(p[0],kx-1.6,ky-1.5,foot-1.5,sole-2,3.2)
+      line(p[3],kx-1.1,ky-1,foot-1,sole-2,2)
+      thin(p[4],kx-1,ky,foot-1,sole-2)
+      if(hind){
+        oval(gold[0],b,h+1,5.25+E,5.75+E)
+        oval(gold[2],b,h+.5,4.75+E,5.25+E)
+        oval(gold[3],b,h,4.5+E,4.5+E)
+        oval(gold[4],b-1,h-1,3+E,2+E)
+        thin(gold[5],b-3,h-2,b,h-3)
+        poly(blue[1],b-2,h,b+3,h-1,b,h+1,b+2,h+1,b-2,h+4,b,h+2,b-2,h+2)
+        thin(crystal[4],b-1,h+.5,b+2,h-.5)
+        thin(crystal[3],b-1,h+1.5,b+1,h+1.5)
+      }
+      const toe=foot+dx*(hind?3:1.75)
+      oval(ink,toe,sole-1,1.75+dx*(hind?1.75:.75),1.5)
+      oval(cream[3],toe,sole-1.25,1.5+dx*(hind?1.5:.5),1)
+      thin(cream[5],toe-1,sole-1.5,toe+1,sole-2)
+      dot(cream[1],toe+.5,sole-.5)
+    }
+    function tail(){
+      const u=hip-dx*(7+E)+wave*1.25,v=hy-dy*4-3+cos(phase-.6)*1.75
+      line(cream[1],hip-2,hy-2,u-2,v-2,4)
+      oval(cream[1],u,v,4+E,3.5+E)
+      oval(cream[3],u,v-.5,3.5+E,3+E)
+      oval(cream[5],u-.5,v-1,2.5+E,2+E)
+      tuft(cream,u,v,u-dx*(5+E),v-4,2)
+      thin(white,u-2,v-2,u,v-3)
+      if(evo)tuft(crystal,u-1,v+2,u-5,v-2,1.5)
+    }
+    function ear(s:number){
+      const u=s*(2.5*abs(dy)+1.2)-dx*2
+      const tilt=(walking?7+fly*3:0)+(a?.tail??0)+sin(phase+.65*s)*2.2
+      const t=u-dx*(6+tilt+E*2)+s*(3+abs(dy)*(3+E)+tilt*.3)
+      const h=-20-E*3+tilt*.5+s*dx*2+cos(phase-.6*s)
+      const m=(u+t)/2,n=(h-4)/2
+      poly(ink,u-2,-2,m-3.5,n+1,m-3,n-3,t,h,t+2,h+3,m+3,n,u+2,-2)
+      poly(gold[3],u-1.5,-3,m-3,n+1,m-2,n-3,t,h+1,m+2.5,n,u+1,-2)
+      poly(gold[5],u-1,-3,m-2.5,n,m-1,n-3,t,h+1,m+1,n)
+      poly(rear?gold[2]:fur[1],u,-3,m-1.5,n,t,h+2,m+1.75,n)
+      thin(rear?gold[4]:fur[4],m,n-2,u,-4)
+      poly(black,m-3,n-1,m-2.5,n-3,t,h,t+1.5,h+2,m+2,n-2,m,n-3,m-1,n)
+      thin(blue[2],t,h+1,m-2,n-2)
+      thin(crystal[4],m-2.5,n-.5,m+1,n-2)
+      thin(crystal[3],m-1,n+1,m+2,n-.5)
+      if(evo)tuft(gold,u,-4,m-3,n-3,1.5)
+    }
+    function antler(s:number){
+      const u=dx*3+s*(1+2*abs(dy)),v=-4
+      const r=u+dx*2+s*(2+E),h=-10-4*E-3*charge
+      const tip=r+dx*3+s*(1.5+E)
+      line(blue[0],u-.8,v,r-.8,h+3,1.75)
+      line(crystal[3],u-.5,v,r-.5,h+3)
+      line(blue[1],r-.5,h+3,r-2*s,h+3,1.5)
+      line(blue[1],r-2*s,h+3,tip,h,1.25)
+      thin(crystal[5],r,h+3,r-2*s,h+3)
+      thin(crystal[4],r-2*s,h+3,tip,h)
+      if(evo){
+        line(crystal[2],u,h+5,r+2*s,h+5)
+        line(crystal[3],r+2*s,h+5,tip+2*s,h+1)
+        thin(white,r+2*s,h+5,tip+2*s,h+1)
+      }
+      if(charge>.35)gem(crystal,tip,h,1,1.5+charge)
+    }
+    function face(){
+      move(head,top)
+      ear(1);ear(-1)
+      if(rear)for(const s of both)antler(s)
+      oval(gold[0],0,0,7+E,6.25+E)
+      oval(gold[2],0,-.5,6.5+E,5.5+E)
+      oval(gold[3],0,-1,6.25+E,5+E)
+      oval(gold[4],-1,-2,4.5+E,3.75+E)
+      tuft(gold,-1,-4,-4-dx*2,-8-E,2)
+      thin(gold[5],-4,-3,-1,-5)
+      if(rear){
+        tuft(gold,1,1,0,7,3)
+        thin(gold[5],-2,1,0,3)
+        return
+      }
+      const m=dx*(6+E)
+      for(const s of both){
+        if(side&&s===1)continue
+        const u=(m*.3+s*(4.5+E))
+        tuft(cream,u,2,u+s*4-dx,3,2)
+        tuft(cream,u,3,u+s*3-dx,5,1.7)
+      }
+      oval(cream[2],m,3,3.75,2.75)
+      oval(cream[4],m,2.5,3.5,2)
+      thin(white,m-2,2,m+.5,1)
+      const nose=m+dx*2
+      poly(ink,nose-1,2,nose+1.25,2,nose,3)
+      dot(fur[4],nose,2)
+      for(const s of both){
+        if(turn>=3&&s===1)continue
+        const u=s===-1?[-4.25,-3,-1.5,.5,2.5][d]:[4.25,5.25,6.25][d]
+        const v=0
+        thin(cream[5],u-1.5,v+2,u+1,v+2.5)
+        if(blink){thin(ink,u-1.5,v+.5,u+1,v);continue}
+        oval(ink,u,v,1.5,2)
+        oval(blue[2],u+.25,v+.25,1,1.5)
+        oval(black,u+dx*.5,v-.25,.65,1.25)
+        thin(crystal[4],u-.5,v+1,u+.5,v+1.5)
+        box(white,u-1,v-1.25)
+        dot(white,u+.5,v)
+      }
+      for(const s of both)antler(s)
+      gem(crystal,m*.5,-3.5,1.25,2+E)
+    }
+    if(!rear)tail()
+    paw(1,true);paw(1,false)
+    if(rear)face()
+    move(0,0)
+    const w=6.5+E
+    line(gold[0],hip-w,hy-w,neck-w,ny-w,2*w)
+    line(gold[2],hip-w+.5,hy-w+.5,neck-w+.5,ny-w+.5,2*w-1)
+    line(gold[3],hip-w+1,hy-w+1,neck-w+1,ny-w+1,2*w-3)
+    line(gold[4],hip-w+1.5,hy-w+1,neck-w+1,ny-w+1,4)
+    oval(gold[3],hip,hy,7+E,6+E)
+    oval(gold[4],hip-1,hy-3,5+E,3+E)
+    thin(gold[5],hip-5,hy-4,hip,hy-6)
+    if(!rear)paw(-1,true)
+    paw(-1,false)
+    line(cream[2],neck-4,ny-4,head-4,top-4,8)
+    oval(cream[2],neck,ny-1,6.5+E,7+E)
+    oval(cream[4],neck-.5,ny-2,6+E,6.5+E)
+    for(const s of both){
+      tuft(cream,neck+s*4,ny-3,neck+s*(8+E)-dx*2,ny,2)
+      tuft(cream,neck+s*3,ny,neck+s*(5+E)-dx,ny+4,2)
+      if(evo)tuft(crystal,neck+s*5,ny-2,neck+s*10-dx*4,ny-6,1.75)
+    }
+    tuft(cream,neck,ny-1,neck,ny+7,2.5)
+    thin(white,neck-3,ny,neck,ny+4)
+    if(rear){
+      paw(-1,true);tail()
+    }else face()
+    return
+  }
+  if(id===7){
+    const roll=walking?wave*1.6:wave*.6
+    const bob=walking?-1-cos(phase*2):y
+    const bx=x+dy*roll,by=bob-9-E*3
+    const cx=bx+dx*(6+E),cy=by+dy*3+(a?.bow??0)
+    const sx=bx-dx*(5+E)-roll*.6,sy=by-dy*3-10-E*2+sin(phase-.85)*.8
+    function leg(s:number,i:number){
+      const offset=s*(14+E*3-abs(i)*2),f=i*7
+      const t=(frame+(i===0?8:0)+(s===1?8:0))&15
+      const step=walking?(t<8?6.75-t*1.6875:-6.75*cos(Math.PI*(t-8)/8)):0
+      const lift=walking?sin(Math.max(0,t-8)*Math.PI/8)*4:0
+      const ax=bx+dx*f+dy*offset*.4,h=by+(dy*f-dx*offset*.4)*.5
+      const foot=x+dy*offset+dx*(f+step)
+      const bottom=(dy*(f+step)-dx*offset)*.5-lift
+      const kx=foot+dy*s*1.75-step*.5*dx,ky=bottom-7-E*2+roll
+      line(fur[0],ax-2,h-2,kx-2,ky-2,4.5)
+      line(fur[2],ax-1.5,h-2,kx-1.5,ky-2,3.5)
+      line(fur[3],ax-1,h-2,kx-1,ky-2,2)
+      thin(fur[5],ax,h-2,kx,ky-2)
+      poly(ink,kx-2,ky,kx+2,ky,foot+.75,bottom,foot,bottom+.5,foot-.75,bottom)
+      poly(fur[2],kx-1.5,ky,kx+1.5,ky,foot,bottom-1)
+      thin(fur[4],kx-1,ky,foot-.5,bottom-2)
+      oval(red[0],kx,ky,2.25,2)
+      oval(fur[3],kx,ky-.25,1.75,1.5)
+      thin(fur[5],kx-1,ky,kx,ky-1)
+    }
+    function coral(u:number,v:number,s:number,length:number){
+      const t=u+s*2,h=v-length
+      const branch=(x:number,y:number,r:number,q:number,w:number)=>{
+        line(red[0],x-w*.5,y-w*.5,r-w*.5,q-w*.5,w)
+        line(red[2],x-w*.4,y-w*.4,r-w*.4,q-w*.4,w*.8)
+        line(red[4],x-w*.35,y-w*.35,r-w*.35,q-w*.35,w*.4)
+        thin(cream[4],r-.5,q-1,r+.5,q-1)
+      }
+      branch(u,v,t,h+3,3.5)
+      branch(t,h+4,t+4*s,h+2,2.5)
+      branch(t+4*s,h+2,t+4*s,h-2,2)
+      branch(t,h+3,t-s,h-2,2.5)
+      branch(t-s,h-2,t,h-4,2)
+      if(evo){
+        branch(t,h+6,t-5*s,h+4,2.5)
+        branch(t-5*s,h+4,t-5*s,h+1,2)
+        branch(t+4*s,h+1,t+7*s,h-1,2)
+      }
+      if(charge>.35)gem(crystal,t,h-4,1,1.75)
+    }
+    function shell(){
+      move(sx,sy)
+      const r=11+E*3
+      const rise=E*2+(a?.spread??0)
+      coral(-4,-r+1,-1,6+rise)
+      coral(3,-r+1,1,4+rise)
+      oval(ink,0,0,r+1,r+.5)
+      oval(tide[1],0,-.5,r+.5,r)
+      oval(tide[2],-.5,-1,r,r-1)
+      oval(crystal[2],-1,-1.5,r-.5,r-2)
+      oval(crystal[3],-2,-3,r-2,r-3)
+      oval(tide[4],-3,-5,r-4,r-5)
+      // Nautilus spiral on the outer face, with arched ribs on the lip.
+      const offset=(rear?1:-1)*dx*2-2
+      const factor=.8+.23*dx
+      let l=offset,h=-1
+      for(let j=1;j<=33;j++){
+        const a=j*.37+.7
+        const reach=j/33*r*.9
+        const u=offset+factor*reach*cos(a),v=-1+reach*sin(a)
+        line(tide[1],l-1,h-.5,u-1,v-.5,1.5)
+        thin(crystal[2],l,h,u,v)
+        thin(crystal[4],l,h-.75,u,v-.75)
+        if(j>19&&j%3===0)thin(tide[5],u,v-1,u+1,v-1.5)
+        l=u;h=v
+      }
+      for(let j=0;j<5;j++){
+        const u=r*.86-j*1.6,v=-5+j*3
+        thin(tide[1],u-1,v+2,u+1.5,v)
+        thin(crystal[4],u-1,v+1,u+1,v-.5)
+        dot(white,u+1,v-.5)
+      }
+      thin(white,-7,-r+3,-2,-r+1)
+      thin(crystal[4],-r+1,-4,-r+3,-7)
+      for(const s of both){
+        const u=s*(r-2)
+        for(let j=0;j<3;j++){
+          const v=1+j*2
+          oval(cream[2],u-j*s,v,1.5,1.25)
+          oval(cream[4],u-j*s-.25,v-.25,1,1)
+          dot(white,u-j*s-.5,v-.5)
+        }
+      }
+      if(evo)coral(-r+1,-3,-1,3+rise*.6)
+    }
+    function body(){
+      move(cx,cy)
+      oval(red[0],0,0,10+E*2,7+E)
+      oval(fur[2],0,-.5,9.5+E*2,6+E)
+      oval(fur[3],-.5,-2,9+E*2,4+E)
+      oval(fur[4],-1,-4,6+E,2)
+      for(let j=0;j<3;j++){
+        const u=dx*3,v=1+j*1.5,w=6-j
+        poly(cream[1],u-w,v,u+w,v,u+w-1,v+1.5,u,v+2,u-w+1,v+1)
+        thin(cream[4],u-w+.5,v,u+w-.5,v)
+      }
+    }
+    function eyes(){
+      move(cx,cy)
+      for(const s of both){
+        if(side&&s===1)continue
+        const u=dx*5+s*(1.75+abs(dy)*2.5),v=-6-s*dx*2+sin(phase+s)*.9
+        const b=u+s*1.25
+        thin(fur[4],u,-2,b+dx*3+s*3,v-4)
+        thin(fur[5],b+dx*3+s*3,v-4,b+dx*4+s*5,v-5)
+        line(red[0],u-1.75,-3,b-1.75,v-1,3.5)
+        line(fur[3],u-1,-3,b-1,v-1,2)
+        oval(red[0],b,v,3,3.5)
+        oval(fur[4],b,v-.5,2.5,2.75)
+        const eye=b+.5*dx
+        if(blink)line(ink,eye-2,v,eye+1.5,v)
+        else{
+          oval(ink,eye,v,2,2.5)
+          oval(blue[1],eye,v,1.5,2)
+          oval(black,eye,v-.25,1.25,1.5)
+          thin(gold[3],eye-1,v+1,eye+.5,v+1.5)
+          box(white,eye-1,v-1.5)
+          dot(white,eye+.5,v-.5)
+        }
+      }
+    }
+    function claw(s:number){
+      const heavy=s===-1
+      const open=1.5+cos(phase+s*.7)*.8+(a?.jaw??0)*2.5
+      const f=12+E*2+(a?.punch??0)*(heavy?1:.6)
+      const span=13+E*2-(a?.guard??0)
+      const u=cx+dy*s*6,v=cy-dx*s*3
+      const ax=bx+dx*f+dy*span*s
+      const h=by+(dy*f-dx*span*s)*.45-2+sin(phase+.8*s)*1.5-(a?.raise??0)*(heavy?1:.7)
+      line(red[0],u-2.5,v-2.5,ax-2.5,h-1,5)
+      line(fur[2],u-2,v-2,ax-2,h-.5,4)
+      thin(fur[4],u-1,v-2,ax,h)
+      move(ax,h)
+      const sign=turn>=3?1:s
+      const w=(heavy?6:5)+E
+      const tip=sign*(w+4+E)
+      poly(red[0],0,2,tip,2+open*.5,tip-sign*2,5,0,6)
+      poly(fur[3],0,2,tip-sign,2+open*.5,tip-sign*2.5,4,0,5)
+      thin(cream[4],tip-sign*3,3,tip-sign,2+open*.5)
+      oval(red[0],0,0,w,w+.5)
+      oval(fur[2],0,-.5,w-.5,w-.5)
+      oval(fur[3],-.5,-1,w-1,w-1.5)
+      oval(fur[4],-1,-3,w-2,2)
+      poly(red[0],0,-w,sign*w,-w-1-open,tip-sign*2,-w-open,tip,-1-open,sign*w,-2,0,1)
+      poly(fur[2],0,-w+.5,sign*w,-w-open,tip-sign*2.5,-w-open+.5,tip-sign,-2-open,sign*w,-2.5,0,0)
+      poly(fur[3],0,-w+.5,sign*w,-w-open,tip-sign*2,-w-open+1,sign*4,-4,0,-1)
+      thin(fur[5],0,-w+.5,sign*w,-w-open)
+      thin(cream[4],tip-sign*2.5,-w-open+1,tip-sign,-2-open)
+      thin(cream[5],-w+2,-3,-1,-w+1)
+      for(let j=0;j<3;j++)dot(cream[4],-3+j*1.5,1+j*.75)
+      if(evo){
+        for(let j=0;j<3;j++)tuft(fur,-sign*(2+j),-3+j,-sign*(w+j),-w+j*2,1.25)
+        gem(crystal,-sign*2,0,2,2.5)
+      }
+    }
+    if(turn>=2)claw(1)
+    move(0,0)
+    for(const s of both)for(let i=-1;i<=1;i++)leg(s,i)
+    if(!rear)shell()
+    body()
+    if(turn<2)claw(1)
+    claw(-1)
+    eyes()
+    if(rear)shell()
+    return
+  }
+  // Aster keeps the head almost still through the wing stroke. Each vane
+  // in the train trails the turn with a different delay and arc.
+  const air=idle||walking
+  const bob=air?sin(phase-.9)*2.1:0
+  const bank=a?.bank??(walking?wave*2.5:wave)
+  const bx=x+dy*bank*.65,by=(air?0:y)-23-3*E+bob
+  const hx=bx+dx*(10+E*2)+dy*wave*.8
+  const hy=by-11-E*2+dy*2-bob*.6+(a?.bow??0)
+  function star(u:number,v:number,p:Ramp,n:number){
+    thin(p[4],u-n,v,u+n,v)
+    thin(p[5],u,v-n-.5,u,v+n+.5)
+    dot(white,u,v)
+  }
+  function eyeSpot(u:number,v:number,w:number){
+    oval(blue[0],u,v,w+.5,w+1)
+    oval(gold[4],u,v,w,w+.5)
+    oval(tide[1],u,v,w-.5,w)
+    oval(crystal[3],u,v-.25,w-1,w-.5)
+    oval(blue[1],u,v-.5,w-1.5,w-1)
+    star(u,v-.5,crystal,Math.max(.5,w-2.5))
+  }
+  function train(){
+    move(bx,by)
+    const n=2+E
+    const fan=a?.tail??0
+    const drift=sin(phase-1.3)*(walking?3.5:2)+bank*.35
+    // The foreshortened fan sweeps up behind the bird, and trails farther
+    // outward in profile. The outer vanes unfurl before the center plume.
+    for(let i=n;i>=-n;i--){
+      const k=i/n
+      const curl=sin(phase-1.5+k*1.1)
+      const length=32+E*5-abs(k)*7+(walking?2:0)
+      const u=-dx*length+k*(19+E*5+fan*.65)*abs(dy)+drift*dy
+      const v=-dy*(18+E*3)+8+k*dx*13-abs(k)*6-fan*.8+3*curl
+      const mid=u*.52-dy*curl*4,h=v*.44+dx*7-3
+      const r=3+E*.5
+      const l=Math.max(1,Math.hypot(u-mid,v-h))
+      const qx=r*(v-h)/l,qy=r*(mid-u)/l
+      const tip=u+(u-mid)/l*(5+E),end=v+(v-h)/l*(5+E)
+      poly(blue[0],-dx*4,1,mid-qx,h-qy,u-qx*1.25,v-qy*1.25,tip,end,u+qx*1.25,v+qy*1.25,mid+qx,h+qy)
+      poly(plum[1],-dx*4,1,mid-qx*.8,h-qy*.8,u-qx,v-qy,tip,end,u+qx,v+qy,mid+qx*.8,h+qy*.8)
+      poly(plum[2],-dx*4,1,mid-qx*.7,h-qy*.7,u-qx,v-qy,tip,end,u,v,mid,h)
+      thin(plum[4],mid-qx*.75,h-qy*.75,u-qx,v-qy)
+      thin(crystal[3],u-qx,v-qy,tip,end)
+      thin(crystal[4],mid,h,u,v)
+      thin(gold[4],-dx*4,1,mid,h)
+      thin(blue[3],mid+qx*.65,h+qy*.65,u+qx,v+qy)
+      for(let j=1;j<=3;j++){
+        const t=j/5
+        const b=mid+(u-mid)*t,c=h+(v-h)*t
+        thin(plum[3],b,c,b+.25*(u-mid)+qx,c+.25*(v-h)+qy)
+        thin(blue[3],b,c,b+.25*(u-mid)-qx,c+.25*(v-h)-qy)
+      }
+      poly(crystal[3],u-qx,v-qy,tip,end,u+qx,v+qy,mid*.4+u*.6,h*.4+v*.6)
+      thin(tide[5],u-qx,v-qy,tip,end)
+      eyeSpot(u,v,r)
+      if(evo)star(mid,h,gold,.75)
+    }
+  }
+  function wing(s:number){
+    const far=s===1
+    const flap=a?a.wing-4:hit?sin(phase)*5:cos(phase-.5)*12
+    const root=bx+s*(4*abs(dy)+1)
+    const base=by-3-s*dx*3+s*bank*.45
+    move(root,base)
+    const reach=24+E*5+(a?.spread??0)-abs(flap)*.35
+    const span=far?reach*(1-dx*.79):reach
+    const turnX=far?-dx*8:dx*2
+    const end=s*span+turnX
+    const lift=-10+flap+s*bank*.45-(far?dx*5:0)
+    const wrist=end*.52,arch=lift*.55-3-3*wave
+    poly(blue[0],0,-2,wrist,arch-1,end,lift,end-s*6,lift+12,wrist,8,0,5)
+    for(let j=6;j>=0;j--){
+      const k=j/6
+      const u=end*(1-k*.7)-dx*8*k
+      const v=lift*(1-k*.55)+k*(17+E*3)-wave*k*3
+      const b=wrist*(1-k*.8),h=arch*(1-k*.75)+j*.6
+      const p=j%2?plum:blue
+      poly(blue[0],b,h,u+s*2,v-1,u+s,v+2,u-s*3,v+4,b,h+4)
+      poly(p[2],b,h,u+s*1.5,v,u+s*.5,v+2,u-s*3,v+3,b,h+3)
+      poly(p[3],b,h,u+s,v,u-s*2,v+2,b,h+2)
+      thin(p[4],b,h,u+s,v)
+      thin(tide[4],u+s,v,u-s*2,v+2)
+      if(j%2===0)thin(gold[4],u,v,u-s*3,v+.5)
+      if(evo&&j%2)star(u-s*2,v,crystal,1)
+    }
+    for(let i=4;i>=0;i--){
+      const k=i/5
+      const u=end*(.78-k*.6)-dx*2
+      const v=lift*(.82-k*.7)+k*10-wave*k*2
+      const b=wrist*(1-k),h=arch*(1-k)
+      poly(plum[0],0,0,b,h,u+s,v,u-2*s,v+3,b,h+4)
+      poly(plum[2],0,0,b,h,u,v,u-2*s,v+2,b,h+3)
+      thin(plum[4],b,h,u,v)
+      thin(crystal[4],u,v,u-2*s,v+1.5)
+      if(i===1&&(!far||turn<3))eyeSpot(u,v,2.5)
+    }
+    poly(gold[1],0,-2,wrist,arch-2,end,lift,wrist,arch+2,0,2)
+    poly(gold[4],0,-1,wrist,arch-1.5,end,lift,wrist,arch+.5)
+    thin(cream[5],0,-1,wrist,arch-2)
+    thin(white,wrist,arch-2,end,lift)
+    gem(crystal,wrist,arch,1.5+E,2+E)
+    if(charge>.35)star(wrist,arch,gold,2+charge)
+  }
+  function trunk(){
+    move(bx,by)
+    oval(blue[0],0,0,6.5+E,9+E)
+    oval(blue[2],0,-1,6+E,8.5+E)
+    oval(plum[2],-1,-1,5+E,8+E)
+    for(let i=0;i<3;i++){
+      const v=i*2-6
+      for(const s of both){
+        thin(blue[1],s*4,v,s,v+2.5)
+        thin(plum[4],s*4,v-.5,s,v+2)
+        dot(blue[4],s*3,v+.5)
+      }
+    }
+    for(let i=0;i<4;i++){
+      const v=i*2
+      thin(plum[4],-4,v,0,v+2)
+      thin(blue[4],0,v+2,4,v)
+    }
+    for(const s of both){
+      const u=3*s-dx*2,v=8+dy*2
+      line(blue[0],u-1,4,u-1-dx*2,v,2.5)
+      line(gold[2],u,5,u-dx*2,v)
+      thin(gold[5],u,6,u-dx*2,v)
+      thin(cream[4],u-dx*2,v,u+2*s-dx*2,v+2)
+    }
+  }
+  function neck(){
+    const a=bx+dx*4,h=by-6
+    move(0,0)
+    line(blue[0],bx-4,by-5,a-4,h-4,8)
+    line(blue[0],a-4,h-4,hx-4,hy-4,8)
+    line(plum[2],a-3.5,h-3.5,hx-3.5,hy-3.5,7)
+    line(blue[3],bx-3,by-3,a-3,h-3,6)
+    line(cream[2],a-2,h-2,hx-2,hy-2,5)
+    line(cream[4],a-1,h-2,hx-1,hy-2,3)
+    for(let i=0;i<3;i++){
+      const u=a-i*dx,v=h+2*i
+      thin(gold[4],u-4,v,u,v+2)
+      thin(gold[3],u,v+2,u+4,v)
+    }
+    gem(crystal,a,h+3,2,3)
+    move(hx,hy)
+    for(const s of both){
+      const u=s*(5+abs(dy)*3)-dx*(5+E*4)
+      const v=-9-E*2+wave*1.5+s*2*dx
+      poly(gold[1],s,-2,u,v,u-2*s,v+5,s*3,1)
+      poly(gold[4],s,-2,u,v,u-2*s,v+4,s*3,0)
+      thin(white,s,-2,u,v)
+      thin(gold[3],u-2*s,v+4,u+3*s,v+1)
+      if(evo)tuft(cream,s*3,-1,u-dx*4,v+6,2)
+    }
+    const tip=-dx*(5+E*2)+wave*1.5
+    line(blue[1],-1,-3,tip-1,-12-E*2,2)
+    thin(gold[4],0,-3,tip,-12-E*2)
+    eyeSpot(tip,-12-E*2,2.5)
+    oval(cream[1],0,0,6+E,5.75+E)
+    oval(cream[3],0,-.5,5.5+E,5.25+E)
+    oval(cream[5],-.5,-1.25,5+E,4+E)
+    for(const s of both){
+      if(turn>2&&s===1)continue
+      const u=4*s-dx*2
+      tuft(cream,u,1,u+4*s-dx*2,4,2)
+      tuft(cream,u,2,u+2*s-dx*2,6,2)
+    }
+    if(rear){
+      tuft(cream,0,1,-dx*2,7,3)
+      return
+    }
+    const bill=dx*(6+E)
+    oval(cream[3],bill,2,3.5,2)
+    oval(cream[5],bill,1.5,3,1.5)
+    poly(gold[1],bill-1,2,bill+1.5,1.5,bill+2+dx,2.5,bill+dx,4)
+    thin(gold[4],bill,2,bill+2,2.5)
+    for(const s of both){
+      if(turn>=3&&s===1)continue
+      const u=s<0?[-3.5,-2.5,-1,.5,2][d]:[3.5,4.5,5.5][d]
+      poly(plum[1],u-s*1.5,0,u+s*3,-2,u+s,2,u,2)
+      thin(blue[0],u-s*1.5,.25,u+s*2,-1)
+      if(!blink){
+        oval(plum[0],u,.25,1.25,1.25)
+        thin(crystal[4],u-s*.5,1,u+s,1)
+        dot(white,u,-.5)
+      }
+      thin(gold[3],u+s,2,u+s*2,1.5)
+    }
+    gem(crystal,bill*.4,-3,1.5,2.5)
+  }
+  if(!rear)train()
+  wing(1)
+  if(rear)neck()
+  trunk()
+  wing(-1)
+  if(!rear)neck()
+  else train()
+}

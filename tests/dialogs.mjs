@@ -24,7 +24,7 @@ try{
     g.save.character={name:'Willow',job:1,skin:1,hair:5,style:2}
     g.save.xp=3610
     g.save.created=true
-    g.save.party=[0,1,2,3,4,5].map(id=>makeMon(id,5))
+    g.save.party=[0,1,2,3,4,5,6,7,8].map(id=>makeMon(id,5))
     g.save.time=100
     const r=new Renderer(g),ui=new UI(g,r)
     g.group=g.wild.filter(w=>w.group===27)
@@ -34,6 +34,7 @@ try{
       const id=name.startsWith('scene')?Number(name.slice(5)):15
       g.save.quests={index:id,progress:name==='done'?quests[id].target:0}
       g.detail=0
+      if(name==='coastReward')g.result='Starlight Shroud\n+360 coins · +500 keeper XP'
       if(name==='reward')g.result='Starlight Pendant\n+220 coins · +320 keeper XP\nKeeper Lv. 64'
       if(name==='win')g.result='+246 XP per fighter · +30 coins\n+100 keeper XP\nKeeper Lv. 45'
       g.paneTo(name==='done'||name.startsWith('scene')?'quests':name)
@@ -50,7 +51,7 @@ try{
   for(const [width,height] of [[1440,900],[390,844],[844,390],[568,320],[320,568],[768,1024],[1280,720]]){
     await page.setViewportSize({width,height})
     await page.evaluate(()=>window.refresh())
-    for(const name of ['scene0','scene3','scene6','scene10','scene15','done','archive','encounter','party','journal','profile','settings','bag','guide','spells','reward','win','inn','map','equipment','shop']){
+    for(const name of ['scene0','scene3','scene6','scene10','scene15','done','archive','encounter','party','journal','profile','settings','bag','guide','spells','reward','win','inn','map','coast','coastReward','equipment','shop']){
       const dims=await page.evaluate(name=>window.show(name),name)
       checked++
       if(dims.y>1||dims.x>1||!dims.inside)console.log(width,name,dims)

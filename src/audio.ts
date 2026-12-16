@@ -47,8 +47,9 @@ const call: Phrase[] = [
   [[0,71,3],[3,67,1],[4,64,2]], [[0,63,4],[5,59,1],[6,63,2]]
 ]
 const hz = (note: number) => 440 * 2 ** ((note - 69) / 12)
-type Cue = 'call'|'step-wood'|'link'|'dodge'|'tap'|'heal'|'buff'|'bolt'|'capture'|'fail'|'summon'|'win'|'lose'|'xp'|'evolve'|'hit'|'step'|'attack'|'pickup'|'open'
+type Cue = 'beacon'|'lighthouse'|'call'|'step-wood'|'link'|'dodge'|'tap'|'heal'|'buff'|'bolt'|'capture'|'fail'|'summon'|'win'|'lose'|'xp'|'evolve'|'hit'|'step'|'attack'|'pickup'|'open'
 const jingles: Partial<Record<Cue, number[]>> = {
+  beacon: [74,81,83], lighthouse: [62,69,74,81,83,86],
   tap: [74], open: [67,74], pickup: [76,83], xp: [79,83,86],
   heal: [67,71,74,79], buff: [57,64,69,76], summon: [59,66,71,74],
   capture: [67,74,79,83,86], fail: [65,62], win: [67,71,74,79,78,81,79],
@@ -62,11 +63,11 @@ export class Sound {
   private ctx?: AudioContext
   private samples?: Soundbank
   private ambience=true
-  private environment:[number,boolean,number,number]=[0,false,300,0]
+  private environment:[number,boolean,number,number,number]=[0,false,300,0,0]
 
-  // Distance is measured from the nearest bank, not the river centre.
-  scene(area:number,night:boolean,riverDistance:number,side:number){
-    this.environment=[area,night,riverDistance,side]
+  // Bank distance controls the stream. Eastward travel brings up the surf.
+  scene(area:number,night:boolean,riverDistance:number,side:number,heroX=0){
+    this.environment=[area,night,riverDistance,side,heroX]
     this.samples?.position(...this.environment)
     this.samples?.update(this.music,this.ambience,this.fight)
   }
@@ -311,7 +312,13 @@ export class Sound {
 
   strike(species:number,move:0|1|2,pan:number,duration:number,bounce=false){
     if(!this.ctx||!this.sfx||document.hidden)return
-    // Each new elemental cue includes its own attack and contact sounds.
+    // Sunspire attacks include their windup, with contact at .30/.50/.65s.
+    // Ricochets use just a softer basic attack, without a second full windup.
+    if(species>=6&&!bounce){
+      const cue='attack-'+species+(move?'-'+move:'')
+      if(this.samples?.play(cue,pan,0,1,move?.94:.8))return
+    }
+    // Each elemental cue includes its own attack and contact sounds.
     // Avoid layering full keeper spell recordings over simultaneous hits.
     const rate=bounce?1.06:[1.035,1,.95][move]
     const level=bounce?.48:move?1:.8
@@ -320,7 +327,8 @@ export class Sound {
       this.play('attack',species,pan,delay)
   }
 
-  play(id: Cue, species = 0, pan = 0, delay = 0): void {
+  // A newly lit beacon answers the victory fanfare before the XP cue.
+  play(id: Cue, species = 0, pan = 0, delay = id==='beacon' ? .9 : 0): void {
     if (!this.ctx || !this.sfx || document.hidden) return
     const at = this.ctx.currentTime + .004 + delay
     if(id==='step'||id==='step-wood'){
@@ -344,7 +352,7 @@ export class Sound {
     const bus = this.effects
     const line = jingles[id]
     if (line) {
-      const fanfare = id === 'win' || id === 'lose' || id === 'evolve'
+      const fanfare = id === 'lighthouse' || id === 'win' || id === 'lose' || id === 'evolve'
       const pace = id === 'lose' ? .24 : fanfare ? .137 : .066
       line.forEach((note, i) => {
         const start = at + i * pace
@@ -365,7 +373,8 @@ export class Sound {
     } else if (id === 'attack') {
       const [from, to, filter] = [
         [230,75,970], [329,587,650], [380,112,1480],
-        [730,1050,2150], [415,196,540], [101,48,325]
+        [730,1050,2150], [415,196,540], [101,48,325],
+        [698,163,2160], [192,84,750], [587,880,1360]
       ][species] ?? [226,93,800]
       this.rustle(bus, at, .42, filter, .21, .075)
       this.tone(bus, at, from, .31, .092, this.reed, .04, to)

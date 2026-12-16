@@ -47,6 +47,24 @@ export const species = [
     base: { hp: 131, attack: 18, speed: 78, critical: 5, dodge: 3, defense: 34 },
     reach: 79, strafe: 0.11, power: 1.46,
   },
+  {
+    name: 'Sparkfoot', evolution: 'Stormjack', type: 'Lightning', move: 'Thunderstep',
+    description: 'Bounds past the front line and forks lightning between clustered foes.',
+    base: { hp: 97, attack: 16, speed: 128, critical: 17, dodge: 13, defense: 12 },
+    reach: 69, strafe: .64, power: 1.48,
+  },
+  {
+    name: 'Reefling', evolution: 'Atollus', type: 'Tide', move: 'Riptide Clamp',
+    description: 'Reels in guarded foes and shelters its pack among living coral.',
+    base: { hp: 127, attack: 16, speed: 74, critical: 6, dodge: 3, defense: 38 },
+    reach: 78, strafe: .14, power: 1.32,
+  },
+  {
+    name: 'Aster', evolution: 'Solstice', type: 'Celestial', move: 'Comet Veil',
+    description: 'Lifts curses from its allies and draws healing light from falling stars.',
+    base: { hp: 103, attack: 17, speed: 98, critical: 11, dodge: 10, defense: 14 },
+    reach: 154, strafe: .4, power: 1.25,
+  },
 ] as const
 
 export type MoveIndex = 0 | 1 | 2
@@ -104,6 +122,18 @@ const kits = [
     'Slams the earth to damage foes around the target.', 98, 5.2,
     { name: 'Crystal Guard', description: 'Launches shards and shields a threatened ally from 45% of damage for 3 seconds.',
       cooldown: 7, reach: 139, power: 1.02 }),
+  kit(6, 'Static Kick', 'Kicks at close range with a burst of charge.',
+    'Dashes into a distant foe and rebounds to one side.', 174, 4.7,
+    { name: 'Storm Crown', description: 'Calls down lightning that forks to two nearby foes for reduced damage.',
+      cooldown: 6.4, reach: 124, power: 1.18 }),
+  kit(7, 'Pincer Chop', 'Brings a heavy claw down on a single foe.',
+    'Breaks a foe’s guard and drags it into claw range.', 151, 5.3,
+    { name: 'Coral Bastion', description: 'Strikes a foe and shields itself and nearby allies from 45% of damage for 2 seconds.',
+      cooldown: 7.6, reach: 116, power: 1.02 }),
+  kit(8, 'Star Quill', 'Fires a single starlit feather.',
+    'Sweeps backward after striking and clears all roots and marks from its team.', 165, 5.9,
+    { name: 'Celestial Choir', description: 'Rains stars on foes in range. Each hit heals the weakest ally for 4% of its maximum HP.',
+      cooldown: 7, reach: 179, power: 1.08 }),
 ]
 export const movesFor = (id: number) => kits[id]
 
@@ -205,6 +235,9 @@ const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 const bearing = (a: Point, b: Point) => Math.atan2(b.y - a.y, b.x - a.x)
 const health = (a: Unit) => a.mon.hp / a.attributes.hp
 const STEP = 1 / 60
+const rushes = (id: number, move: MoveIndex) =>
+  ((id === 0 || id === 6) && move === 1) || (id === 3 && move === 2)
+const coralReach = 126
 
 function setState(u: Unit, state: Fighter['state']) {
   if (state !== u.state || state === 'attack' || state === 'hit') u.time = 0
@@ -466,6 +499,24 @@ export class Battle {
         const ward = this.supportTarget(u, true)
         return !ward.guardTime && (ward.reserved > 0 || health(ward) < .62) ? 48 : -4
       }
+      case 6:
+        if (move === 1) return d > 88 || foe.rootTime || foe.markTime ? 36 : -7
+        return clustered ? 47 : d < 90 || health(u) < .48 ? 16 : -6
+      case 7: {
+        if (move === 1) return foe.guardTime ? 78 : d > 93 ? 31 : -6
+        let need = 0
+        for (const ally of this.units) {
+          if (ally.side !== u.side || !ally.mon.hp || ally.guardTime || dist(u, ally) > coralReach * this.scale) continue
+          if (ally.reserved > .01 || health(ally) < .78 || ally === foe.target) need++
+        }
+        return need ? 26 + need * 13 : -4
+      }
+      case 8:
+        if (move === 1) {
+          const cleanse = this.units.some(a => a.side === u.side && a.mon.hp && (a.rootTime > .5 || a.markTime > .5))
+          return cleanse ? 62 : d < 107 || health(foe) < .65 ? 26 : -7
+        }
+        return clustered ? 38 : health(this.supportTarget(u, false)) < .83 ? 24 : -8
       default: return 0
     }
   }
@@ -487,12 +538,15 @@ export class Battle {
       // A keeper can request a focus target. Respect clear shots and
       // life-saving support over a long chase or redundant finishing blow.
       if (!u.side && foe === this.priority && left > 0) score += 39
-      if (foe.guardTime) score -= 42
+      // A crab opens protected targets for allied bursts. A jackrabbit
+      // hunts ranged attackers while they are occupied with another ally.
+      if (foe.guardTime && !(u.mon.id === 7 && u.cooldowns[1] <= u.cooldowns[0])) score -= 42
+      if (u.mon.id === 6 && species[foe.mon.id].reach > 110 && foe.target !== u) score += 21
       if (foe.markTime) score += 48
       if (foe.rootTime) score += 16
       if (!clearLine(u, foe, this.open)) score -= 140
       if (foe.target && foe.target !== u && foe.target.mon.hp && health(foe.target) < .55) {
-        score += u.mon.id === 5 ? 105 : 27
+        score += u.mon.id === 5 || u.mon.id === 7 ? 105 : 27
       }
       let neighbors = 0
       for (const enemy of this.units) {
@@ -500,11 +554,13 @@ export class Battle {
         if (u.mon.id === 0) {
           const facing = Math.cos(bearing(u, foe) - bearing(u, enemy))
           if (dist(u, enemy) < 144 * this.scale && facing > .4) neighbors++
+        } else if (u.mon.id === 8) {
+          if (dist(u, enemy) < kit[2].reach * this.scale && clearLine(u, enemy, this.open)) neighbors++
         } else if (dist(foe, enemy) < 121 * this.scale) neighbors++
       }
       for (const move of [0, 1, 2] as const) {
         if (move && u.cooldowns[move] > u.cooldowns[0]) continue
-        if (u.rootTime && ((u.mon.id === 0 && move === 1) || (u.mon.id === 3 && move === 2))) continue
+        if (u.rootTime && rushes(u.mon.id, move)) continue
         const chase = Math.max(0, d - kit[move].reach)
         const value = score + this.tactic(u, foe, move, d, neighbors) - chase * .32
         if (value > best) { choice = foe; best = value; u.plan = move }
@@ -525,11 +581,11 @@ export class Battle {
     u.flank *= -1
     setState(u, 'attack')
     if (direct && !u.rootTime) {
-      if ((id === 0 && move === 1) || (id === 3 && move === 2)) {
+      if (rushes(id, move)) {
         u.rush = { target: foe, start: { x: u.x, y: u.y },
-          launch: id === 0 ? .16 : .28, landing: timing.impact - .03 }
+          launch: id === 0 ? .16 : id === 6 ? .24 : .28, landing: timing.impact - .03 }
       } else {
-        const surge = (id === 0 || id === 5) && !move
+        const surge = (id === 0 || id === 5 || id === 6 || id === 7) && !move
           ? Math.max(0, dist(u, foe) / this.scale - 49) * 7 : 38
         u.pushX += Math.cos(u.angle) * surge
         u.pushY += Math.sin(u.angle) * surge
@@ -538,6 +594,16 @@ export class Battle {
     const wildPower = u.side ? Math.min(1, .79 + .04 * u.mon.level) : 1
     const power = u.attributes.attack * (boosted ? 1.3 : 1) * wildPower * kit[move].power
     this.launch(u, foe, timing.impact, move, false, power)
+    if (id === 8 && move === 2) {
+      // Each visible foe gets its own arc and damage reservation. Losing
+      // one target between release and contact leaves the other stars intact.
+      for (const other of this.units) {
+        if (other === foe || other.side === u.side || !other.mon.hp) continue
+        if (dist(u, other) <= kit[2].reach * this.scale && clearLine(u, other, this.open)) {
+          this.launch(u, other, timing.impact, move, false, power * .57, u)
+        }
+      }
+    }
   }
 
   private act(u: Unit) {
@@ -688,7 +754,42 @@ export class Battle {
     if (!target.mon.hp || (!source.mon.hp && !hit.bolt)) return
     const id = source.mon.id
     const damage = this.damage(hit, target, power)
+    if (id === 8 && move === 2 && damage) {
+      const weak = this.supportTarget(source, false)
+      this.restore(source, weak, weak.attributes.hp * .04, move)
+    }
     if (!move || origin) return
+    if (id === 6) {
+      if (move === 1 && !source.rootTime) {
+        const angle = source.angle + source.flank * 2.26
+        source.pushX += Math.cos(angle) * 339
+        source.pushY += Math.sin(angle) * 339
+      } else if (move === 2) {
+        const nearby = this.units.filter(a => a.side === target.side && a !== target && a.mon.hp &&
+          dist(target, a) <= 121 * this.scale && clearLine(target, a, this.open))
+        nearby.sort((a,b) => dist(a, target) - dist(b, target))
+        for (const foe of nearby.slice(0, 2)) this.launch(source, foe, .18, move, false, power * .65, target)
+      }
+      return
+    }
+    if (id === 7) {
+      if (move === 2) for (const ally of this.units) {
+        if (ally.side !== source.side || !ally.mon.hp || ally.guardTime >= 2 || dist(ally, source) > coralReach * this.scale) continue
+        ally.guardTime = 2
+        this.emit({ kind: 'buff', source, target: ally, duration: 2, move, special: true, critical: false, amount: 0 })
+      }
+      return
+    }
+    if (id === 8) {
+      if (move === 1) {
+        for (const ally of this.units) {
+          if (ally.side === source.side && ally.mon.hp) ally.rootTime = ally.markTime = 0
+        }
+        source.pushX -= Math.cos(source.angle) * 220
+        source.pushY -= Math.sin(source.angle) * 220
+      }
+      return
+    }
     if (id === 1) {
       if (move === 1) {
         const weak = this.supportTarget(source, false)
@@ -711,7 +812,7 @@ export class Battle {
       source.pushX -= Math.cos(source.angle) * 255
       source.pushY -= Math.sin(source.angle) * 255
     }
-    if ((id === 0 && move === 1) || (id === 3 && move === 2)) return
+    if (rushes(id, move)) return
     let next: Unit | undefined
     for (const foe of this.units) {
       if (foe.side !== target.side || !foe.mon.hp || foe === target) continue
@@ -739,7 +840,14 @@ export class Battle {
       return 0
     }
     const critical = !bolt && this.random() * 100 < source.attributes.critical
-    if (source.mon.id === 2 && move === 2) {
+    if (source.mon.id === 7 && move === 1) {
+      // Break guard only on contact. The pull uses the normal collision
+      // solver and eases off before the two creatures overlap.
+      target.guardTime = 0
+      const pull = Math.min(720, Math.max(0, dist(source, target) / this.scale - 52) * 7.2)
+      target.pushX = -Math.cos(a) * pull
+      target.pushY = -Math.sin(a) * pull
+    } else if (source.mon.id === 2 && move === 2) {
       const center = target === hit.target ? source : hit.target
       const angle = bearing(target, center)
       const pull = target === hit.target ? 140 : Math.min(520, dist(target, center) / this.scale * 5)

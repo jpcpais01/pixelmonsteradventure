@@ -1,3 +1,4 @@
+import {signals,nextSignal,coastPacks,coastLoot,spire,mill,prize} from './coastStory'
 import {cs,sn,tilt,spans} from './depth'
 import {Follow,wander,type Roamer} from './motion'
 import {Keeper,loadSpells,moves,slots,type Spell} from './keeper'
@@ -11,12 +12,15 @@ import { World,dist,zone,river,width,type Point } from './world'
 import { route,nearby } from './navigation'
 import { sin,cos,random } from './pixels'
 export const starters=[1,0,2].map((id,i)=>({x:(i-1)*74,y:i===1?66:54,mon:makeMon(id)}))
+export const lighthouseDoor={x:spire.x,y:spire.y+19,name:'Visit the lighthouse',panel:'coast'}
 export const places=[
   {x:57,y:-9,name:'Visit market',panel:'shop'},
   {x:12,y:-99,name:'Visit market',panel:'shop'},
   {x:-174,y:-50,name:'Rest at the inn',panel:'inn'},
   {x:-662,y:-36,name:'Rest at the lodge',panel:'inn'},
   {x:-76,y:-13,name:'Read signpost',panel:'map'},
+  lighthouseDoor,
+  {x:mill.x,y:mill.y+19,name:'Rest at the windmill',panel:'inn'},
   {x:-17,y:380,name:'Read signpost',panel:'map'}
 ]
 // Keep stable pack IDs so earlier saves still suppress the right encounters.
@@ -28,11 +32,12 @@ const habitats=[
   [13,474,436,3,2,5],[14,770,524,4,1,3,2],
   [15,-497,107,2,0,5],[16,-827,168,3,4],[17,-649,305,3,3,4,0],
   [18,-532,487,3,1,5],[20,-660,-210,3,5,4],[22,-104,-455,3,4,3],
-  [23,124,-357,3,5],[25,-788,-391,4,0,5],[26,579,-398,4,4,5,3],[27,816,-550,5,4,5,1]
+  [23,124,-357,3,5],[25,-788,-391,4,0,5],[26,579,-398,4,4,5,3],[27,816,-550,5,4,5,1],
+  ...coastPacks
 ]
 export type Wild=Roamer&{mon:Mon,group:number,away:number}
 type Save={
-  created:boolean,character:Character,xp:number,gear:Gear,quests:QuestState,spells:Spell[],
+  lights:number,created:boolean,character:Character,xp:number,gear:Gear,quests:QuestState,spells:Spell[],
   support:number[],party:Mon[],pos:Point,coins:number,potions:number,wins:number,music:boolean,ambience:boolean,sfx:boolean,time:number,close:boolean,low:boolean,loot:number[],defeated:number[]}
 export type Effect={kind:string,caster?:Point,victim?:Fighter,scale?:number,targetScale?:number,source:Point,target:Point,age:number,life:number,id:number,label?:string,special?:boolean,move?:0|1|2}
 export const saveKey='wildkin/1'
@@ -44,7 +49,7 @@ export class Game{
   hero={x:0,y:0,angle:Math.PI/2,moving:false,distance:0}
   pet={...this.hero}
   save:Save={
-    created:false,character:defaultCharacter(),xp:0,gear:newGear(),quests:newQuests(),spells:loadSpells(null),
+    lights:0,created:false,character:defaultCharacter(),xp:0,gear:newGear(),quests:newQuests(),spells:loadSpells(null),
     support:[],party:[],pos:{x:0,y:0},coins:60,potions:3,wins:0,music:true,ambience:true,sfx:true,time:0,close:false,low:false,loot:[],defeated:[]}
   keys=new Set<string>()
   path:Point[]=[]
@@ -77,6 +82,7 @@ export class Game{
       const data=JSON.parse(localStorage.getItem(saveKey)||'null')
       if(data?.party?.length||data?.created){
         this.save={...this.save,...data,ambience:data.ambience??data.sfx??true,
+          lights:(Number.isInteger(data.lights)&&data.lights>=0&&data.lights<=7)||data.lights===15?data.lights:0,
           character:loadCharacter(data.character),created:!!data.created,
           support:Array.isArray(data.support)?data.support.slice(0,2):[],
           xp:Number.isSafeInteger(data.xp)&&data.xp>=0?data.xp:(data.wins??0)*100,spells:loadSpells(data.spells),
@@ -103,12 +109,13 @@ export class Game{
       const x=rand()*1660-830,y=rand()*1100-550
       if(this.world.walkable(x,y)&&Math.abs(x-river(y))>width(y)+19)this.loot.push({x,y})
     }
+    for(const [x,y] of coastLoot)this.loot.push(nearby(this.world,{x,y}))
   }
   private nextSoundscape=0
   private updateSoundscape(){
     const hour=(this.save.time/24+9)%24
     const offset=river(this.hero.y)-this.hero.x
-    this.sound.scene(this.area,hour>=18||hour<6,Math.abs(offset)-width(this.hero.y),offset)
+    this.sound.scene(this.area,hour>=18||hour<6,Math.abs(offset)-width(this.hero.y),offset,this.hero.x)
     this.nextSoundscape=this.time+.16
   }
   get party(){return this.save.party}
@@ -165,6 +172,25 @@ export class Game{
     const reward=awardGear(this.save.gear,this.save.character.job,q.slot,q.tier)
     this.result=[reward,'+'+q.coins+' coins · +'+q.xp+' keeper XP',level].filter(Boolean).join('\n')
     this.sound.play('xp');this.persist();this.paneTo('reward')
+  }
+  followSignal(){
+    if(this.starter||this.fight||this.save.lights===15)return
+    const node=signals[nextSignal(this.save.lights)]
+    const target=node?this.wild.find(w=>w.group===node.group)!:lighthouseDoor
+    if(target===lighthouseDoor&&dist(this.hero,target)<49){
+      const reward=awardGear(this.save.gear,this.save.character.job,prize.slot,prize.tier)
+      this.save.lights=15
+      this.save.coins+=prize.coins
+      const level=this.grantXP(prize.xp)
+      this.result=[reward,'+'+prize.coins+' coins · +'+prize.xp+' keeper XP',level].filter(Boolean).join('\n')
+      this.sound.play('lighthouse')
+      this.persist();this.paneTo('coastReward')
+      return
+    }
+    if(node)for(const w of this.wild)if(w.group===node.group)w.away=0
+    this.paneTo()
+    this.go(target,true)
+    this.tracking=!!this.pending
   }
   get area(){return zone(this.hero.x,this.hero.y)}
   persist(){
@@ -320,7 +346,7 @@ export class Game{
       if(kind==='attack')this.sound.strike(source.mon.id,e.move,pan(e.origin??source),duration,!!e.origin)
     }else{
       const text=kind==='damage'?(critical?'Crit! ':'')+amount:kind==='dodge'?'Dodge':kind==='heal'?'+'+amount:kind==='buff'?(e.move===2?'Guard':'Power up'):''
-      this.fx(kind,e.bolt?this.hero:e.origin??source,target,.72,kind==='ko'?target.mon.id:e.bolt?6:source.mon.id,text,critical,e.move,target)
+      this.fx(kind,e.bolt?this.hero:e.origin??source,target,.72,kind==='ko'?target.mon.id:e.bolt?9:source.mon.id,text,critical,e.move,target)
       if(kind==='damage'){this.shake=Math.max(this.shake,critical?.15:e.move||e.bolt?.09:0);this.sound.play('hit',0,pan(target))}
     }
   }
@@ -343,6 +369,13 @@ export class Game{
       const xp=this.group.reduce((sum,w)=>sum+42+w.mon.level*8,0)
       let gained=0
       const rewards:string[]=['+100 keeper XP']
+      const signal=signals.findIndex(a=>a.group===this.group[0].group)
+      if(signal>=0&&!(this.save.lights&(1<<signal))){
+        this.save.lights|=1<<signal
+        this.sound.play('beacon')
+        rewards.push(signals[signal].name+' beacon lit')
+        if(this.save.lights===7)rewards.push('Return to the lighthouse')
+      }
       if(level)rewards.push(level)
       if(!wasReady&&ready(quest))rewards.push('Quest complete · '+active(quest)?.title)
       for(let i of this.team){

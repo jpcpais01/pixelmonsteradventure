@@ -1,4 +1,5 @@
 import { canvas, line, oval, rect } from './pixels'
+import {eastPortrait} from './eastPortraits'
 
 const portraits = new Map<number, HTMLCanvasElement>()
 const moon = ['#100e27','#142263','#184299','#137ccb','#08d8fa','#91ffff','#faffff']
@@ -55,6 +56,7 @@ export function wildPortrait(id: number, evo: boolean): HTMLCanvasElement {
     spot(white,x-1,y-2,2)
   }
 
+  if(id>=6)eastPortrait(id,evo,{ink,white,p,o,l,spot,mirror,glint})
   if(id===3){
     const g=dawn
     const f=['#34162b','#79353a','#ae5742','#d98045','#f5b560','#ffe29c','#fff4d8','#fffef6']
@@ -432,7 +434,7 @@ export function wildPortrait(id: number, evo: boolean): HTMLCanvasElement {
   }
   if(id===4) trim([[0,1],[18,1],[24,2],[27,1],[39,1],[45,6],[48,4],[51,2],[54,4],[59,2],[62,3],[66,3],[72,4],[80,4]])
   else if(id===3)trim([[50,2],[65,3],[79,1],[80,1]])
-  else trim([[43,1],[56,4],[68,1],[80,2]])
+  else if(id===5)trim([[43,1],[56,4],[68,1],[80,2]])
 
   // One-pixel keyline keeps pale edge details crisp over the world.
   const data=ctx.getImageData(0,0,80,80)

@@ -27,7 +27,7 @@ function point(x:number,y:number){
     return
   }
   if(g.fight)return
-  const obj=g.wild.find(w=>!w.away&&score(w)<28)??places.find(a=>score(a)<26||(a.panel==='shop'||a.panel==='inn')&&Math.abs(pos.x-a.x)<(a.x===57?30:55)&&pos.y<a.y&&pos.y>a.y-(a.x===57?55:104))
+  const obj=g.wild.find(w=>!w.away&&score(w)<28)??places.find(a=>score(a)<26||(a.panel==='shop'||a.panel==='inn'||a.panel==='coast')&&Math.abs(pos.x-a.x)<(a.x===57?30:55)&&pos.y<a.y&&pos.y>a.y-(a.x===57?55:104))
   g.go(obj??pos,!!obj)
 }
 r.view.onpointerdown=e=>{

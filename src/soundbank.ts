@@ -3,13 +3,13 @@ const assets=import.meta.glob<string>('./sounds/*.mp3',{
   eager:true,query:'?url&no-inline',import:'default'
 })
 const urls=new Map(Object.entries(assets).map(([file,url])=>[file.slice('./sounds/'.length,-4),url]))
-const zones=['willowbrook','amberwood','ridge','bloomfen','mistwater']
+const zones=['willowbrook','amberwood','ridge','bloomfen','mistwater','sunspire']
 type Channel='score'|'area'|'river'
 type Layer={id:string,start:number,source:AudioBufferSourceNode,gain:GainNode}
 type Slot={wanted?:string,live?:Layer,revision:number}
 const volume:Record<string,number>={
   tap:.25,open:.35,step:.24,'step-wood':.3,hit:.38,dodge:.3,link:.4,summon:.39,
-  win:.84,lose:.84,evolve:.84,xp:.65,pickup:.53
+  win:.84,lose:.84,evolve:.84,xp:.65,pickup:.53,beacon:.75,lighthouse:.87
 }
 
 export class Soundbank {
@@ -61,7 +61,7 @@ export class Soundbank {
   warm(){
     if(this.warmed)return
     this.warmed=true
-    const ids=[...urls.keys()].filter(id=>!['village','journey','battle','night','river',...zones].includes(id))
+    const ids=[...urls.keys()].filter(id=>!['village','journey','battle','night','river','surf',...zones].includes(id))
     const worker=async()=>{while(ids.length)await this.buffer(ids.shift()!)}
     void worker();void worker()
   }
@@ -113,8 +113,16 @@ export class Soundbank {
   get hasScore(){return urls.has(this.slots.score.wanted??'')}
   get hasArea(){return urls.has(this.slots.area.wanted??'')}
 
-  position(area:number,night:boolean,riverDistance:number,side:number){
+  position(area:number,night:boolean,riverDistance:number,side:number,heroX=0){
     this.area=area;this.night=night
+    // River and coast are far apart, so a single water channel can carry
+    // either layer. Keep the waves wide and gradually open up near shore.
+    if(area===5){
+      const f=Math.min(1,Math.max(0,(heroX-1450)/240))
+      this.water=f*f*(3-2*f)
+      this.balance=.36-.26*f
+      return
+    }
     this.water=Math.max(0,1-Math.max(0,riverDistance)/135)**2
     this.balance=.54*Math.max(-1,Math.min(1,side/68))
   }
@@ -123,7 +131,7 @@ export class Soundbank {
     const town=this.area===0
     this.loop('score',music?(battle?'battle':town?'village':'journey'):undefined)
     this.loop('area',ambient?(this.night?'night':zones[this.area]):undefined)
-    this.loop('river',ambient&&this.water>.003?'river':undefined)
+    this.loop('river',ambient&&this.water>.003?(this.area===5?'surf':'river'):undefined)
     const now=this.ctx.currentTime
     this.riverVolume.gain.setTargetAtTime(this.water*.92,now,.25)
     this.riverPan.pan.setTargetAtTime(this.balance,now,.25)

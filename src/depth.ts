@@ -1,3 +1,4 @@
+import {coastCliff,shore} from './coast'
 import {river,width,type Point} from './world'
 const {abs,min,max,sin,cos}=Math
 const smooth=(n:number)=>{const a=min(1,max(0,n));return a*a*(3-2*a)}
@@ -11,6 +12,13 @@ export function elevation(x:number,y:number){
   const h=flatTown*(13*sin(x/86+y/139)+12*cos(y/56)+5*sin(x/48-y/34)
     +smooth((-y-235)/75)*38+smooth((-y-415)/72)*42
     +smooth((-x-360)/52)*26)
+  if(x>840){
+    const cliff=coastCliff(y)
+    const land=smooth((shore(y)-x)/(58-31*cliff))
+    const hills=15+11*sin(x/94+y/105)+8*cos(y/67)+34*smooth((-y-237)/160)
+    const coast=-12+land*(12+hills*(1-smooth((x-1400)/200))+(6+23*cliff)*smooth((x-1415)/155))
+    return h+(coast-h)*smooth((x-840)/185)
+  }
   // Smooth approaches to both crossings, with a lowered river bed.
   return (h*smooth((bank-10)/96))-30*smooth((9-bank)/13)-16*smooth(-bank/32)
 }

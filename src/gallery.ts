@@ -1,3 +1,4 @@
+import {coastPanorama} from './coastPanorama'
 import type {Game} from './game'
 import {sprite} from './sprites'
 import {oval} from './pixels'
@@ -10,7 +11,7 @@ function illustration(index:number,story:boolean){
   const key=story?index:-index-1
   let painting=cache.get(key)
   if(!painting){
-    painting=story?questScene(index):landscape(index)
+    painting=index===16?coastPanorama(story):story?questScene(index):landscape(index)
     if(cache.size>=4)cache.delete(cache.keys().next().value!)
     cache.set(key,painting)
   }

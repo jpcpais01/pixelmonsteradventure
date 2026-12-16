@@ -1,3 +1,4 @@
+import {mapWidth} from './bounds'
 import {canvas,random,round,rect,oval,line,cos,sin,type Ctx} from './pixels'
 const {abs,max,min}=Math
 
@@ -216,7 +217,7 @@ export function pillar(seed:number,h:number,crystal=false){
 
 // Precompute speckled light so the renderer only composites one layer per frame.
 export function lightMap(){
-  const p=canvas(2000,1440),s=random(72464)
+  const p=canvas(mapWidth,1440),s=random(72464)
   p.translate(1000,720)
   for(let n=0;n<230;n++){
     const x=s()*2000-1000,y=s()*1440-720
@@ -225,7 +226,7 @@ export function lightMap(){
     grad.addColorStop(0,'#0e18455e');grad.addColorStop(1,'#0d255100')
     p.fillStyle=grad;p.fillRect(x-r,y-r,r*2,r*2)
   }
-  for(let [x,y,r] of [[-247,42,99],[128,-27,64],[245,70,72],[-388,112,86],[-45,-122,40],[91,202,108],[335,-104,110]]){
+  for(let [x,y,r] of [[-247,42,99],[128,-27,64],[245,70,72],[-388,112,86],[-45,-122,40],[91,202,108],[335,-104,110],[990,80,74],[1197,273,62],[1466,-134,55],[1260,-460,112]]){
     for(let i=0;i<95;i++){
       const a=s()*6.28,d=s()*r,u=x+cos(a)*d,v=y+sin(a)*d*.55
       p.globalAlpha=.04+s()*.13

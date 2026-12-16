@@ -129,7 +129,7 @@ test('each starter can win a first solo encounter with a capture window', () => 
   }
 })
 
-test('all 18 techniques are used, telegraphed on time, and respect their independent cooldowns', () => {
+test('all 27 techniques are used, telegraphed on time, and respect their independent cooldowns', () => {
   const names = new Set()
   for (const [id, info] of species.entries()) {
     const kit = movesFor(id)
@@ -140,14 +140,14 @@ test('all 18 techniques are used, telegraphed on time, and respect their indepen
       assert.ok(move.description && move.cooldown > 0 && move.power > 0 && move.reach > 0)
     }
   }
-  assert.equal(names.size, 18)
+  assert.equal(names.size, 27)
   const used = new Set()
   for (let trial = 0; trial < 8; trial++) {
     const previous = new Map()
     const telegraphs = new Map()
     let tick = 0
     const party = ids => ids.map((id, i) => spawn(id, id < 3 ? -65 : 65, (i - 1) * 65))
-    const sim = new Battle(party([0,1,2]), party([3,4,5]), open, e => {
+    const sim = new Battle(party([0,1,2]), party(trial % 2 ? [6,7,8] : [3,4,5]), open, e => {
       const id = e.source.mon.id
       const kit = movesFor(id)
       assert.equal(e.special, !!e.move)
@@ -288,4 +288,90 @@ test('keeper focus tips a close decision and redirects after a capture', () => {
   sim.update(4)
   assert.ok(events.slice(1).length>0)
   assert.ok(events.slice(1).every(foe=>foe===other))
+})
+
+test('Thunderstep bounds toward ranged prey then rebounds off axis', () => {
+  const sim = new Battle([spawn(6,-60)], [spawn(2,60)], open, undefined, 1, steady)
+  sim.update(.4)
+  const [runner] = sim.fighters
+  assert.equal(runner.move, 1)
+  const start = runner.x
+  sim.update(.48)
+  assert.ok(runner.x > start + 40)
+  const impact = {x:runner.x,y:runner.y}
+  sim.update(.18)
+  assert.ok(runner.x < impact.x - 6)
+  assert.ok(Math.abs(runner.y - impact.y) > 10)
+})
+
+test('Storm Crown forks once from the first hit and keeps the original caster', () => {
+  const events = []
+  const foes = [-33,0,33].map(y => spawn(5,42,y))
+  const sim = new Battle([spawn(6,-42)], foes, open, e => {
+    if (!e.source.side) events.push(e)
+  }, 1, steady)
+  for(const f of sim.fighters.slice(1)) f.rootTime=2
+  sim.update(1.35)
+  const attacks = events.filter(e => e.kind === 'attack')
+  assert.equal(attacks.length, 3)
+  assert.equal(attacks[0].move, 2)
+  assert.ok(attacks.slice(1).every(e => e.origin === attacks[0].target && e.duration === .18))
+  const hits = events.filter(e => e.kind === 'damage')
+  assert.equal(new Set(hits.map(e => e.target)).size, 3)
+  assert.ok(hits.every(e => e.source === sim.fighters[0]))
+  assert.ok(hits.slice(1).every(e => e.amount < hits[0].amount))
+})
+
+test('Riptide Clamp strips guard on contact and reels in the target', () => {
+  const sim = new Battle([spawn(7,-60)], [spawn(2,60)], open, undefined, 1, steady)
+  const [crab,foe] = sim.fighters
+  foe.guardTime = 3
+  sim.update(.85)
+  assert.equal(crab.move, 1)
+  assert.ok(foe.guardTime > 2)
+  const before = foe.x
+  sim.update(.28)
+  assert.equal(foe.guardTime, 0)
+  assert.ok(foe.x < before - 30)
+  const expected = Math.round(stats(crab.mon).attack * movesFor(7)[1].power * 100 / (100+stats(foe.mon).defense))
+  assert.equal(foe.maxHP-foe.mon.hp, expected)
+})
+
+test('Coral Bastion covers the local group without warding distant allies', () => {
+  const sim = new Battle([spawn(7,-42),spawn(5,-48,42),spawn(4,-265)], [spawn(5,42)], open, undefined, 1, steady)
+  const [crab,near,far] = sim.fighters
+  near.mon.hp = 80
+  near.rootTime = far.rootTime = 2
+  sim.update(1.05)
+  assert.equal(crab.move, 2)
+  assert.ok(crab.guardTime > 1.9 && near.guardTime > 1.9)
+  assert.equal(far.guardTime, 0)
+})
+
+test('Comet Veil clears allied debuffs without cleansing the other side', () => {
+  const sim = new Battle([spawn(8,-60),spawn(5,-60,55)], [spawn(5,60)], open, undefined, 1, steady)
+  const [bird,ally,foe] = sim.fighters
+  bird.markTime = ally.markTime = ally.rootTime = foe.markTime = 3
+  sim.update(.94)
+  assert.equal(bird.move, 1)
+  assert.equal(bird.markTime + ally.markTime + ally.rootTime, 0)
+  assert.ok(foe.markTime > 2)
+})
+
+test('Celestial Choir keeps its remaining stars in flight after a Link', () => {
+  const events = []
+  const sim = new Battle([spawn(8,-60)], [-36,0,36].map(y => spawn(5,60,y)), open, e => {
+    if (!e.source.side) events.push(e)
+  }, 1, steady)
+  const [bird] = sim.fighters
+  bird.mon.hp = 60
+  sim.update(.41)
+  assert.equal(bird.move, 2)
+  const attacks = events.filter(e => e.kind === 'attack')
+  assert.equal(attacks.length, 3)
+  attacks[0].target.mon.hp = 0
+  sim.update(.67)
+  const damage = events.filter(e => e.kind === 'damage')
+  assert.deepEqual(damage.map(e => e.target), attacks.slice(1).map(e => e.target))
+  assert.deepEqual(events.filter(e => e.kind === 'heal').map(e => e.amount), [4,4])
 })

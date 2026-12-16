@@ -32,17 +32,17 @@ try{
   write('Wildkin',249,147,108,gold,'Crimson Pro','left')
   write('Companions of Willow Vale',1920,141,83)
   write('FIELD GUIDE',3716,131,39,gold,'Nunito Sans','right')
-  for(let id=0;id<6;id++){
-   const mon=species[id],x=380+616*id
-   const color=['#f27b48','#93dc8c','#65bdfa','#ffcb63','#eb8cfb','#75d2e6'][id]
+  for(let id=0;id<species.length;id++){
+   const mon=species[id],x=277+411*id
+   const color=['#f27b48','#93dc8c','#65bdfa','#ffcb63','#eb8cfb','#75d2e6','#ffe48e','#70ffeb','#cdacfd'][id]
    for(let j=0;j<2;j++){
     const y=248+j*932
     const grad=p.createRadialGradient(x,y+265,10,x,y+340,570)
     grad.addColorStop(0,color+'40');grad.addColorStop(1,color+'00')
-    block(x-288,y,576,912,grad)
-    p.drawImage(portrait(id,!!j),x-200,y+9,400,400)
-    block(x-252,y+409,504,2,color+'80')
-    write(j?mon.evolution:mon.name,x,y+484,82)
+    block(x-199,y,398,912,grad)
+    p.drawImage(portrait(id,!!j),x-186,y+25,372,372)
+    block(x-171,y+409,342,2,color+'80')
+    write(j?mon.evolution:mon.name,x,y+484,75)
     if(!j){
       const size=35
       p.font='700 '+size+'px "Nunito Sans"'
@@ -53,9 +53,9 @@ try{
       write('Level 4',x,y+538,35,color,'Nunito Sans')
     }
     p.fillStyle='#061521a0';p.beginPath();p.ellipse(x,y+879,129,20,0,0,Math.PI*2);p.fill()
-    sprite(p,id,x,y+877,6,id<3?Math.PI/4:Math.PI/2,0,'idle',!!j)
+    sprite(p,id,x,y+877,5,id<3?Math.PI/4:Math.PI/2,0,'idle',!!j)
    }
-   if(id!==5)block(x+307,254,2,1790,'#2c3b48')
+   if(id!==species.length-1)block(x+205,254,2,1790,'#2c3b48')
   }
   block(84,2094,3672,2,'#907c55')
   return c.toDataURL('image/png')

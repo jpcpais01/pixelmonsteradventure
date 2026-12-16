@@ -167,7 +167,7 @@ export class Follow {
   }
 }
 
-const pace=[43,29,32,41,26,21],turnRate=[5.7,3.8,4.7,3.5,4.2,2.7]
+const pace=[43,29,32,41,26,21,56,22,37],turnRate=[5.7,3.8,4.7,3.5,4.2,2.7,6.1,3.8,2.9]
 export function wander(w:Roamer,hero:Point,id:number,world:World,dt:number,time:number){
   const d=dist(w,hero)
   w.watching=d<(w.watching?82:68)
@@ -192,7 +192,7 @@ export function wander(w:Roamer,hero:Point,id:number,world:World,dt:number,time:
       w.goal=undefined
       w.timer=.95+Math.random()*2.2
     }else{
-      const weave=(id===4?.42:id===3?.24:id===2?.18:0)*sin(3*time+w.home.x)*min(1,length/20)
+      const weave=(id===8?.35:id===4?.42:id===3?.24:id===2?.18:0)*sin(3*time+w.home.x)*min(1,length/20)
       const theta=atan2(w.goal.y-w.y,w.goal.x-w.x)+weave
       w.angle=turn(w.angle,theta,dt*turnRate[id])
       speed=min(length*5,pace[id])*max(0,cos(theta-w.angle))

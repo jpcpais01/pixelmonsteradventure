@@ -1,3 +1,4 @@
+import {prize,signalCount} from './coastStory'
 import {channels,type Channel} from './audio'
 import {moves,spellInfo,slots,type Spell} from './keeper'
 import {jobs,keeperStats,progressOf,perks} from './progression'
@@ -5,7 +6,7 @@ import {gearPower} from './gear'
 import {scrollIcon,marketIcon,gearIcon} from './gearArt'
 import {mountGear} from './gearUI'
 import {quests,active} from './quests'
-import {tracker,questPanel} from './questUI'
+import {tracker,questPanel,coastPanel} from './questUI'
 import {mountCreation} from './creation'
 import './keeper.css'
 import './dialogs.css'
@@ -15,7 +16,7 @@ import {Game,starters,places} from './game'
 import {Renderer,portrait} from './render'
 import {makeMon,stats,nameOf,species,evolved,xpNeeded,movesFor,type Mon,type Fighter} from './combat'
 import {icon} from './icons'
-import {zones,W,H} from './world'
+import {zones,W,H,mapWidth} from './world'
 
 const pic=(name:string)=>`<i data-pic="${name}"></i>`
 const face=(m?:Mon)=>`<i data-pic="face${m?m.id+(evolved(m)?10:0):-1}" role="img" aria-label="${m?nameOf(m):'Keeper'}"></i>`
@@ -27,7 +28,7 @@ const type=(m:Mon)=>`<span class="type t${m.id}">${pic('type'+m.id)}${species[m.
 const title=(m:Mon)=>`<span class="row"><strong>${nameOf(m)}</strong><small>Lv. ${m.level}</small></span>`
 const actor=(m?:Mon,boss=false)=>`<canvas width="240" height="168" data-actor="${m?.id??-1}" ${boss||m&&evolved(m)?'data-evo':''} aria-hidden="true"></canvas>`
 const scenic=(i:number,content:string)=>`<div class="scenic" data-land="${i}">${content}</div>`
-const regionScene=[0,7,11,4,2]
+const regionScene=[0,7,11,4,2,16]
 const actions=(buttons:string)=>`<footer class="actions">${buttons}</footer>`
 const rowTitle=(title:string,value:string)=>`<div class="loadoutTitle">${title}<span>${value}</span></div>`
 function foeLabel(g:Game,i:number){
@@ -67,6 +68,7 @@ function drawIcons(el:HTMLElement,g:Game){
     else if(name==='scroll')a=scrollIcon()
     else if(name==='market')a=marketIcon()
     else if(name==='equipment')a=gearIcon(g.save.character.job)
+    else if(name==='capePrize')a=gearIcon(g.save.character.job,prize.slot,prize.tier)
     else if(name==='reward'){
       const q=quests[g.save.quests.index-(g.pane==='reward'?1:0)]
       a=gearIcon(g.save.character.job,q.slot,q.tier)
@@ -205,7 +207,7 @@ export class UI{
         return
       }
       const scroll=previous===g.pane?this.modal.firstElementChild?.scrollTop:0
-      this.modal.innerHTML=['archive','quests','chapter'].includes(g.pane)?
+      this.modal.innerHTML=g.pane==='coast'?coastPanel(g):['archive','quests','chapter'].includes(g.pane)?
         questPanel(g,g.pane==='archive',g.pane==='chapter'?this.chapter:undefined):this.panel()
       const root=this.modal.firstElementChild as HTMLElement
       if(previous!==g.pane)root.classList.add('arrive')
@@ -299,7 +301,7 @@ export class UI{
       // Resolve the pointer while the map still has a layout box.
       const x=(e.clientX-r.left-atlas.clientLeft)/atlas.clientWidth
       const y=(e.clientY-r.top-atlas.clientTop)/atlas.clientHeight
-      g.paneTo();g.go({x:x*W*2-W,y:y*H*2-H})
+      g.paneTo();g.go({x:x*mapWidth-W,y:y*H*2-H})
     }
   }
   panel(){
@@ -344,7 +346,7 @@ export class UI{
           (g.starter?'':btn('quests',pic('scroll')+'Quest log')+btn('walkMarket',pic('market')+'Go to market'))}</div>`
         break
       }
-      case 'inn':heading='Rest by the fire';body=scenic(0,'')+'<p>Restore the health of every companion for free.</p>'+actions(btn('rest','Rest','primary'));break
+      case 'inn':heading='Rest by the fire';body=scenic(g.area===5?16:0,'')+'<p>Restore the health of every companion for free.</p>'+actions(btn('rest','Rest','primary'));break
       case 'journal':case 'party':{
         const journal=g.pane==='journal'
         heading=journal?'Field guide':'Companions'
@@ -353,7 +355,7 @@ export class UI{
         body=`<div class="roster">${list.map((q,i)=>btn('detail'+i,face(q),i===g.detail?'chosen':'')).join('')}</div>
           <div class="twoCol">
           <div class="dossier">
-            ${scenic([9,4,2,0,11,7][m.id],actor(m))}
+            ${scenic([9,4,2,0,11,7,16,16,16][m.id],actor(m))}
             <div class="name">${nameOf(m)} ${type(m)}</div>
             <small>Lv. ${m.level} · ${m.xp} / ${xpNeeded(m)} XP</small>
             <div class="stats">${Object.entries(vals).map(([k,v])=>`<span>${k==='hp'?'HP':k} <strong>${k==='hp'?m.hp+'/':''}${v}${['critical','dodge'].includes(k)?'%':''}</strong></span>`).join('')}</div>
@@ -368,9 +370,9 @@ export class UI{
         if(!journal)body+=actions(btn('potion',pic('potion')+'Potion × '+s.potions,'',!s.potions||m.hp===vals.hp||!!g.fight)+btn('lead',g.detail===0?'Leading':'Set leader','primary',g.detail===0||!!g.fight))
         break
       }
-      case 'map':heading='Willow Vale';body=`<div class="atlas"></div><div class="legend">
+      case 'map':heading='Willow Vale & Sunspire';body=`<div class="atlas"></div><div class="legend">
         <p><span>You</span><span>Wild creatures</span></p>
-        ${g.starter?'Choose a companion to start exploring.':g.fight?'':'Tap the map to travel.'}</div>`;break
+        ${g.starter?'Choose a companion to start exploring.':g.fight?'':'Tap the map to travel.'}${g.fight||g.starter?'':btn('coast','Sunspire Coast · '+(s.lights===15?'Restored':signalCount(s.lights)+'/3')+'  ›','coastLink')}</div>`;break
       case 'settings':
         heading='Settings'
         body=`<div class="settingsBody">
@@ -387,6 +389,14 @@ export class UI{
         ${loadout(g)}
         <p>${s.spells.includes('link')?'Link catches '+(g.boss(chosen)??nameOf(makeMon(chosen.mon.id,g.foeLevel(chosen))))+' at 30% HP.':'Link is off. No capture.'}</p>
         ${actions(btn('close','Leave')+btn('fight','Auto battle '+key('E'),'primary'))}`
+        break
+      }
+      case 'coastReward':{
+        heading='The light returns'
+        const [cape,...gains]=g.result.split('\n')
+        body=`<div class="relic">${pic('capePrize')}</div><h3>${cape}</h3>
+          <p>Far out at sea, a ship answers with two flashes of gold.</p>
+          <p class="result">${gains.join('\n')}</p>${actions(btn('equipment','Equipment')+btn('close','See the light','primary'))}`
         break
       }
       case 'reward':{
@@ -422,6 +432,7 @@ export class UI{
       this.chapter=Number(action.slice(7))
       return g.paneTo('chapter')
     }
+    if(action==='followSignal')return g.followSignal()
     if(action==='trackQuest')return g.trackQuest()
     if(action==='claimQuest')return g.claimQuest()
     if(action==='walkMarket'){g.paneTo();return g.go(places[0],true)}

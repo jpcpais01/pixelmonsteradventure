@@ -218,6 +218,90 @@ export function choreography(id:number, skill:0|1|2, frame:number, evolved:boole
       a.punch=5*strike
       a.charge=Math.max(gather,release,strike)
       break
+    case 18: // Static Kick: spring onto the forepaws and thrust a hind foot.
+      a.height=-2*gather+5*release+2*strike
+      a.push=-3*gather+5*strike
+      a.chest=2*gather-3*strike
+      a.hind=4*release+5*strike
+      a.kick=16*strike
+      a.bow=2*strike
+      a.tail=5*release
+      a.charge=strike
+      break
+    case 19: { // Thunderstep: compress, streamline and ricochet.
+      const bounce=pulse(10,13,15)
+      a.height=-3*gather+6*release+6*bounce
+      a.push=-3*gather+7*strike-3*bounce
+      a.tail=9*release+5*strike
+      a.bow=4*gather+4*release-3*bounce
+      a.reach=4*strike
+      a.hind=4*release
+      a.trail=-6*release
+      a.fore=5*release
+      a.kick=5*release
+      a.charge=Math.max(gather,release,strike)
+      break
+    }
+    case 20: // Storm Crown: rise on the haunches to draw down lightning.
+      a.chest=4*release
+      a.height=-2*gather+release
+      a.bow=2*gather-2*release+3*strike
+      a.fore=10*release
+      a.tail=-4*release
+      a.charge=Math.max(gather,release,strike)
+      break
+    case 21: // Pincer Chop: raise the large pincer, then snap down.
+      a.push=-3*gather+4*strike
+      a.raise=10*release-3*strike
+      a.punch=7*strike-3*gather
+      a.sway=3*wave
+      a.jaw=Math.max(gather,release)-strike
+      a.guard=-2*strike
+      a.charge=release
+      break
+    case 22: // Riptide Clamp: open, grasp and haul with both pincers.
+      a.push=5*release-4*recover
+      a.raise=4*release+6*strike
+      a.punch=7*release-3*recover
+      a.guard=7*strike
+      a.jaw=release-strike
+      a.height=-2*gather+2*strike
+      a.charge=Math.max(release,strike)
+      break
+    case 23: // Coral Bastion: hunker under the shell and heave it up.
+      a.height=-3*gather+3*release
+      a.raise=-3*gather+9*release
+      a.guard=7*gather-3*release
+      a.bow=5*gather
+      a.spread=6*release
+      a.charge=Math.max(gather,release,strike)
+      break
+    case 24: // Star Quill: draw the train sideways and flick it outward.
+      a.bank=5*wave
+      a.tail=-4*gather+7*release
+      a.sway=-3*gather+4*release
+      a.push=3*strike
+      a.wing=-4*gather+4*release
+      a.bow=3*release
+      a.charge=release
+      break
+    case 25: // Comet Veil: fold and bank, then climb into a turn.
+      a.spread=-6*gather+4*release
+      a.wing=5*gather-7*release
+      a.bank=9*wave
+      a.sway=6*wave
+      a.height=-3*gather+8*release
+      a.tail=7*release
+      a.charge=Math.max(gather,release)
+      break
+    case 26: // Celestial Choir: lift the wings and open the full fan.
+      a.wing=-10*release+4*strike
+      a.spread=3*release
+      a.height=-3*gather+4*release
+      a.tail=12*release+4*strike
+      a.bow=-3*release+4*strike
+      a.charge=Math.max(gather,release,strike)
+      break
   }
   if(evolved){
     a.charge=Math.min(1,a.charge*1.25)
