@@ -1,3 +1,4 @@
+import {companionHead} from './companionArt'
 import {airframe} from './flightArt'
 import {choreography} from './poses'
 import {eastCreature} from './eastCreatures'
@@ -34,11 +35,13 @@ const palette = (s:string) => s.split(' ').map(value => {
 })
 const [ink,black,white] = palette('24182d 121528 fffff2')
 const red = palette('5b2032 902636 b7292f e54233 ff7953 ffbd76')
-const fur = palette('6e2030 a93326 d54c24 f5742e ffb340 fff68b')
+const fur = palette('612338 99332e ce4724 f57731 ffb452 ffe594')
 const cream = palette('55354b 95605a cc9069 edc48e ffe5b4 fffff0')
 const green = palette('143438 146052 168458 47bb61 a5e450 eaff8c')
 const mint = palette('15313b 17574d 238e6f 49ba86 99e393 dcf9b2')
+const foliage = palette('173438 17564e 23826a 53b481 9bdb88 e7f5a9')
 const aqua = palette('272150 233d81 1c62a6 3792cf 57dcfb cbffff')
+const lagoon = palette('202047 253c79 2463a5 369bd2 64dce9 d8fffc')
 const blue = palette('1d1b3d 223266 30529a 3878c6 61bcf4 a8faff')
 const plum = palette('291744 4d207f 6e32b1 a15cf1 d496ff f0dfff')
 const pink = palette('471555 871585 ce36ab f465bd ff9dd9 fff8e8')
@@ -867,6 +870,7 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
   }
   if(id>=0 && id<=2){
     const fox=id===0, deer=id===1, drake=id===2
+    const mint=foliage,aqua=lagoon
     const E=+evo
     const p=fox?fur:deer?mint:aqua
     const hoof=fox?brown:deer?green:blue
@@ -887,7 +891,7 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
     const headHeight=swimming?snap(-7+Math.sin(phase+.7)*1.25):bound?snap(gaitY*.75-flex*.65+(deer?-1:4.5)):drake?y-7:y
     const hx=x+spine+headLean+(fox?[0,2,4,5,5]:deer?[0,2,3,4,4]:[0,2,4,5,6])[oblique]
       + (attack?snap(attack.reach*dx+attack.sway*dy*.55):0)
-    const hy=headHeight-(fox?24:deer?31:21)-E*4+Math.round(dy*2)
+    const hy=headHeight-(fox?25:deer?30:21)-E*4+Math.round(dy*2)
       + (attack?snap(attack.bow-attack.chest+dy*attack.reach*.65):0)
     const neck=chest-2
     const swish=snap(Math.sin(phase-.9)*(drake?3:deer?1:2))
@@ -960,22 +964,41 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
       const u=hind-sideShift+swish+snap(attack?.bank??0)+(fox&&!attack?-1:0)
       const v=back+[-3,-3,-2,-1,0,2,4,5,6][d]+snap(Math.cos(phase-.45)*(walking?2:1))-snap(attack?.tail??0)+(fox&&!attack?snap(-3+sin*2):0)
       if(fox){
+        // A brush with a soft curved root. Its white-hot tip trails the
+        // main swing by a quarter beat, even when the fox is at rest.
+        const sweep=snap(2*Math.cos(phase-1.3)),lift=snap(Math.sin(phase-1.6)*2)
+        const endX=u-10+sweep,endY=v-7+lift
         if(evo){
-          blaze(u+4,v-4,-1,1,true)
-          blaze(u-5,v+2,-1,3,true)
+          blaze(u+5,v-3,-1,1,true)
+          blaze(u-3,v+5,-1,3)
           move(0,0)
         }
-        line(fur[0],hind-3,back-3,u-3,v-3,7)
-        line(fur[2],hind-2,back-2,u-2,v-2,5)
-        line(fur[3],hind-2,back-3,u-2,v-3,4)
-        line(fur[4],hind-3,back-3,u-2,v-3)
-        poly(ember[3],hind,back,u-2,v-2,u,v+2,u+2,v+1,hind,back+2)
-        line(fur[5],u-1,v-2,u+1,v-1,.5)
-        line(fur[2],u,v,u+2,v+1,.5)
-        line(fur[4],u+1,v-1,u+4,v-1,.5)
-        blaze(u+2,v+2,-1,0,true)
-        line(cream[4],-6,-3,-2,-4)
-        line(fur[5],-4,-8,-6,-6)
+        for(let layer=0;layer<5;layer++)for(let j=0;j<=14;j++){
+          const t=j/14,q=1-t
+          const a=hind*q*q+2*(u-6)*q*t+endX*t*t
+          const b=back*q*q+2*(back+1+swish)*q*t+endY*t*t
+          const r=2.5+E+Math.sin(t*3)*3.75
+          const color=t>.78?ember:fur
+          oval(color[layer],a,b-layer*.65,r-layer*.6,r-layer*.83)
+        }
+        move(endX,endY)
+        poly(fur[2],1,-3,6,0,5,-2,10,3,7,3,11,6,5,4,0,1)
+        poly(fur[4],0,-3,6,1,4,-2,9,2,6,2,9,5,3,3)
+        poly(fur[3],5,7,10,8,7,7,14,7,9,9,11,10,6,9)
+        line(ember[4],5,6,8,7,.5)
+        line(ember[3],5,7,8,8,.5)
+        box(cream[4],8,3)
+        if(evo){
+          poly(ember[3],4,0,3,-7,7,-4,9,-10,11,0,14,-1,12,5,9,5)
+          poly(fur[4],5,-2,7,-1,9,-8,10,2,12,0,10,4)
+          poly(fur[5],8,1,9,-3,10,3)
+        }
+        poly(fur[2],-3,1,-7,-5,-8,-10-lift,-4,-6,0,-3,2,-6,3,-1,2,3)
+        poly(fur[4],-4,-2,-7,-8,-3,-5,1,-2,1,-4,2,1,4,3,-1,2)
+        poly(fur[5],-4,-2,-5,-5,0,-1,2,2,4,1,6,6,1,3,2,5,-2,2)
+        poly(cream[5],-3,-3,0,0,3,3,0,2)
+        line(fur[4],-3,-6,-4,-9-lift,.5)
+        box(fur[5],-4,-10-lift)
       } else if(deer){
         const flick=snap(attack?.tail??0)
         leaf(hind-3,back-1,-1,swish-4-flick)
@@ -1031,42 +1054,32 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
         // under the stroke and the trailing edge follows a quarter beat late.
         const theta=phase+(fore?0:-1.35)+s*.23
         const sweep=Math.sin(theta), curl=Math.cos(theta)
-        const wing=fore?16:10
+        const wing=fore?15:8
         const length=wing+E*4
         const lateral=s*(1-dx*.64)
         const finX=snap(lateral*length*(.85+.14*curl)-dx*(fore?9:6))
         const finY=snap((fore?1:2)+sweep*(fore?6:4)-s*dx*3+(attack?.bank??0)*s*.45-(attack?.fore??0)*.6)
         const tx=finX-snap(4*dx),ty=finY+snap(5-2*curl)
         move(a,b)
-        poly(blue[0],0,-3,finX,finY-3,tx,ty,tx+3*dx,ty-1,finX*.55-3*dx,ty+3,0,6)
-        for(let i=3;i>=0;i--){
-          const q=i/3
-          const px=snap(finX*(1-q*.48)-dx*q*5)
-          const py=snap(finY-2+q*(10-curl*2))
-          const midX=snap(px*.5+dx*2),midY=snap((py-3)*.5+curl*2)
-          poly(blue[1],0,-3,midX,midY-1,px,py-1,px-dx,py+2,0,6)
-          poly(aqua[far?2:i===0?3:2],0,-2,midX,midY,px,py,px*.7,py+1,0,5)
-          line(tide[4],0,-1,midX,midY,.5)
-          line(aqua[far?3:4],midX,midY,px,py,.5)
-          line(aqua[5],px,py,px*.83,py*.84,.5)
+        // Overlapping fins have distinct value groups and a broad
+        // opalescent leading edge instead of four equally bright spines.
+        const ex=finX-dx*2,ey=finY+2
+        const mx=finX*.55,my=finY-2
+        poly(blue[0],0,-3,mx,my-2,ex,ey-5,tx,ty-4,tx+3,ty-5,mx,ty+3,0,5)
+        poly(tide[far?1:2],0,-2,mx,my-1,ex,ey-4,tx+dx,ty-3,mx,ty+2,0,5)
+        poly(aqua[far?2:3],0,-1,mx,my,ex,ey-4,tx+dx,ty-5,mx,ty,0,4)
+        line(aqua[far?3:4],0,-1,mx,my,1.5)
+        line(aqua[far?3:5],mx,my,ex,ey-4,.5)
+        poly(tide[2],-dx,2,tx+4*dx,ty-4,mx,ty+1)
+        line(aqua[4],finX*.4,2,ex,ey-3,.5)
+        if(fore){
+          line(aqua[5],mx,my,mx+2,my+.5,.5)
+          box(aqua[4],mx,my+3,1.5,1.5)
+          box(aqua[5],mx-2,my+2,.5,.5)
         }
-        for(let j=0;j<4;j++){
-          const q=j/3
-          const px=snap(finX*(1-q*.48)-dx*q*5)
-          const py=snap(finY-2+q*(10-curl*2))
-          const mx=snap(px*.5+dx*2),my=snap(py*.5+curl*2)
-          line(blue[1],0,-1,mx,my,.5)
-          line(tide[4],mx,my,px,py,.5)
-          line(aqua[5],px,py,px*.84,py*.84,.5)
-          if(!far){
-            line(aqua[4],1,0,mx,my-.5,.5)
-            box(crystal[5],mx,my-.5,.5,.5)
-          }
-        }
-        oval(tide[2],0,0,3.5,3.5)
-        poly(aqua[3],-3,-1,0,-3,3,-2,1,1,-1,2)
-        line(aqua[4],-2,-1,0,-2,.5)
-        box(crystal[5],0,-2,.5,.5)
+        oval(tide[2],0,0,3,3)
+        oval(aqua[3],0,-1,2.5,2)
+        line(aqua[4],-1,-1,1,-2,.5)
         return
       }
       const plant=attack?Math.max(0,1-(lift+attack.air)*.22):0
@@ -1082,7 +1095,7 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
       const hock=fore ? (bound?.65:.45)*lift : -(3+lift*.28)
       const jx=snap((kx+u)*.5+dx*hock)
       const jy=snap((ky+v)*.5-jointLift+dy*hock*.3)
-      const w=(deer?3:4)+E
+      const w=(deer?3.5:4.5)+E
       const half=Math.floor(w/2)
       line(p[0],a-half-1,b-2,kx-half-1,ky-2,w+2)
       line(p[far?1:2],a-half,b-2,kx-half,ky-2,w)
@@ -1229,7 +1242,7 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
     }
     function mane(){
       move(0,0)
-      const width=deer?7:9
+      const width=deer?8:9
       line(p[0],front-5,neck-3,hx-5,hy-2,10)
       line(p[2],front-4,neck-3,hx-4,hy-2,width)
       line(p[3],front-4,neck-3,hx-4,hy-2,3)
@@ -1289,351 +1302,18 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
           box(cream[5],-1,-1)
         }
         if(drake){
-          for(const s of both){
-            if(oblique>=3&&s===1)continue
-            const flare=snap((attack?.charge??0)*4)
-            fin(front+3*s,neck-1,s,1+flare)
-            if(evo)fin(front+3*s,neck-5,s,-2-flare)
-          }
+          poly(tide[1],hx-7,hy+2,hx+4,hy+2,a+4,neck+4,a,neck+8,a-6,neck+4)
+          poly(aqua[4],hx-6,hy+3,hx+3,hy+2,a+3,neck+4,a,neck+7,a-5,neck+4)
+          poly(aqua[5],hx-4,hy+3,hx+1,hy+1,a+2,neck+4,a,neck+6,a-3,neck+3)
           move(a,neck)
-          gem(crystal,0,3,2+E,3+E)
+          gem(evo?gold:crystal,0,3,2+E,3+E)
         }
       }
-    }
-    function ear(s:number){
-      const u=hx+s*[4,4,4,3,3][oblique]-[0,0,1,1,2][oblique]
-      const v=hy-2-(s>0?[0,0,1,2,3][oblique]:0)+snap(walking?.6*Math.sin(phase*2-.6):sin*s*.55)
-      move(u,v)
-      if(fox){
-        const h=9+E*2-snap((attack?.jaw??0)*3)
-        poly(ink,s*3,2,s*4.5,-4,s*5.5,-h,s*3.5,-h+1,-s*3,-2)
-        poly(fur[1],s*3,.5,s*4,-h+2,0,-4,-s*2,-1)
-        poly(fur[3],s*2.5,1,s*3.5,2-h,-s*2,-2)
-        line(fur[4],-s,-3,s*3.5,-h+2,.5)
-        line(brown[2],s*4,-h+2,s*5,-h+.5,.5)
-        if(!rear){
-          poly(red[0],s*2,0,s*3.5,3-h,-s,-2)
-          poly(red[1],s*1.5,-1,s*3,-4.5,s*.5,-2.5)
-          poly(cream[3],-s,-1,s*2,-4.5,s*1.5,-2,s*3,-3,s*2,0)
-          line(cream[5],0,-2,s*1.5,-3.5,.5)
-          line(cream[4],s,-1.5,s*2.5,-2.5,.5)
-          line(fur[2],-s,-3,s,-1,.5)
-        }else{
-          line(fur[4],0,-2,s*2.5,-5,.5)
-          line(fur[2],2*s,0,3.5*s,-4,.5)
-        }
-        if(evo){
-          line(gold[4],s*4,-h+1,s*3,-h-2)
-          box(fur[5],s*3,-h-3)
-        }
-      } else if(deer){
-        leaf(u,v,s,-2+snap(cos*s*1.35))
-        move(u-s*2,v)
-        const h=evo?14:11
-        line(brown[0],0,0,s*4,-h+4,2)
-        line(brown[0],s*4,-h+4,s*3,-h,2)
-        line(gold[3],0,-1,s*4,-h+4)
-        line(gold[4],s*4,-h+4,s*3,-h)
-        line(gold[2],s*2,-4,s*8,-7)
-        line(gold[4],s*8,-7,s*10,-11)
-        box(gold[5],s*10,-11)
-        line(gold[3],s*3,-6,0,-10)
-        box(gold[5],0,-10)
-        line(gold[4],s*.5,-1,s*4,-h+4,.5)
-        line(cream[4],s*5,-6,s*8,-7.5,.5)
-        line(cream[5],s*8.5,-7.5,s*10,-10.5,.5)
-        line(gold[2],s*3,-5,s*2,-3,.5)
-        box(gold[5],s*2,-4,.5,.5)
-        // The stems divide twice into hooked tines. A cluster of
-        // small flowers sits below the fork on the older antler.
-        line(brown[1],s*7,-7,s*8,-11)
-        line(gold[3],s*7,-7,s*8,-10,.5)
-        line(gold[5],s*8,-10,s*7,-12,.5)
-        line(gold[3],s*9,-9,s*13,-11,.5)
-        line(cream[5],s*13,-11,s*14,-13,.5)
-        flower(s*7,-7,evo?1.5:1)
-        if(evo)flower(s*10,-10,1)
-        if(attack && attack.charge>.25){
-          const n=snap(attack.charge*(evo?3.5:2.5))
-          line(cream[5],s*4,-h+4,s*3,-h,.5)
-          line(mint[5],s*10,-11-n,s*10,-11+n,.5)
-          line(white,s*10-n,-11,s*10+n,-11,.5)
-          if(skill===1){
-            for(const t of both){
-              oval(pink[4],s*3+t*n*.6,-h,n*.5,n*.4)
-              oval(pink[3],s*3,-h+t*n*.6,n*.4,n*.5)
-            }
-            oval(gold[5],s*3,-h,.75,.75)
-          }
-        }
-        if(evo){
-          line(gold[2],s*3,-10,-s,-13)
-          line(gold[4],s*3,-10,s*7,-14)
-          box(gold[5],s*7,-14)
-          gem(green,s*3,-h,2,3)
-          box(pink[4],s*3,-5,2,2)
-          box(cream[4],s*3,-5)
-        } else {
-          poly(green[0],s*3,-h+1,s*3,-h-1,s*6,-h-3,s*6,-h,s*4,-h+1)
-          poly(green[3],s*3,-h+1,s*3.5,-h-.5,s*5.5,-h-2,s*5.5,-h,s*4,-h+.5)
-          line(green[beat<4?5:4],s*3,-h+1,s*5.5,-h-2,.5)
-          box(green[2],s*4,-h,.5,.5)
-        }
-      } else {
-        fin(u,v,s,-4)
-        if(evo)fin(u,v+4,s,-2)
-      }
-    }
-    function animalEye(ex:number,ey:number,s:number,far=false){
-      // A tiny catchlight sits against the dark pupil. No visible sclera.
-      const w=far?.5:deer?1.5:1
-      if(blink){
-        line(p[0],ex-w,ey+.5,ex+w,ey,.5)
-        return
-      }
-      const outer=ex+s*w
-      const inner=ex-s*w
-      const tint=fox?ember:deer?cream:blue
-      const iris=fox?(evo?aqua:gold):deer?(evo?mint:gold):(evo?fur:crystal)
-      // The markings wrap around the socket, following the skull.
-      if(!far){
-        const outerEdge=outer+s*(deer?.5:1.5)
-        poly(tint[deer?3:2],inner-s,ey+1.5,inner-s,ey-1,ex,ey-2,outerEdge,ey-1,outerEdge,ey+1,ex,ey+2)
-        poly(tint[deer?4:1],inner-s,ey+1.5,inner,ey-1,ex,ey-1.5,outerEdge,ey-.5,outer,ey+1.5)
-        if(!deer)line(tint[2],inner,ey+1,inner-s,ey+1.5,.5)
-      }
-      if(deer){
-        oval(brown[0],ex,ey,w+.5,1.5)
-        oval(black,ex,ey,w,1)
-        line(iris[2],ex-1,ey+.5,ex+1,ey+.5,.5)
-        line(iris[3],ex-.5,ey+1,ex+.5,ey+1,.5)
-        box(iris[4],ex-.5,ey+.5,1,.5)
-        line(black,ex-1,ey,ex+1,ey,.5)
-      }else{
-        poly(black,inner-s*.5,ey+.5,inner,ey-.5,ex,ey-1,outer,ey-.5,outer+s,ey,outer,ey+1,inner,ey+1)
-        if(!far){
-          oval(iris[2],ex,ey,w,.5)
-          box(iris[4],ex-1,ey,2,.5)
-          box(iris[3],ex-.5,ey+.5,1.5,.5)
-          box(black,ex,ey-.5,.5,1.5)
-        }else box(iris[3],ex-.5,ey,1,.5)
-      }
-      box(white,ex-.5,ey-.5,.5,.5)
-    }
-    function foxFace(){
-      const bridge=[0,1.5,3,4,5][d]
-      const nose=[0,3,6,9,11][d]
-      const ny=[5.5,5,4.5,3.5,2.5][d]
-      // A broad orange forehead narrows to a long, black-tipped muzzle.
-      poly(fur[2],-6,-3,-1,-5.5,5,-4,6,1,nose+1,ny,nose,ny+1.5,-2,5,-7,2)
-      poly(fur[3],-5.5,-3,-1,-5,4,-4,5.5,.5,bridge,2,-3,3,-6,0)
-      poly(fur[4],-5,-3,-2,-5,2,-4.5,.5,-3.5,bridge+1,-2,bridge,-1,bridge-2,-3,-3,-2)
-      line(fur[5],-4,-3.5,-2,-4.5,.5)
-      line(ember[4],-5,-1,-2,-2,.5)
-      poly(fur[2],-6,-1,-5,-2,-3.5,-2,-5,-1,-3,0,-6,1)
-      line(ember[4],-6,-1,-4,-1.5,.5)
-      line(fur[2],-2.5,-4,-1,-4.5,.5)
-      line(ember[4],bridge-2.5,-1,bridge-1.5,-1.5,.5)
-      box(fur[4],bridge+.5,-2,.5,.5)
-      for(const s of both){
-        if(s===1&&d>2)continue
-        const reach=s===1?[8,7,6,5,4][d]:-8
-        const root=bridge+s*2
-        poly(cream[2],root,1.5,reach,1.5,reach-s*2,3.5,reach-s,4,root,5,nose,ny+.5)
-        poly(cream[4],root,1.5,reach,1,reach-s*2,3,reach-s,3.5,root,4.5,nose,ny)
-        poly(cream[5],root,2.5,reach-2*s,2,reach-4*s,3.5,nose,ny)
-        line(cream[3],reach-s*3,3.5,reach-s*2,3,.5)
-        line(cream[5],reach-s*4,2.5,reach-s,1.5,.5)
-        line(cream[2],reach-s*2,4,reach-s,3.5,.5)
-        line(fur[2],reach-s*2,1.5,reach+s,.5,.5)
-        line(fur[4],reach-s*2,.5,reach,-.5,.5)
-        line(fur[2],reach-s*2,0,reach+s,-1.5,.5)
-      }
-      poly(cream[3],bridge-2,2.5,bridge+1,2.5,nose+1,ny,nose+.5,ny+1.5,nose-1,ny+1.5,bridge-3,4.5)
-      poly(cream[5],bridge-1.5,2,bridge+1,2,nose+1,ny,nose,ny+1,bridge-2,4.5)
-      poly(fur[4],bridge-1,-1,bridge+1,-1,nose+1,ny-.5,nose,ny,bridge-.5,2.5)
-      poly(fur[5],bridge-1,-3.5,bridge+.5,-3.5,bridge,-1.5)
-      line(cream[4],bridge,1,nose,ny-1,.5)
-      line(cream[3],nose-3,ny+.5,nose-1,ny+1,.5)
-      line(fur[3],bridge-1,0,bridge-1,1.5,.5)
-      if(evo)gem(gold,bridge,-4.5,1.5,2)
-      const near=[-3.5,-2,-.5,2,4][d]
-      animalEye(near,.5,-1)
-      if(d<3)animalEye([3.5,4.5,5.5][d],d===0?.5:0,1,d===2)
-      poly(black,nose-1.5,ny-.5,nose-1,ny-1,nose+1,ny-1,nose+1.5,ny-.5,nose+.5,ny+.5,nose-.5,ny+.5)
-      box(slate[2],nose-.5,ny-1,1,.5)
-      box(cream[2],nose-2,ny-.5,.5,.5)
-      box(cream[2],nose-3,ny-1,.5,.5)
-      if(attack && attack.jaw>.1){
-        const drop=snap(attack.jaw*3)
-        poly(brown[0],nose-3,ny+.5,nose+1,ny+.5,nose,ny+1+drop,nose-2,ny+drop)
-        line(red[3],nose-2,ny+drop-.5,nose-.5,ny+drop,.5)
-        line(cream[4],nose-3,ny+drop,nose,ny+drop+1,.5)
-        if(drop>=1.5){
-          poly(white,nose-2.5,ny+.5,nose-1.5,ny+.5,nose-2,ny+2)
-          box(fur[5],nose,ny+1,.5,1.5)
-        }
-      }
-    }
-    function deerFace(){
-      const ridge=[0,1,2,3,4][d]
-      const nose=[0,3,6,8.5,10][d]
-      const ny=[7,6.5,5.5,4.5,3.5][d]
-      // High, widely spaced eyes leave room for the long nasal bridge.
-      poly(mint[1],-6,-2,-3,-5,3,-5,6,-2,5,2,nose+1.5,ny,nose,ny+1.5,nose-2,ny,-5,3)
-      poly(mint[2],-5.5,-2,-2,-5,4,-4.5,5.5,-1,4,3,nose,ny+1,nose-2,ny,-4.5,2.5)
-      poly(mint[3],-5,-2,-2.5,-4.5,3,-4.5,4.5,-1,ridge+1,2,nose,ny,0,4,-4,1)
-      poly(mint[4],-4,-3,-2,-5,2,-4.5,ridge+1,-2,ridge,-.5,ridge-2,-2)
-      line(mint[5],-3,-4,-1.5,-4.5,.5)
-      line(jade[4],-3.5,-3,-2,-4,.5)
-      line(mint[4],-5,-2.5,-4,-3,.5)
-      line(jade[2],-5,1,-3,3,.5)
-      line(mint[3],-4,2,-1,3.5,.5)
-      line(mint[4],ridge+1,-2,ridge+.5,-.5,.5)
-      for(const s of both){
-        const u=ridge+2*s
-        box(cream[4],u,-2.5,.5,.5)
-        box(cream[5],ridge+s,-1.5,.5,.5)
-        box(cream[4],ridge+3*s,-3,.5,.5)
-      }
-      if(evo)gem(gold,ridge,-4.5,1.5,2)
-      poly(cream[3],ridge-4,1,ridge+1.5,1,nose+2,ny-.5,nose+1,ny+1,nose-1.5,ny+1,ridge-4,3)
-      poly(cream[4],ridge-5,1,ridge-2,0,nose,ny,nose-2,ny-.5,ridge-4,3)
-      if(d<2)poly(cream[4],ridge+5,1,ridge+2,0,nose,ny,nose+2,ny-.5,ridge+4,3)
-      poly(cream[4],ridge-1,2,ridge+1.5,2,nose+1.5,ny,nose-1.5,ny,ridge-2.5,4)
-      poly(jade[4],ridge-2,-1,ridge+2,0,nose+1.5,ny-1,nose-1,ny-1,ridge-1.5,3)
-      line(mint[5],ridge,0,nose,ny-1,.5)
-      line(jade[3],ridge,2,nose-.5,ny-1,.5)
-      line(cream[5],ridge-2.5,3,nose-2,ny-.5,.5)
-      const near=[-3.5,-3,-1.5,0,2][d]
-      line(cream[4],near-1.5,1,near+.5,2,.5)
-      animalEye(near,0,-1)
-      if(d<2){
-        const far=d===0?3.5:4.5
-        line(cream[4],far+1.5,1,far-.5,2,.5)
-        animalEye(far,0,1,d===1)
-      }
-      oval(brown[0],nose,ny,1.5,1)
-      oval(black,nose,ny,1.5,.5)
-      box(slate[2],nose-.5,ny-.5,1,.5)
-    }
-    function drakeFace(){
-      const bridge=[0,1,2.5,3.5,4.5][d]
-      const nose=[0,2.5,5,7,9][d]
-      const ny=[5,4.5,4,3.5,2][d]
-      // Flattened aquatic snout, luminous cheek markings and swept barbels.
-      poly(blue[1],-6,-2,-2,-4,5,-3,6,0,nose+2,ny,nose+.5,ny+2,nose-2,ny+1,-6,3)
-      poly(aqua[2],-6,-2,-2,-3.5,5,-2.5,5,1,nose+1,ny,nose-2,ny+1,-5,2)
-      poly(aqua[3],-5,-2,-1,-4,4,-3,5,0,bridge+1,2,-4,2)
-      poly(aqua[4],-4,-2,-1,-3.5,2,-3,bridge,-1,bridge-1,1)
-      line(tide[3],-5,-2,-3,-2.5,.5)
-      line(aqua[4],-6,-.5,-4,-1.5,.5)
-      line(aqua[5],bridge-2,-2.5,bridge,-1,.5)
-      line(aqua[4],bridge,-1,bridge+1.5,-2,.5)
-      gem(crystal,bridge,-4,1.5,2.5)
-      for(const s of both){
-        if(d>1&&s===1)continue
-        line(tide[4],bridge+2*s,2,s*6,2.5,.5)
-        line(aqua[5],s*4,3,s*7,1.5,.5)
-        line(aqua[4],s*4,3.5,s*9,3,.5)
-        line(aqua[5],s*4,4,s*10,5.5,.5)
-      }
-      poly(blue[1],bridge-5,2,bridge+2,0,nose+2.5,ny-1,nose+2.5,ny+1,nose+1,ny+2.5,nose-2,ny+2.5,bridge-4,4)
-      poly(tide[4],bridge-4,2,bridge+2,1,nose+2.5,ny,nose+1,ny+2,nose-2,ny+2,bridge-4,3)
-      poly(tide[5],bridge-3,2,bridge+1,2,nose+2,ny+.5,nose+1,ny+1.5,nose-2,ny+1.5)
-      poly(tide[2],bridge-2,-1,bridge+1,-1,nose+2,ny-1.5,nose+2.5,ny-.5,nose+1.5,ny+.5,nose-2,ny+.5)
-      poly(aqua[3],bridge-1,0,bridge+1,0,nose+2,ny-.5,nose-1,ny)
-      line(aqua[4],bridge,1,nose,ny-1,.5)
-      line(aqua[2],bridge-.5,2,nose-1,ny-.5,.5)
-      box(crystal[4],bridge-1,1,.5,.5)
-      box(aqua[4],bridge-2,1.5,.5,.5)
-      line(aqua[5],nose-1,ny-1,nose+.5,ny-1,.5)
-      box(blue[0],nose-1.5,ny-.5,.5,.5)
-      box(blue[0],nose+1.5,ny-.5,.5,.5)
-      line(blue[1],nose-1,ny+.5,nose+1.5,ny+.5,.5)
-      if(attack && attack.jaw>.1){
-        const gap=snap(attack.jaw*1.5)
-        oval(blue[0],nose,ny+1,1.5,gap)
-        line(aqua[4],nose-1,ny+gap+1,nose+1,ny+gap+1,.5)
-        box(crystal[5],nose,ny+.5)
-      }
-      animalEye([-3.5,-2.5,-1,1,3][d],0,-1)
-      if(d<3)animalEye([3.5,4,5][d],0,1,d===2)
     }
     function head(){
-      ear(1)
-      if(oblique<3)ear(-1)
       move(hx,hy)
-      const r=6+E
-      poly(p[0],-r,-3,-2,-6,r-1,-4,r,2,1,6,-3,5,-r,2)
-      poly(p[2],-r+1,-3,-2,-5,r-1,-4,r-1,2,1,5,-3,4,-r+1,2)
-      poly(p[3],-r+1,-3,-2,-5,r-2,-4,r-3,1,0,3,-r+1,1)
-      line(p[4],-r+1,-3,-2,-5,.5)
-      poly(p[4],-r+1,-3,-1.5,-5.5,1.5,-5,-.5,-4.5,1,-4,-2,-4,-3.5,-3)
-      line(p[5],-4,-4,-2,-5,.5)
-      line(p[2],3,-3,4.5,-2,.5)
-      line(p[4],-.5,-3.5,-2,-2,.5)
-      line(p[2],-5,-2,-5.5,0,.5)
-      if(fox){
-        for(const s of both){
-          poly(fur[2],s*(r-2),-1,s*(r+3),-2,s*r,1,s*(r+2),2,s*(r-3),4)
-          poly(fur[3],s*(r-2),-1,s*(r+1),-1,s*(r-1),1,s*r,2,s*(r-3),3)
-          line(fur[4],s*(r-1),-.5,s*(r+2),-1.5,.5)
-          line(fur[1],s*(r-1),1.5,s*(r+1),.5,.5)
-        }
-      }
-      if(drake){
-        const n=evo?6:4
-        poly(blue[1],-3,-4,-n-2,-9,-1,-7,-n,-10-n,2,-10,5,-11-n,3,-4)
-        poly(aqua[3],-2,-4,-n,-8,0,-6,2-n,-8-n,2,-9,4,-9-n,2,-5)
-        line(aqua[4],2-n,-8-n,2,-6,.5)
-        line(aqua[5],1,-8,3,-10,.5)
-        poly(aqua[4],1,-6,4,-9-n,3,-6)
-        poly(aqua[2],-3,-5,-n,-8,0,-5.5,.5,-9,2,-5)
-        line(aqua[5],2.5,-8,4,-9-n,.5)
-        line(aqua[3],-2,-6,0,-5,.5)
-        line(blue[1],-.5,-5,1,-7,.5)
-      }
-      if(!rear){
-        if(oblique>=3){
-          ear(-1)
-          move(hx,hy)
-        }
-        if(fox)foxFace()
-        else if(deer)deerFace()
-        else drakeFace()
-      } else {
-        poly(p[3],-4,-3,3,-4,5,1,3,0,1,3,-2,1,-3,3)
-        line(p[4],-4,-3,-2,-3)
-        line(p[2],3,-2,5,0)
-        box(p[4],0,-4,2)
-        for(const s of both){
-          line(p[4],s*2,-3.5,s*4,-2,.5)
-          line(p[2],s,1,s*3.5,2,.5)
-          poly(p[2],s*2,3,s*4,2,s*3,5)
-          line(p[1],s*3,4,s*5,2.5,.5)
-        }
-        if(d===5){
-          // A sliver of the muzzle remains visible past the far cheek.
-          poly(p[2],4,-2,8,0,10,2,7,5,4,4)
-          poly(cream[3],5,2,9,1,8,4,5,4)
-          box(cream[4],7,2,2)
-          box(ink,9,1,2,2)
-        }else if(d===6){
-          line(cream[3],5,3,7,1)
-        }
-      }
-      if(fox){
-        move(hx,hy)
-        const u=snap(dx*1.5)
-        const sway=snap(Math.cos(phase-.6))
-        poly(ember[1],u-1,-3,u-6,-6,u-4,-6,u-6+sway,-10-E*2,u-1,-7,u-1,-9-E*2,u+2,-6,u+3,-8,u+2,-4,u,-2)
-        poly(ember[3],u-1,-3,u-5,-5.5,u-3,-5.5,u-5+sway,-9-E,u,-6,u,-8-E,u+2,-5,u,-2)
-        poly(fur[4],u,-2.5,u-3,-5,u-3+sway,-7,u,-5,u+.5,-6,u+1,-4)
-        line(fur[5],u,-3,u-2,-5.5,.5)
-        line(cream[5],u,-3,u,-4,.5)
-      }
-      if(rear&&oblique>=3)ear(-1)
+      companionHead(id,{d,phase,evo,blink,jaw:attack?.jaw??0,charge:attack?.charge??0},
+        {line,poly,oval,box,move,gem},{ink,white,black,cream,fur,green,mint,aqua,blue,crystal,brown,gold,pink,tide})
     }
     if(!rear)tail()
     leg(1,-1)
@@ -1673,7 +1353,7 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
       const lift=flap-6-(receding?[0,1,3,5,7][oblique]:0)+snap((attack?.bank??bank)*s)
       const reach=receding?[21,20,16,11,0]:[21,21,21,20,18]
       const tuck=flying?snap(4*cos*cos+fold*5):Math.abs(flap>>1)
-      const end=Math.max(flying||attack?7:0,reach[oblique]+E*4-tuck+snap(attack?.spread??0))
+      const end=Math.max(9,reach[oblique]+E*4-tuck+snap(attack?.spread??0))
       const elbow=snap(end*.45+fold)
       const wristY=flying?snap(lift*.45-3.5-sin*2.85):Math.round(lift*.5)-4
       // Flex at the wrist, then fan the flight feathers out behind it.
@@ -1681,8 +1361,8 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
       const cover=flying?snap(Math.min(7,lift*.5+7)):7
       poly(brown[0],0,-2,s*elbow,wristY-1,s*end,lift,s*(end-4),lift+9,s*elbow,cover,0,6)
       for(let j=5;j>=0;j--){
-        const tip=s*(end+2-j*2)
-        const height=lift+snap(j*spread)
+        const tip=s*(end+3-j*1.12-j*j*.23)
+        const height=lift+snap(j*spread-Math.sin(j*.77)*1.1)
         const base=(elbow-snap(j*.6))*s
         const v=wristY+j
         const mid=Math.round(tip+base)/2,mh=Math.round(height+v)/2
@@ -1759,7 +1439,7 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
         line(gold[2],end,v-3,end+1.5,v-4,.5)
         line(cream[5],end-1,v-2.5,end,v-2,.5)
       }
-      if(d===3)wing(1)
+      if(d===3||side)wing(1)
       if(d<3)wings()
       move(bx,by)
       for(const s of both){
@@ -1800,63 +1480,60 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
     }
     if(pose==='crest')move(0,-16)
     else move(hx,hy)
-    const r=7+E
-    round(cream,0,0,r,6+E)
+    // Golden facial discs wrap around the beak. Let the cheeks overlap
+    // the breast feathers and keep a dark rim under the nearer disc.
+    const r=pose==='crest'?8+E:9+E
+    oval(brown[0],0,0,r,r-1)
+    oval(cream[2],0,-.5,r-.6,r-1.6)
+    oval(cream[3],-.5,-1,r-1.25,r-2)
+    oval(cream[4],-.5,-2,r-2,r-3)
+    const mid=[0,1.5,3,4,5.5][oblique]
     for(const s of both){
-      const u=s*(r+3-[0,0,1,2,3][oblique])
-      const v=-10-4*E-(s===1?[0,0,1,1,2][oblique]:0)
-      poly(brown[1],s*2,-4,u,v,u-s,-3,u+s,-4,s*(r-1),2,s*3,1)
-      poly(gold[3],s*2,-3,u-s,v+2,u-2*s,-2,u,-3,s*r,1,s*3,0)
-      line(cream[5],s*3,-4,u,v)
-      line(cream[4],s*5,-3,u-s,v+4)
-      poly(cream[3],s*2,0,s*(r+3),1,s*r,2,s*(r+1),4,s*3,6)
-      line(brown[2],u-s,v+2,s*5,-1,.5)
-      line(cream[3],s*6,-3,u-s*.5,v+3,.5)
-      for(let i=0;i<3;i++){
-        const end=(r+2-i)*s
-        line(cream[5],s*4,i+1,end,.5+i*1.5,.5)
-        line(cream[2],s*5,i+2,end,.5+i*1.5,.5)
-      }
-      if(evo){
-        poly(gold[1],0,-6,s*4,-12,s*4,-7,s,-4)
-        line(gold[4],0,-6,s*4,-12)
-        box(gold[5],s*4,-12)
+      const u=s*(r+2)-dx*2,v=-10-3*E+(s<0?1:-1)
+      poly(brown[1],s,-5,u,v-1,u-s,-3,u+s,-4,s*r,1,s*3,2)
+      poly(gold[3],s,-4,u-s,v+1,u-2*s,-2,u,-3,s*(r-1),1,s*3,0)
+      poly(cream[4],s*2,-4,u,v,u-3*s,-4,s*6,-1)
+      line(white,s*3,-4,u,v,.5)
+      for(let j=0;j<3;j++){
+        const a=(r+1-j)*s,b=1+j*1.8
+        poly(cream[1],a,b-1,a+s*1.5,b-1.5,a-s,b+1,s*2,b+2)
+        poly(cream[4],a-s,b-2,a+s,b-1.5,a-s*3,b+1,s*2,b)
+        line(cream[5],a-s*2,b-1,a,b-1.5,.5)
       }
     }
     if(!rear){
-      const mid=[0,1,2,3,4][d]
-      for(const s of both){
+      for(const s of [1,-1]){
         if(oblique>=3&&s===1)continue
-        const a=s<0?[-3,-2,-1,2,5][d]:[3,4,5,6,6][d]
-        poly(cream[5],a-s*2,-1,a+4*s,-3,a+3*s,3,a,6,a-2*s,3)
-        poly(cream[2],a-s*2,-.5,a+4*s,-2,a+3*s,3,a,5,a-2*s,2)
-        poly(brown[0],a-s*2,0,a+4*s,-2,a+2*s,3,a,4.5,a-2*s,2)
-        if(!blink){
-          oval(gold[1],a,1,2,2)
-          oval(gold[3],a,1.5,2,1.5)
-          oval(gold[4],a,2,1.5,1)
-          oval(black,a,1,1,1.5)
-          box(white,a-.5,.5,.5,.5)
-          box(cream[5],a+1,2,.5,.5)
-        }else line(cream[3],a-1,1,a+1,1,.5)
-        line(brown[0],a-s*2,.5,a+s*3.5,-2,.5)
-        line(brown[1],a-s*2,0,a+s*3,-2.5,.5)
-        line(cream[2],a-s*2,-.5,a+s*4,-3,.5)
-        line(cream[4],a-s*2,-1,a+s*4,-4,.5)
-        line(white,a-s*2,-1.5,a+s*4,-5,.5)
-        line(cream[4],a,4.5,a+2*s,3,.5)
+        const a=s<0?[-4,-3,-1.5,.5,3][d]:[4,5,6][d]
+        const radius=(s===1&&d>0?3.5-d*.5:4)+E*.25
+        const eye=radius*.68
+        oval(cream[1],a,1,radius+1,4.9)
+        oval(cream[4],a,.5,radius+.8,4.8)
+        oval(cream[5],a,.5,radius,4)
+        if(blink)line(brown[1],a-eye,1,a+eye,1)
+        else{
+          const hue=evo?crystal:gold
+          oval(brown[0],a,.5,eye+.5,3.25)
+          oval(hue[3],a,.75,eye,2.5)
+          oval(hue[4],a,1,eye,2)
+          oval(black,a+dx*.5,.5,eye*.68,2)
+          box(white,a-1,-1,1.25,1.25)
+          box(cream[5],a+.75,1,.5,.5)
+        }
+        line(brown[2],a-eye,-2,a,-2.5,.5)
+        poly(cream[4],mid,-1,mid,-3,a+s*(eye+2),-5,a+eye*s,-3)
+        line(white,mid,-2,a+s*(eye+2),-5,.5)
       }
-      const beak=[0,1,3,6,9][d]
-      poly(brown[0],beak-2,2,beak+2,2,beak,7)
-      poly(gold[2],beak-1.5,2,beak+1.5,2,beak+.5,5.5)
-      poly(gold[4],beak-1,2,beak+.5,2,beak,5)
-      line(gold[5],beak-1,2,beak,3,.5)
-      box(gold[1],beak+.5,3,.5,.5)
-      gem(evo?crystal:gold,mid,-4-E,2+E,3+E)
-    } else {
-      for(const s of both){
-        line(gold[3],s,-1,s*5,-3)
-        line(cream[5],s,2,s*5,0)
+      const beak=[0,2,4,7,9][d]
+      poly(brown[0],beak-2,2,beak,1,beak+2.25,2.5,beak,6.5)
+      poly(gold[2],beak-1.5,2.5,beak,1.5,beak+1.5,3,beak,5.5)
+      line(gold[5],beak-1,2.5,beak,2,.5)
+      gem(evo?crystal:gold,mid,-5-E,2+E,3+E)
+    }else{
+      for(let j=0;j<3;j++)for(const s of both){
+        const u=(2+j)*s,v=j*2-3
+        line(cream[2],u,v,u+3*s,v-1.5,.5)
+        line(cream[5],u,v-.5,u+3*s,v-2,.5)
       }
       if(d===5)poly(gold[3],6,0,9,2,8,4,6,3)
       if(evo)gem(gold,0,-2,2,4)
@@ -1870,18 +1547,23 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
     const bob=flying?snap(-Math.cos(phase-.65)*1.5):Math.round(2*sin)
     const by=(flying?-2:y)-19-E*4+bob
     const bx=x+snap(dy*bank*.65)
-    const hx=bx+[0,1,2,3,4][oblique]
-    const hy=by-6+snap(attack?.bow??(flying?-bob*.45:0))
+    const hx=bx+[0,2,3,5,7][oblique]
+    const hy=by-7+snap(attack?.bow??(flying?-bob*.45:0))
     const wave=attack?snap(attack.wing):snap(6*cos)
-    function wing(s:number){
-      move(bx+s*2,by-s*[0,1,2,3,3][oblique]+snap(bank*s*.5))
-      const receding=!straight&&s===1
-      const span=receding?[19,18,16,13,0]:[19,19,19,18,17]
+    function wing(s:number,far=false){
+      move(bx+(far?1:s*2),by-(far?1:s)*[0,1,2,3,3][oblique]+snap(bank*s*.5))
+      const receding=far||(!straight&&s===1)
+      const span=receding?[19,18,16,13,11]:[19,19,19,18,17]
       const reach=Math.max(9,span[oblique]+4*E+wave+snap(attack?.spread??0))
       const u=s*reach, v=-15+wave-3*E-(receding?[0,1,3,4,5][oblique]:0)+snap((attack?.bank??bank)*s+(flying?sin*2:0))
-      const mid=snap(reach*.56)*s
+      const mid=snap(u*.56)
       const h=12+E*3+snap(wave/2+(flying?sin*2:0))
       const tail=mid+snap(sin*3)+snap(attack?.tail??-bank*1.6)
+      // Silk streamers trail the beat of each hindwing.
+      const end=tail+4*s+snap(sin*2),tip=h+8+E+snap(cos*2)
+      poly(plum[0],mid-3*s,h-4,mid+4*s,h-1,tail+2*s,h+4,end+2*s,tip,end-s,tip-1,tail-s,h+4)
+      poly(plum[3],mid-2*s,h-4,mid+3*s,h-2,tail+1.5*s,h+4,end+s,tip-.5,tail,h+4)
+      line(pink[4],tail+s,h+4,end,tip-1,.5)
       // Tailed hindwings, a pair of crescent eyespots and stardust.
       poly(plum[0],0,0,u,-3,u,h-6,u-4*s,h-2,mid+4*s,h,tail+3*s,h+6,tail,h+4,mid-3*s,h-3,0,5)
       poly(plum[2],0,1,u-s,-1,u-s,h-6,u-5*s,h-3,mid+3*s,h-1,tail+2*s,h+5,mid-2*s,h-4,0,4)
@@ -1947,9 +1629,10 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
         gem(pink,u-s,h-4,2,3)
       }
     }
-    if(!rear&&!side){
-      wing(1)
-      wing(-1)
+    if(!rear){
+      if(side)wing(-1,true)
+      else wing(1)
+      if(!side)wing(-1)
     }
     move(bx,by)
     const abdomen=-[0,2,4,6,8][oblique]+snap(attack?.tail??-bank)
@@ -1961,46 +1644,59 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
       line(plum[3],a,5+i*2,a+2,4+i*2,.5)
       box(plum[5],a-1,4.5+i*2,.5,.5)
     }
-    oval(plum[4],0,0,6+E,3+E)
     for(const s of both){
-      poly(plum[5],0,0,s*7,-2,s*5,1,s*3,2)
-      poly(plum[4],s*3,-1,s*7,-2,s*5,0,s*6,1,s*4,1)
-      line(pink[3],s*2,-2,s*6,-4,.5)
-      line(plum[5],s*2,0,s*5,-1,.5)
-      line(plum[3],s*3,1.5,s*5,.5,.5)
+      const w=(8+E)*s
+      poly(plum[0],0,-5,w,-5,w-2*s,-2,w,0,w-3*s,0,w-2*s,2,0,5)
+      poly(plum[3],0,-4,w-s,-4,w-3*s,-2,w-s,-.5,w-4*s,0,w-3*s,1.5,0,4)
+      poly(plum[5],0,-4,w-s,-4,w-4*s,-1,w-2*s,0,0,2)
+      line(pink[4],s,2,w-3*s,0,.5)
+      line(white,s,1,w-5*s,0,.5)
     }
-    gem(evo?crystal:pink,0,1,2+E,3+E)
+    gem(evo?crystal:pink,0,2,2+E,3+E)
     if(side||rear)wing(-1)
     if(rear)wing(1)
     move(hx,hy)
-    round(plum,0,0,4+E,4+E)
     for(const s of both){
-      const a=s*([7,7,6,5,4][oblique]+E)+snap(sin)-bank
-      line(plum[0],s*2,-3,a,-10)
-      line(plum[4],s*2,-3,a,-10,.5)
-      line(pink[3],a,-10,a+s*3,-11,.5)
-      line(plum[5],a,-10,a+s,-12,.5)
-      line(plum[3],a-s,-8,a+s,-9,.5)
-      line(plum[4],a-s,-7,a+s,-8,.5)
-      box(pink[5],a+s*3,-11,.5,.5)
-      if(evo)line(plum[4],a,-7,a+2*s,-9)
+      const a=s*([8,8,7,6,5][oblique]+E)+snap(sin)-bank-oblique
+      const b=-12-E+snap(cos*s)
+      poly(plum[0],s,-4,a-2*s,b,a+2*s,b-1,a+2*s,b+1,a-s,b+2,3*s,-3)
+      line(plum[3],s*2,-4,a-s,b+1,1.5)
+      line(plum[5],s*2,-4,a-s,b,.5)
+      line(plum[4],a-s,b+1,a+s,b,.5)
+      oval(pink[1],a+2*s,b,1.75,1.5)
+      oval(pink[4],a+2*s,b-.5,1.25,1)
+      box(white,a+1.5*s,b-1,1,.5)
     }
+    oval(plum[0],0,0,6+E,5.5+E)
+    oval(plum[2],-.5,-.5,5.5+E,4.5+E)
+    oval(plum[3],-1,-1.5,4.5+E,3.5+E)
+    line(plum[4],-4,-3,-1,-5-E,.5)
     if(!rear){
-      const mid=[0,1,2,2,3][d]
-      oval(ink,mid,1,3,3)
+      const mid=[0,1.5,2.5,4,5][d], iris=evo?crystal:pink
+      oval(plum[1],mid,1,5.5,4)
       for(const s of both){
         if(oblique>=3&&s===1)continue
-        const u=s<0?[-2,-1,0,2,4][d]:[2,3,4,4,4][d]
-        line(plum[4],u-s,1,u+s,-1,.5)
+        const u=s<0?[-3,-1.5,-.5,1,2][d]:[3,4.5,5,5,5][d]
+        const w=s===1&&d===2?1.5:2.5
+        oval(ink,u,1,w+1,3.5)
         if(!blink){
-          oval(pink[2],u,1,1,1.5)
-          oval(pink[4],u,1,.5,1)
-          box(cream[5],u-.5,.5,.5,.5)
-          box(white,u,1,.5,.5)
-        }
-        line(plum[3],u,3,u+s*2,1.5,.5)
+          oval(iris[2],u,1,w,2.5)
+          oval(iris[4],u,2,w-.5,1.5)
+          oval(plum[0],u,.5,w-.5,1.75)
+          box(white,u-1.25,-1,1.5,1.5)
+          box(iris[5],u+.5,1.5,.75,.75)
+        }else line(plum[4],u-s,1,u+1.5*s,.5,.5)
+        line(plum[4],u+1.5*s,3,u+3*s,1.5,.5)
       }
-      gem(evo?crystal:pink,mid,-3,2,2)
+      gem(iris,mid,-3.5,1.5+E*.5,2.5+E)
+    }else{
+      const n=-oblique
+      for(const s of both){
+        line(plum[2],n+s,2,n+3*s,-1)
+        line(plum[4],n+s,1,n+3*s,-1,.5)
+        line(pink[4],n+s,-1,n+2*s,-2,.5)
+      }
+      gem(evo?crystal:pink,n,2,1,1.5)
     }
   }
 
@@ -2135,27 +1831,31 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
     shard(bx-5,hy-2,4,11+E*4,-1)
     shard(bx+4,hy-3,4,8+E*4,1)
     if(evo)shard(bx,hy-3,4,14,0)
-    rock(hx,hy,7+E,6+E)
+    rock(hx,hy,8+E,7+E)
     if(!rear){
-      const mid=[0,1,2,3,4][d]
-      poly(ink,mid-6,-1.5,mid,0,mid+5.5,-1.5,mid+4,3,mid,4,mid-4,3)
-      poly(slate[0],mid-2,3,mid,4,mid+2,3,mid+1,5,mid-1,5)
-      line(slate[3],mid-2,3,mid,4,.5)
+      const mid=[0,1.5,3,4.5,6][d]
+      const edge=Math.min(8+E,mid+6.5)
+      poly(ink,mid-7,-2,mid,-.5,edge,-2,edge-.5,2,mid,4,mid-6,3)
+      poly(slate[0],mid-3,3,mid,4,mid+2,3,mid+1,5,mid-2,5)
+      line(slate[3],mid-3,3,mid,4,.5)
       line(slate[2],mid,4,mid+2,3,.5)
       for(const s of both){
         if(oblique>=3&&s===1) continue
-        const u=s<0?[-3,-2,-1,1,4][d]:[3,4,5,6,6][d]
-        poly(crystal[1],u-2*s,1,u+2*s,-.5,u+s,2,u-1.5*s,2.5)
-        line(crystal[3],u-1.5*s,1,u+s,0,.5)
+        const u=s<0?[-3.5,-2,-1,.5,2.5][d]:[3.5,4.5,5.5,6,6][d]
+        const w=(s>0&&d===2?1.25:2.25)*s
+        poly(crystal[1],u-w,0,u+w,-1.5,u+w,2,u,3,u-w,2)
+        line(crystal[3],u-w,.5,u+w,-1,.5)
         if(!blink){
-          line(crystal[4],u-1.5*s,1.5,u+s,.5,.5)
-          line(white,u-s,1.5,u,.5,.5)
+          poly(crystal[3],u-w,.5,u+w,-1,u+w,1.5,u,2.5,u-w,2)
+          poly(crystal[5],u-w,.5,u+w,-1,u+s,1,u-s,2)
+          line(white,u-s,1,u+s,0,1)
         }
-        poly(slate[2],u-2*s,-.5,u+2*s,-3,u+1.5*s,-1)
-        line(slate[4],u-2*s,-.5,u+2*s,-3,.5)
-        line(slate[5],u+s,-2.5,u+2*s,-3,.5)
-        line(slate[1],u-2*s,3,u+s,2.5,.5)
-        line(slate[3],u-2*s,3.5,u+s,3,.5)
+        poly(slate[1],u-w,-.5,u-w,-2,u+w,-3.5,u+w,-2)
+        line(slate[3],u-w,-1.5,u+w,-3.5,.5)
+        line(slate[4],u+s,-3,u+w,-3.5,.5)
+        line(slate[1],u-w,3,u+w,2.5,.5)
+        line(slate[3],u-w,3.5,u+w,3,.5)
+        line(crystal[2],u,3,u+s,2.5,.5)
       }
     } else shard(x-1,by,4,10,1)
     arm(-1)

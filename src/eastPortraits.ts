@@ -93,7 +93,7 @@ function hare(evo:boolean,b:EastBrush){
     spot(c[3],6,55);spot(c[3],8,56)
   })
   // The antler forks grow into a crackling crown on evolution.
-  mirror(lit=>{
+  mirror(()=>{
     if(evo){
       p(e[0],4,30,11,22,6,16,14,14,14,4,18,10,22,3,21,14,15,20,21,21,12,30)
       p(e[3],5,29,13,22,8,16,15,15,15,7,18,13,21,6,20,14,13,20,19,22,11,28)
@@ -314,7 +314,7 @@ function plume(evo:boolean,b:EastBrush){
     }
   })
   // Sweeping brow feathers and two backswept horns.
-  mirror(lit=>{
+  mirror(()=>{
     const y=evo?1:7
     p(ink,7,30,20,26,31,15,37,y,34,24,24,31,14,36)
     p(g[2],10,29,20,27,32,16,36,y+3,32,24,20,31)
@@ -334,7 +334,7 @@ function plume(evo:boolean,b:EastBrush){
   o(c[4],-1,33,18,16)
   o(c[6],-3,32,15,14)
   mirror(lit=>{
-    // Ivory dragon face with illuminated blue scales around each eye.
+    // Ivory cheek feathers and blue eye mask.
     p(c[1],4,42,17,30,25,30,22,35,21,44,28,42,22,50,16,51,13,56,6,54,0,59)
     p(c[lit?6:5],0,44,18,32,23,31,20,36,18,47,25,44,21,48,14,50,12,54,6,52,0,57)
     p(c[7],0,43,8,40,14,42,20,47,11,46,15,50,10,48,6,52,0,55)
@@ -352,25 +352,22 @@ function plume(evo:boolean,b:EastBrush){
     l(c[7],5,30,15,23)
     l(g[4],11,45,20,40)
     spot(t[4],17,44,2);spot(t[5],15,46)
-    // Slender whiskers arch down the sides of the snout.
-    l(g[1],6,49,13,46);l(g[1],13,46,22,47)
-    l(g[1],22,47,26,53);l(g[1],26,53,23,57)
-    l(g[6],6,48,13,45);l(g[6],13,45,22,46)
-    l(g[6],22,46,27,53);l(g[5],27,53,23,57)
+    p(c[2],6,48,13,46,22,47,26,53,18,50,12,52)
+    p(c[6],6,47,13,45,22,46,25,51,17,48,12,50)
+    l(c[7],8,47,16,46)
     if(evo){
-      spot(t[6],23,56,2);glint(23,56,1)
+      l(g[4],12,50,19,49)
+      spot(t[6],21,50,2)
     }
   })
-  // Muzzle tapers to a rounded, bifid lower lip.
-  p(c[2],-9,48,-4,40,0,39,4,40,9,48,7,54,0,58,-7,54)
-  p(c[4],-8,48,-3,40,0,33,4,43,8,48,6,53,0,56,-6,53)
-  p(c[7],-7,47,-2,40,0,35,2,43,6,47,3,50,-4,50)
-  p(c[1],-7,50,0,52,7,50,3,53,0,54,-3,53)
-  l(c[7],-4,54,1,55)
-  mirror(()=>{
-    p(c[1],2,48,3,46,6,45,5,48)
-    l(ink,3,47,5,46)
-  })
+  // A short, curved gold bill with a dark tip.
+  p(v[0],-7,45,0,38,7,45,4,50,0,56,-4,50)
+  p(g[2],-6,45,0,39,6,45,0,53)
+  p(g[4],-6,45,0,39,5,45,0,49)
+  p(g[6],-5,45,0,40,0,49)
+  p(g[1],-6,46,0,49,6,46,1,51,-1,51)
+  l(white,-4,44,-1,41)
+  spot(g[7],-2,45)
   // Peacock crest. The adult carries a golden star and a split coronet.
   mirror(()=>{
     p(v[0],1,25,2,13,8,4,12,5,9,13,6,16,8,24)

@@ -55,27 +55,18 @@ export function starterPortrait(id:number,evo:boolean):HTMLCanvasElement {
     }
   }
   function eye(x:number,y:number,g:number[]) {
-    // The stag's broad horizontal pupil catches the light along its lower edge.
-    if(id===1) {
-      p(black,x-6,y-1,x-3,y-3,x+1,y-4,x+4,y-2,x+5,y+1,x+6,y+3,x,y+4,x-4,y+2)
-      oval(g[1],x,y,4,3)
-      oval(g[3],x,y+1,3,2)
-      oval(black,x,y,4,2)
-      line(lavender[2],x-2,y-2,x+1,y-2)
-      line(g[4],x-2,y+2,x+2,y+2)
-      dot(g[5],x+1,y+3)
-      dot(white,x-1,y-1)
-      return
-    }
-    // A compact iris framed by a tapered eye socket.
-    p(black,x-6,y,x-3,y-3,x+1,y-3,x+4,y-2,x+5,y+1,x+3,y+3,x-1,y+3,x-4,y+2)
-    oval(g[2],x,y,3,2)
-    oval(g[4],x,y+1,3,1)
-    line(g[5],x-1,y+2,x+1,y+2)
-    if(id===2)line(black,x+1,y-2,x+1,y+2)
-    else oval(black,x+1,y,1,2)
-    dot(g[5],x-2,y)
-    dot(white,x-1,y-1)
+    // A dark limbal rim keeps the pupil legible at party-icon scale.
+    p(ink,x-9,y-2,x-4,y-5,x+1,y-6,x+5,y-3,x+6,y+1,x+4,y+4,x-2,y+5,x-6,y+2)
+    oval(black,x,y,6,5)
+    oval(g[1],x,y,5,4)
+    oval(g[3],x,y+1,4,3)
+    p(g[5],x-4,y+1,x-1,y+3,x+3,y+1,x+2,y+4,x-2,y+4)
+    if(id===1)oval(black,x,y,5,2)
+    else oval(black,x+1,y-1,id===2?2:3,4)
+    line(lavender[2],x-3,y-3,x+1,y-3)
+    line(g[6],x-1,y+4,x+1,y+4)
+    oval(white,x-2,y-2,1,1)
+    dot(g[7],x+2,y+2)
   }
   function nose(x:number,y:number) {
     p(black,x-4,y-1,x-2,y-2,x+3,y-2,x+4,y,x+2,y+3,x-1,y+3)
@@ -121,7 +112,7 @@ export function starterPortrait(id:number,evo:boolean):HTMLCanvasElement {
     p(f[6],47,36,51,37,54,42,66,46,52,45)
     p(f[3],26,40,33,36,39,37,44,43,46,47,39,46)
     p(f[1],29,40,35,38,39,42,45,46,37,44)
-    eye(36,40,evo?ice:gold)
+    eye(37,40,evo?ice:gold)
     p(c[7],43,47,53,45,61,48,65,48,66,52,47,51)
     p(c[6],54,50,59,49,66,50,67,53,61,54,53,53)
     line(c[2],51,54,56,53)
@@ -130,6 +121,12 @@ export function starterPortrait(id:number,evo:boolean):HTMLCanvasElement {
     line(f[0],66,54,68,51)
     nose(68,49)
     dot(c[3],52,49);dot(c[3],55,50);dot(c[3],60,51)
+    if(evo){
+      p(ink,44,31,48,25,52,31,49,37)
+      p(ice[4],45,31,48,26,51,31,49,36)
+      p(ice[6],45,31,48,26,49,35)
+      line(white,46,30,48,28)
+    }
     // Small locks break the contour where the cheek meets the mane.
     p(c[1],13,54,23,54,20,56,29,55,33,59,46,57,38,64,39,61,30,65,21,62,18,65,18,60)
     p(c[3],14,54,20,54,17,56,26,55,29,59,40,58,32,62,33,60,27,64,26,60,16,63,18,59)
