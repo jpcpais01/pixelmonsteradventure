@@ -18,7 +18,9 @@ try{
   const levels=()=>page.locator('.volume-row input').evaluateAll(nodes=>nodes.map(el=>el.valueAsNumber))
   const snap=async name=>{if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/'+name+'.png'})}
   await page.goto(process.env.GAME_URL||'http://localhost:4173')
+  await click('create')
   await click('settings')
+  await click('footsteps')
   assert.deepEqual(await levels(),[100,100,100])
   const music=slider('music'),box=await music.boundingBox()
   await page.mouse.move(box.x+box.width-9,box.y+box.height/2)
@@ -39,6 +41,7 @@ try{
   await snap('Mixer')
   await page.reload()
   await click('settings')
+  assert.match(await page.locator('[data-do=footsteps]').innerText(),/Off/)
   assert.deepEqual(await levels(),[49,0,99])
   await click('ambience')
   assert.deepEqual(await levels(),[49,1,99])

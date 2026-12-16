@@ -31,18 +31,44 @@ try{
     const walker=g.wild.find(w=>w.mon.id===0)
     for(const w of g.wild)w.away=1
     Object.assign(g.pet,clear)
+    // Check both joints of each live blade throughout a running pass.
+    // End-state checks alone do not catch a single flipped frame.
+    const crossing={inversions:0,reversals:0,contacts:0}
+    const prev=new Map()
+    const tuft=plants.filter(t=>t.x>45&&t.x<135&&t.y>55&&t.y<138).sort((a,b)=>b.h-a.h)[0]
+    for(let i=0;i<60;i++){
+      Object.assign(g.hero,{x:tuft.x+(i-26)*1.8,y:tuft.y+(i-26)*.55,moving:true,angle:.29,distance:1.88*i})
+      g.time+=1/60
+      if(!i)r.camera(1)
+      r.paint(1/60)
+      const v=grass.data
+      grass.visible.forEach((t,index)=>{
+        if(Math.hypot(t.dx,t.dy)<=.1)return
+        crossing.contacts++
+        const y=k=>{
+          const offset=index*36+k*12
+          return r.lens.project(v[offset],v[offset+1],v[offset+2]).y
+        }
+        if(y(0)<y(1)||y(1)<y(2))crossing.inversions++
+        const last=prev.get(t)
+        if(last&&last[0]*t.targetX+last[1]*t.targetY<-.2)crossing.reversals++
+        prev.set(t,[t.targetX,t.targetY])
+      })
+    }
     const player=press(g.hero),companion=press(g.pet)
     walker.away=0
     const wild=press(walker)
     g.interact(walker);g.start()
     const fighter=press(g.fight.fighters[0])
-    return {player,companion,wild,fighter,gl:gl.getError(),plants:plants.length,
+    return {crossing,player,companion,wild,fighter,gl:gl.getError(),plants:plants.length,
       stray:plants.filter(p=>road(p.x,p.y)<0||!g.world.walkable(p.x,p.y)).length,
       spawns:g.wild.length,species:new Set(g.wild.map(w=>w.mon.id)).size,
       packs:new Set(g.wild.map(w=>w.group)).size,
       largest:Math.max(...g.wild.map(w=>g.wild.filter(a=>a.group===w.group).length))}
   })
   console.log(result)
+  assert.ok(result.crossing.contacts>50)
+  assert.equal(result.crossing.inversions+result.crossing.reversals,0)
   assert.equal(result.spawns,37)
   assert.equal(result.species,6)
   assert.equal(result.largest,3)

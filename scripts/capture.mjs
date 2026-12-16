@@ -13,6 +13,7 @@ try{
    const page=await browser.newPage({viewport:{width:1920,height:1080},deviceScaleFactor:2,storageState})
    page.on('pageerror',console.error)
    await page.goto(url)
+   if(!storageState)await page.locator('[data-do=create]').click()
    await page.waitForSelector('#terrain')
    await page.evaluate(()=>document.fonts.ready)
    await page.waitForFunction(()=>document.querySelector('time')?.innerText!=='9:00 AM')
@@ -27,6 +28,7 @@ try{
  // Travel to the bridge, then resume that save in the close camera.
  const page=await browser.newPage({viewport:{width:960,height:540}})
  await page.goto(url)
+ await page.locator('[data-do=create]').click()
  await page.locator('[data-do=choose]').click()
  await page.keyboard.press('m')
  const box=await page.locator('.atlas canvas').boundingBox()

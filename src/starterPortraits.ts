@@ -169,6 +169,22 @@ export function starterPortrait(id:number,evo:boolean):HTMLCanvasElement {
     line(c[3],24,55,31,52)
     line(c[7],39,49,42,48)
     line(c[7],34,54,43,51)
+    // The white-hot core sits inside a split brass-orange crest.
+    if(!evo){
+      p(f[1],40,29,25,22,29,21,24,10,35,17,36,9,42,19,46,15,45,24)
+      p(f[4],40,28,28,22,32,22,26,13,37,20,37,13,42,21,45,18,44,23)
+      p(gold[4],40,28,30,22,35,23,30,17,39,22,38,18,43,23)
+      p(gold[6],40,28,34,22,40,24,40,22,42,24)
+      line(c[7],37,24,40,26)
+      line(gold[5],32,20,36,22)
+      line(f[6],25,12,30,17)
+    }
+    // Echo the darker points on the paws at the base of the ruff.
+    p(f[1],3,80,10,71,22,61,17,72,23,68,17,80)
+    p(f[4],6,80,12,71,19,65,14,74,20,71,14,80)
+    p(f[6],9,78,11,73,16,69,13,75)
+    line(gold[6],11,73,13,71)
+    p(c[6],25,66,33,62,29,65,35,64,28,69,30,67)
     if(evo){
       p(f[4],23,27,20,13,27,18,25,7,36,18,34,5,43,17,46,10,49,22,44,32)
       p(gold[5],24,21,24,17,32,23,28,11,39,21,37,12,45,22,44,27,37,25)
@@ -302,6 +318,16 @@ export function starterPortrait(id:number,evo:boolean):HTMLCanvasElement {
     line(c[7],56,54,60,54)
     line(c[3],54,57,56,58)
     dot(c[7],57,56)
+    // Two ranks of pale-edged leaves run behind the shoulder.
+    for(let n=0;n<3;n++){
+      const a=26-4*n,b=61+7*n
+      p(j[0],a,b+5,a-11,b,a-18,b-10,a-6,b-7,a,b-3)
+      p(j[3],a-1,b+3,a-10,b-1,a-15,b-8,a-6,b-6,a-1,b-2)
+      p(m[5],a-2,b+1,a-14,b-8,a-7,b-6,a-4,b-4)
+      line(m[7],a-13,b-7,a-2,b+1)
+      line(j[5],a-2,b+2,a-8,b)
+      line(m[6],a-8,b-4,a-8,b-6)
+    }
     if(evo){
       p(j[1],19,68,9,70,4,65,17,64,23,61,24,68)
       p(j[5],8,66,19,64,23,62,19,66)
@@ -319,6 +345,22 @@ export function starterPortrait(id:number,evo:boolean):HTMLCanvasElement {
       line(j[7],18,64,21,63)
       line(j[5],30,43,35,50)
       line(j[6],28,45,33,50)
+    }
+    const blossom=(x:number,y:number,n:number)=>{
+      for(const [u,v] of [[-1,0],[0,-1],[1,0],[0,1]]){
+        oval(0xff8a4177,x+u*n,y+v*n,n,n)
+        oval(0xffb78afa,x+u*n,y+v*n,n-1,n-1)
+        dot(0xffe6d9ff,x+u*n-1,y+v*n-1)
+      }
+      oval(gold[4],x,y,n-1,n-1)
+      dot(gold[7],x-1,y-1)
+    }
+    blossom(22,16,2)
+    blossom(58,14,2)
+    if(evo){
+      blossom(28,19,2)
+      blossom(18,62,2)
+      blossom(13,66,1)
     }
   }
 
@@ -461,6 +503,23 @@ export function starterPortrait(id:number,evo:boolean):HTMLCanvasElement {
     p(i[5],50,36,52,37,54,42,52,41)
     line(s[4],66,55,69,54)
     dot(i[7],64,55)
+    // Webbing and luminous rays in the large pectoral fin.
+    p(b[0],27,79,6,79,1,71,5,72,1,65,5,66,1,58,14,62,23,66,29,72)
+    p(b[3],26,80,7,80,3,73,9,74,3,67,8,68,3,60,14,64,21,67,27,73)
+    p(i[3],25,76,11,71,4,61,13,65,20,68)
+    p(i[4],22,74,12,69,7,64,15,67)
+    for(let n=0;n<3;n++){
+      const a=3+n,b=61+n*6
+      line(b===61?i[7]:i[5],a,b,17,b+6-n)
+      line(i[6],17,b+6-n,25,b+11-n)
+      line(i[6],a+2,b+2,a+6,b+4)
+      dot(i[7],a+7,b+3)
+    }
+    p(i[5],42,62,49,66,50,73,47,80,41,76,39,70)
+    p(b[1],43,64,48,68,49,72,46,78,41,75,40,70)
+    p(i[4],43,65,48,70,46,77,41,71)
+    p(i[6],43,65,46,70,42,71)
+    line(i[7],43,66,43,69)
     if(evo){
       p(b[1],22,58,18,64,9,69,20,68,28,65,23,74,31,70,39,58,39,53)
       p(i[4],15,67,20,64,25,58,30,55,27,62,34,59,27,65)

@@ -1,11 +1,15 @@
 import './styles.css'
+import {version} from '../package.json'
 import {FrameClock,simulate} from './clock'
 import {Game,starters,places} from './game'
 import {Renderer} from './render'
 import {UI} from './ui'
 import {dist} from './world'
 
-const g=new Game(),r=new Renderer(g),ui=new UI(g,r)
+document.getElementById('version')!.textContent='v'+version
+const g=new Game()
+if(!g.save.created)g.pane='creation'
+const r=new Renderer(g),ui=new UI(g,r)
 const stick=document.createElement('div')
 stick.id='stick';stick.innerHTML='<span></span>';document.body.append(stick)
 let touch:{x:number,y:number,id:number,drag:boolean}|undefined
@@ -22,12 +26,8 @@ function point(x:number,y:number){
     if(i!==-1)g.select(i)
     return
   }
-  if(g.fight){
-    const target=g.fight.fighters.filter(a=>a.side&&a.mon.hp>0&&score(a)<34).sort((a,b)=>score(a)-score(b))[0]
-    if(target){g.mark(target);ui.update()}
-    return
-  }
-  const obj=g.wild.find(w=>!w.away&&score(w)<28)??places.find(a=>score(a)<26||(a.panel==='shop'||a.panel==='inn')&&Math.abs(pos.x-a.x)<55&&pos.y<a.y&&pos.y>a.y-104)
+  if(g.fight)return
+  const obj=g.wild.find(w=>!w.away&&score(w)<28)??places.find(a=>score(a)<26||(a.panel==='shop'||a.panel==='inn')&&Math.abs(pos.x-a.x)<(a.x===57?30:55)&&pos.y<a.y&&pos.y>a.y-(a.x===57?55:104))
   g.go(obj??pos,!!obj)
 }
 r.view.onpointerdown=e=>{
@@ -53,6 +53,7 @@ r.view.onpointerup=e=>{
   cancel()
 }
 window.onkeydown=e=>{
+  if(g.pane==='creation')return
   if(e.metaKey||e.ctrlKey||e.altKey||e.key==='Tab')return
   const k=e.key.toLowerCase()
   if(e.target instanceof HTMLInputElement&&e.target.type==='range'&&k!=='escape')return
@@ -65,11 +66,10 @@ window.onkeydown=e=>{
     if(g.pane&&g.pane!=='encounter')return ui.close()
     return g.interact()
   }
-  if(g.pane)return
-  const menus:Record<string,string>={b:'bag',j:'journal',m:'map',c:'party',l:'guide'}
+  if(g.pane||g.fight)return
+  const menus:Record<string,string>={b:'bag',j:'journal',m:'map',c:'party',l:'guide',q:'quests',i:'equipment'}
   if(menus[k])return ui.action(menus[k])
   if(k==='z'&&!g.starter&&!g.fight)return ui.action('closeView')
-  if(g.fight&&/^[1-4]$/.test(k))return g.cast(Number(k)-1)
   if(g.starter){
     if(k==='a'||k==='arrowleft')g.select(g.selected-1)
     if(k==='d'||k==='arrowright')g.select(g.selected+1)

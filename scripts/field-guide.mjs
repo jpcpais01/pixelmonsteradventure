@@ -6,6 +6,7 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM || '/us
 try{
  const page=await browser.newPage()
  await page.goto(process.env.DEV_URL||'http://localhost:3000')
+ await page.locator('[data-do=create]').click()
  await page.locator('.choice').waitFor()
  const data=await page.evaluate(async()=>{
   const {sprite}=await import('/src/sprites.ts')

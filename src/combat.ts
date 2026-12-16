@@ -1,3 +1,4 @@
+import type {KeeperBonuses} from './progression'
 /** A save contains only this data. Battle positions and temporary effects never persist. */
 export type Mon = { id: number; level: number; xp: number; hp: number }
 export type Stats = {
@@ -142,8 +143,9 @@ export function awardXP(m: Mon, amount: number) {
 }
 
 type Point = { x: number; y: number }
-export type Spawn = Point & { mon: Mon }
+export type Spawn = Point & { mon: Mon, boss?:string }
 export type Fighter = Spawn & {
+  maxHP: number
   side: 0 | 1
   angle: number
   state: 'idle' | 'walk' | 'attack' | 'hit'
@@ -182,6 +184,8 @@ type Unit = Fighter & {
   pushY: number
   waypoint?: Point
   blocked: number
+  lastStand?: boolean
+  secondWind?: boolean
   reserved: number
   lock: number
   rush?: { target: Unit; start: Point; launch: number; landing: number }
@@ -277,6 +281,21 @@ export class Battle {
   private readonly home: Point
   private remainder = 0
   private priority?: Fighter
+  private keeper?: KeeperBonuses
+  linkTarget?: Fighter
+
+  prepareKeeper(b: KeeperBonuses, target: Fighter, link:boolean){
+    this.keeper=b
+    this.focus(target)
+    if(link)this.linkTarget=target
+    target.markTime=b.openingMark
+    for(const ally of this.units){
+      if(ally.side)continue
+      ally.attributes.speed*=b.speed
+      ally.attributes.critical+=b.critical
+      ally.guardTime=b.openingGuard
+    }
+  }
 
   focus(foe?: Fighter) {
     this.priority = foe
@@ -291,7 +310,7 @@ export class Battle {
     this.emit = onEvent
     this.random = random
     const spawn = (side: 0 | 1) => (s: Spawn, i: number): Unit => ({
-      ...s, side, attributes: stats(s.mon), previousX: s.x, previousY: s.y,
+      ...s, side, maxHP:stats(s.mon).hp, attributes: stats(s.mon), previousX: s.x, previousY: s.y,
       angle: side ? Math.PI : 0, state: 'idle', time: 0,
       nextThink: 0, plan: 0, move: 0,
       cooldowns: [.38 + side * .24 + i * .37, 0, 0],
@@ -300,6 +319,11 @@ export class Battle {
       vx: 0, vy: 0, pushX: 0, pushY: 0, lock: 0, blocked: 0, reserved: 0,
     })
     this.units = [...allies.map(spawn(0)), ...enemies.map(spawn(1))]
+    for(const u of this.units)if(u.side&&u.boss){
+      u.maxHP=u.attributes.hp=u.mon.hp=Math.round(u.maxHP*(u.boss==='Vesper'?2.8:2.25))
+      u.attributes.attack*=1.22
+      u.attributes.speed*=1.12
+    }
     this.fighters = this.units
     const xs = this.units.map(u => u.x)
     const ys = this.units.map(u => u.y)
@@ -365,13 +389,19 @@ export class Battle {
       const foe = this.units.find(u => u === target && u.side && u.mon.hp > 0) ??
         this.units.find(u => u.side && u.mon.hp > 0)
       if (!foe) return false
-      this.launch(source, foe, .32, 0, true, source.attributes.attack * 1.5)
+      const power=source.attributes.attack*1.5*(this.keeper?.bolt??1)
+      this.launch(source, foe, .32, 0, true, power)
+      if(this.keeper?.overcharge){
+        const second=this.units.filter(u=>u.side&&u!==foe&&u.mon.hp).sort((a,b)=>dist(foe,a)-dist(foe,b))[0]
+        if(second)this.launch(source,second,.42,0,true,power*this.keeper.overcharge)
+      }
       return true
     }
     if (spell === 'buff') {
       if (this.buffTime > 0) return false
       this.buffTime = 6
       for (const ally of team) {
+        if(this.keeper?.renewal)this.restore(source,ally,ally.maxHP*this.keeper.renewal)
         this.emit({ kind: 'buff', source, target: ally, amount: 0, duration: 6, move: 0, special: false, critical: false })
       }
       return true
@@ -382,7 +412,7 @@ export class Battle {
   }
 
   private restore(source: Unit, target: Unit, hp: number, move: MoveIndex = 0) {
-    const amount = Math.min(target.attributes.hp - target.mon.hp, Math.round(hp))
+    const amount = Math.min(target.attributes.hp - target.mon.hp, Math.round(hp*(target.side?1:this.keeper?.healing??1)))
     if (target.mon.hp <= 0 || amount <= 0) return
     target.mon.hp += amount
     this.emit({ kind: 'heal', source, target, amount, duration: .45, critical: false, move, special: move !== 0 })
@@ -722,9 +752,36 @@ export class Battle {
     const exposed = target.markTime ? 1.2 : 1
     const protection = target.guardTime ? .55 : 1
     const raw = power * (critical ? 1.5 : 1) * (bolt ? 1 : .93 + this.random() * .14)
-    const reduced = raw * exposed * protection * 100 / (100 + target.attributes.defense)
-    const amount = Math.min(target.mon.hp, Math.max(1, Math.round(reduced)))
+    const b=this.keeper
+    let multiplier=1
+    if(b){
+      if(source.side)multiplier=b.damageTaken
+      else {
+        multiplier=b.damage
+        if(source.guardTime>0)multiplier*=1+b.retaliation
+        if(health(target)<.35)multiplier*=1+b.execute
+      }
+    }
+    const reduced = raw * exposed * protection * multiplier * 100 / (100 + target.attributes.defense)
+    // The party holds back its finishing blow on the one designated recruit.
+    const limit=target.mon.hp-(target===this.linkTarget?1:0)
+    if(limit<=0)return 0
+    const amount = Math.min(limit, Math.max(1, Math.round(reduced)))
     target.mon.hp -= amount
+    // A boss answers the first heavy burst with a short ward and gets
+    // one more opportunity to use its signature techniques before a Link.
+    if(target.boss&&!target.secondWind&&target.mon.hp&&health(target)<=.6){
+      target.secondWind=true
+      target.guardTime=Math.max(target.guardTime,2.4)
+      target.cooldowns[1]=target.cooldowns[2]=0
+      target.nextThink=0
+      this.emit({...event,kind:'buff',critical:false,move:2,amount:0,duration:2.4})
+    }
+    if(!target.side&&b?.lowHealthGuard&&!target.lastStand&&target.mon.hp&&health(target)<=.35){
+      target.lastStand=true
+      target.guardTime=Math.max(target.guardTime,b.lowHealthGuard)
+      this.emit({...event,kind:'buff',critical:false,move:2,amount:0,duration:b.lowHealthGuard})
+    }
     if (target.lock <= 0 || target.mon.hp === 0) {
       setState(target, 'hit')
       target.angle = bearing(target, source)

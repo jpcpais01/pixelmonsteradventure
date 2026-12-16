@@ -28,11 +28,15 @@ Progress lives in the current browser's local storage under `wildkin/1`. Changin
 
 ## Play
 
-- Click or tap a starter, then choose it. Tap a destination, drag to steer, or use WASD or the arrow keys. Hold Shift to turn a keyboard heading clockwise by 22.5 degrees.
-- Tap a creature or press E nearby. Choose up to two extra allies before a fight. Your companions fight as a group. Tap a foe or its card to ask your allies to focus fire and aim your spells. Tap an ally card to inspect your party.
-- Each species has a basic attack and two abilities. In the field guide you can see their effects and recharge times. A teal ring means a fighter is guarded, a green ring indicates roots and a violet ring marks a vulnerability.
-- Use 1 for Mend, 2 for Rally, 3 for Bolt and 4 for Link. A link always succeeds when the target has 30% health or less. Repeated links earn coins.
-- Visit the inn to heal for free. Buy berry potions at the market. The upper-left minimap shows your heading, planned route and nearby creatures. Tap it to open the full map, then tap a destination to travel.
+- Create a Warrior, Mage or Archer. Choose your name, hairstyle, hair color and skin tone, then pick your first companion. An older save gets a one-time class selection and keeps its party, wallet, wins and world progress. Each existing win contributes 100 keeper XP.
+- Tap a destination, drag to steer or use WASD or the arrow keys. Shift turns a keyboard heading clockwise by 22.5 degrees. The minimap shows your heading, planned route and nearby creatures. Open it for map travel.
+- Follow **Five Notes Home** through 16 quests and five bosses. The right-hand tracker travels to the next encounter. Tap the scroll or press Q for the story, claimable rewards and completed chapters. Defeating or linking creatures in a winning encounter counts toward the current objective.
+- Tap a creature or press E nearby. Choose up to two extra companions, select an opponent and equip up to three keeper spells. Tap an equipped spell to free a slot. The keeper remembers your choices, moves to a flank and casts automatically. Esc pauses. There are no combat inputs after you press Battle.
+- Mend restores health, Rally boosts power and speed, and Bolt targets a vulnerable opponent. Link recruits your selected foe at 30% health. Linking a species you own gives 25 coins. Unequip Link to fight without catching.
+- Each species has a basic attack and two abilities. In the field guide you can see their effects and recharge times. A teal ring indicates guard, green indicates roots and violet marks vulnerability.
+- Click the keeper portrait for class stats and abilities. Power affects damage, stamina improves healing, agility improves speed and defense reduces damage. Abilities unlock automatically at levels 20, 40 and 60. Leveling continues afterward.
+- Open Equipment with I or via the backpack. Compare, equip and upgrade weapons, headgear, chest gear, gloves, knee guards, boots, capes and amulets. Equip best selects the highest power in each slot. Gear changes stats and inventory art. Field outfits identify your class.
+- Visit the striped stall in central Willowbrook or use **Backpack → Go to market**. Earn coins from battles, repeat links, quests and exploration. Daily stock and prices rotate at midnight UTC using the device clock. The real-money tab is a noninteractive preview. No payments, account or server are involved. Rest for free at an inn or buy berry potions.
 - B opens the backpack, C your companions, J the field guide, M the map, L the device instructions and Esc settings. Toggle the close exploration camera with Z or in settings. Reduced effects lowers terrain resolution and caps the animation rate.
 
 ## Graphics and audio
@@ -45,13 +49,13 @@ Sprite frames are generated on demand and cached. The character and creature rig
 
 ## ElevenLabs soundtrack
 
-The game mixes audio locally with Web Audio. The soundtrack has three instrumental scores, five daytime environments, a night loop, a spatial river layer and 30 one-shot effects including calls and attacks for each species. Settings has independent 0–100% sliders for music, ambience and sound effects. Tap a speaker to mute or restore the previous volume. Levels are saved locally under `wildkin/audio`, including during battle and before starter selection. The synth supplies a fallback for missing music, ambient beds and core actions. There are no ElevenLabs calls from the PWA or the Vercel build.
+The game mixes audio locally with Web Audio. The soundtrack has three instrumental scores, five daytime environments, a night loop, a spatial river layer and 30 one-shot effects including calls and attacks for each species. Settings has independent 0–100% sliders for music, ambience and sound effects. Tap a speaker to mute or restore the previous volume. Footsteps have a separate on/off switch. The creature calls and attacks combine locally remixed ElevenLabs samples with short tonal layers. Levels are saved locally under `wildkin/audio`, including during battle and before starter selection. The synth supplies a fallback for missing music, ambient beds and core actions. There are no ElevenLabs calls from the PWA or the Vercel build.
 
 Run `npm run audio:plan` to see which files are present and what remains. The briefs live in `scripts/soundtrack.mjs`. Generation and mastering require Node 24, FFmpeg with libmp3lame, and ffprobe.
 
 1. For new recordings, configure a private `ELEVENLABS_API_KEY` environment secret with Music Generation and Sound Effects permissions for `api.elevenlabs.io`. Never use a `VITE_` prefix or commit the key. Local authoring also supports a Git-ignored `.env.local`.
 2. Run `npm run audio:generate -- tap` to generate one sound or `npm run audio:generate` to produce the remaining set. These commands consume ElevenLabs credits. Existing masters and downloaded originals are reused. After an interrupted request, check provider history for a completed recording before resuming.
-3. For existing ElevenLabs files, place the MP3 originals in `audio-input/`, named by cue ID (for example `river.mp3`). Run `npm run audio:import` to master them without making network calls. To refresh existing masters from their local sources, use `npm run audio:remaster`.
+3. For existing ElevenLabs files, place the MP3 originals in `audio-input/`, named by cue ID (for example `river.mp3`). Run `npm run audio:import` to master them without making network calls. The `npm run audio:remaster` command overwrites masters from local sources, including the creature mixes. Preserve the current mixes before remastering.
 4. Check the mix in the game and run `npm run build`. Vite hashes the masters in `src/sounds/`, and the service worker caches them for offline playback. Commit only the finished MP3s for release. Keep originals and credentials private.
 
 ## Verification and captures
@@ -60,12 +64,13 @@ Run `npm run audio:plan` to see which files are present and what remains. The br
 
 | Command | Server | Purpose |
 | --- | --- | --- |
-| `npm run test:art` | Development | Check all spawn routes and 20,224 rendered direction samples. Set `SHEET` to a PNG path for the sprite sheet. |
+| `npm run test:art` | Development | Check all spawn routes and 24,192 rendered direction samples. Set `SHEET` to a PNG path for the sprite sheet. |
 | `npm run icons` | Development | Rebuild the install icons from the Link artwork before building. |
 | `node scripts/field-guide.mjs` | Development | Draw the 4K portrait and sprite reference sheet. |
 | `npm run test:meadow` | Development | Check grass recovery for all four actor groups, placement, WebGL errors and population. |
 | `npm run test:motion` | Development | Check the companion on straight paths and turns across five refresh rates, including bridge and collision tests. |
-| `npm run test:play` | Production preview | Recruit a companion, reload offline, cross the river and test touch controls. |
+| `npm run test:campaign` | Development | Travel to every objective, fight all bosses, claim equipment and finish the story as each class. |
+| `npm run test:play` | Production preview | Create a keeper, recruit a companion, claim gear, visit the market, reload offline, cross the river and test touch controls. |
 | `npm run test:volume` | Production preview | Verify slider gain, mute restore, touch and keyboard controls and saved preferences. |
 | `npm run test:audio` | Production preview with all 40 MP3s | Decode the full bank offline and check scene changes, combat and mute controls. |
 | `node tests/team.mjs` | Production preview | Exercise a three-on-three encounter from a seeded test save. |

@@ -1,9 +1,10 @@
 import {Grass} from './grass'
+import {stall} from './market'
 import {pads,stream,waterShader} from './water'
 import {finishSurface,filterDetail,riverbanks,wildflowers} from './materials'
 import type {Quad} from './mesh'
 import {type World,type Prop,type Point,W,H,river,width} from './world'
-import {canvas,rect} from './pixels'
+import {canvas,rect,random} from './pixels'
 import {cs,sn,focal,elevation,spans,type Lens} from './depth'
 import * as forest from './trees'
 import * as houses from './architecture'
@@ -41,10 +42,12 @@ uniform sampler2D atlas;
 uniform vec2 sharpness;
 void main(){
  const vec2 texels=vec2(${W*2}.0,${H*2}.0);
- vec2 p=uv*texels+.5;
+ vec2 beyond=(abs(uv-.5)-.5)*texels;
+ float rim=smoothstep(176.,420.,max(beyond.x,beyond.y));
+ vec2 p=(1.-abs(1.-abs(uv)))*texels+.5;
  vec2 samplePosition=floor(p)+clamp((fract(p)-.5)*sharpness,-.5,.5);
  vec3 c=texture2D(atlas,samplePosition/texels).rgb;
- gl_FragColor=vec4(mix(c*shade,vec3(.59,.77,.82),haze),1.);
+ gl_FragColor=vec4(mix(mix(c*shade,vec3(.59,.77,.82),haze),vec3(.36,.52,.52),rim),1.);
 }`
 const fragment=`
 precision highp float;
@@ -192,14 +195,14 @@ export class Scene{
     const grid=12,nx=250,ny=200
     const v=new Float32Array((nx+1)*(ny+1)*6)
     const indices=new Uint16Array(nx*ny*6)
+    const mirror=(u:number,limit:number)=>u>limit?2*limit-u:u< -limit?-2*limit-u:u
     for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){
       const x=(i-nx/2)*grid,y=(j-ny/2)*grid
-      const mirror=(u:number,limit:number)=>u>limit?2*limit-u:u< -limit?-2*limit-u:u
       const u=mirror(x,W),w=mirror(y,H),z=elevation(u,w)
       const slope=(elevation(u+5,w+5)-z)/15
       const edge=Math.max(Math.abs(x)-W,Math.abs(y)-H,0)
       const light=Math.max(.56,Math.min(1.23,1+slope*.65))-Math.min(.5,edge/220)
-      v.set([x,y,z+edge*.22,(u+W)/(2*W),(w+H)/(2*H),light],(j*(nx+1)+i)*6)
+      v.set([x,y,z+edge*.22,(x+W)/(2*W),(y+H)/(2*H),light],(j*(nx+1)+i)*6)
     }
     // Indexed patches share vertices. Reject off-screen patches before drawing.
     for(let y=0;y<ny;y+=10)for(let x=0;x<nx;x+=10){
@@ -240,6 +243,7 @@ export class Scene{
     for(const a of world.props){
       if(a.kind==='rail')continue
       prop=a;ox=a.x;oy=a.y;oz=elevation(ox,oy);scale=a.w/a.img.width
+      if(a.kind==='stall'){stall(quad);continue}
       if(a.kind==='ruin'){structures.pillar(a.x*a.x+a.y*a.y,a.img.height-18,a.y<0,quad);continue}
       if(a.kind==='house'){houses.architecture(a.x===11?1:a.x===-174?0:2,quad);continue}
       if(a.kind==='fence'){structures.railing((a.w-9)/27,quad);continue}
@@ -257,6 +261,28 @@ export class Scene{
       const height=h*(a.kind==='sign'||a.kind==='lamp'?1.17:1.04)
       const d=h*.22
       quad(a.img,[[-w,-d,height],[w,-d,height],[w,0,-1],[-w,0,-1]])
+    }
+    // A few staggered rows past the playable hills close the skyline in
+    // tall phone views. Reuse an existing spruce in one static mesh.
+    prop=undefined
+    const spruce=world.props.find(a=>a.kind==='tree'&&a.y< -290&&a.x>0)?.img
+    if(spruce){
+      const rand=random(784)
+      const w=spruce.width/2,h=spruce.height
+      for(let row=0;row<5;row++){
+        const edge=row*64+25
+        const distant=(x:number,y:number)=>{
+          const u=mirror(x,W),v=mirror(y,H)
+          ox=x;oy=y;oz=elevation(u,v)+edge*.22-15
+          scale=.86+rand()*.56
+          quad(spruce,[[-w,-h*.23,h],[w,-h*.23,h],[w,0,-12],[-w,0,-12]],undefined,.65-row*.085)
+        }
+        for(let x=-W-280;x<W+280;x+=52+rand()*22)distant(x,-H-edge-rand()*54)
+        for(let y=-H;y<H;y+=64+rand()*30){
+          distant(-W-edge-rand()*52,y)
+          distant(W+edge+rand()*52,y)
+        }
+      }
     }
     const water=stream(world)
     prop=undefined
@@ -397,7 +423,7 @@ export class Scene{
         gl.colorMask(true,true,true,true)
         gl.depthFunc(gl.EQUAL)
         const t=this.fading.get(s.prop!)!
-        const range=s.prop?.kind==='ruin' ? .47 : .80
+        const range=s.prop?.kind==='ruin'||s.prop?.kind==='stall' ? .47 : .80
         gl.uniform1f(this.alpha,1-range*t*t*(3-2*t))
         draw(s)
         gl.depthFunc(gl.LEQUAL)

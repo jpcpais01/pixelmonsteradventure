@@ -1,0 +1,132 @@
+/* The scroll opens the journal. The rest of the tracker sets a route. */
+#hud .qTracker {
+  --signal:var(--gold);
+  position:absolute;right:max(var(--pad),env(safe-area-inset-right));top:calc(var(--top) + 70px);
+  display:flex;align-items:stretch;width:252px;color:var(--signal);
+  background:linear-gradient(110deg,#253a42f5,#101d2aea);overflow:hidden;
+}
+#hud .qDone,.questLog .qDone{--signal:#adf2b6}
+.qTracker button:focus-visible{outline-offset:-4px}
+.qTracker button:hover{background:#ffdf9912}
+.qScroll{width:53px;flex-shrink:0;position:relative}
+.qScroll i{width:32px}
+.qScroll:after{content:'';position:absolute;right:0;inset-block:9px;width:1px;background:linear-gradient(transparent,#fdd7968f,transparent)}
+.qTracker .qTrack{
+  display:grid;flex:1;grid-template-columns:1fr auto;gap:4px;
+  padding:10px 12px 10px 10px;text-align:left;justify-items:start;
+}
+.qTrack strong{font-size:19px}
+.qTrack .qGoal,.qTrack small{font-size:12px;line-height:1.1}
+.qTrack .qGoal{color:#e1e9e9}
+.qTrack small,.qTrack .qMark{justify-self:end;color:var(--signal)}
+.qMark{display:flex}
+#hud .qEnd{padding:9px;width:auto;gap:11px;align-items:center;font-size:13px}
+.qEnd i{width:23px}
+@media(max-width:900px),(max-height:600px){
+  #hud .qTracker{top:calc(var(--top) + 56px);width:218px}
+  .qScroll{width:44px}
+  .qScroll i{width:27px}
+  .qTracker .qTrack{padding:8px 10px 8px 8px;gap:3px}
+  .qTrack strong{font-size:16px}
+  .qTrack .qGoal,.qTrack small{font-size:11px}
+  .qTrack .qMark svg{width:13px;height:13px}
+}
+@media(max-width:554px){
+  #hud .qTracker{top:calc(var(--top) + 107px);width:211px}
+  .qScroll{width:41px}
+}
+@media(max-height:510px){
+  #hud .qTracker{top:calc(var(--top) + 49px)}
+}
+@media(max-width:554px) and (max-height:510px){
+  #hud .qTracker{top:calc(var(--top) + 80px);width:195px}
+  .qTrack strong{font-size:15px}
+  .qTrack .qGoal{font-size:10px}
+}
+
+.panel.questLog{max-width:min(93vw,492px);padding:20px;text-align:left;--signal:var(--gold)}
+.questLog header{display:flex;align-items:baseline;gap:14px;padding-right:25px;margin-bottom:14px}
+.questLog header span{font-size:13px;color:#cad7d8}
+.questLog h2{margin:0;font-size:30px}
+.questLog .close{top:17px}
+.qBanner{isolation:isolate;position:relative;overflow:hidden;padding:15px 16px 16px;background:#1a2934;border:1px solid #aa9565;border-radius:6px}
+.qArt{mask-image:linear-gradient(90deg,transparent 0%,black 42%);position:absolute;height:100%;right:0;top:0;z-index:-2}
+.qBanner:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#112030 0% 40%,#112030e6 52%,transparent 78%);z-index:-1}
+.questLog h3{margin:1px 0 0;font-size:29px;color:#fff4d6;line-height:1.05}
+.qBanner small,.qRewards>small{font-size:11px;color:var(--gold);letter-spacing:.13em;text-transform:uppercase}
+.questLog p.qStory{font-size:15px;margin:14px 3px 15px;line-height:1.46;color:#e3e7e6}
+.qObjective{padding:11px 13px;background:#070e1985;border-radius:6px;border:1px solid #8e9ea44f;color:var(--signal)}
+.qObjective div,.qFinal{display:flex;gap:8px;align-items:center}
+.qObjective strong{font-size:20px}
+.qObjective small{color:inherit;margin-left:auto}
+.qObjective .meter{height:6px;margin-top:8px}
+.qObjective .meter span{background:var(--signal)}
+.qObjective p{font-size:13px;line-height:1.3;margin:8px 0 0;color:#b9c9d7}
+.qRewards{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 12px;margin:14px 3px 12px}
+.qRewards>small{grid-column:span 2}
+.qGear,.qPurse span{display:flex;align-items:center;gap:9px}
+.qGear i{width:44px;height:44px;border:1px solid;border-radius:5px;padding:3px;background-color:#08132780;box-shadow:inset 0 0 10px #dceaf11f}
+.qGear span{display:block;color:#c1d0d6;font-size:12px}
+.qGear{font-size:15px;line-height:1.3}
+.qTier1{color:#a1e4a6}.qTier2{color:#91d9ff}.qTier3{color:#e6b5ff}
+.qPurse{font-size:14px;color:#aedaff}
+.qPurse span{justify-content:end;gap:5px}
+.qPurse span:first-child{color:var(--gold)}
+.qPurse i{width:19px}
+.qFinal{justify-content:center;color:#adf2b6;margin:24px auto}
+.questLog footer{display:grid;gap:12px;grid-template-columns:2fr 3fr;padding-block:6px}
+.questLog footer button:not(.close){margin:0;padding:8px}
+.qArchive{font-size:14px;margin-top:14px;padding:3px;border-top:1px solid #e8cd983d}
+.qArchive summary{cursor:pointer;padding:7px 0 1px;color:var(--gold)}
+.qArchive details{padding:4px 8px 6px}
+.qArchive details summary{color:#d7e4ea}
+.qArchive details[open]{margin-block:5px;background:#09162299;border-radius:6px}
+.qArchive small{display:block;margin-top:5px;font-size:13px}
+.qArchive p{margin:5px 0 8px}
+@media(max-width:460px),(max-height:650px){
+  .panel.questLog{padding:14px}
+  .questLog header{gap:9px;margin-bottom:10px}
+  .questLog h2{font-size:24px}
+  .questLog .close{top:8px;right:6px}
+  .questLog header span{font-size:11px}
+  .qBanner{padding:11px}
+  .qBanner small,.qRewards>small{font-size:10px}
+  .qBanner:after{background:linear-gradient(90deg,#112030 0% 38%,#112030c9 58%,transparent 92%)}
+  .questLog h3{font-size:23px}
+  .questLog p.qStory{font-size:14px;margin:10px 2px}
+  .qObjective{padding:9px}
+  .qObjective strong{font-size:18px}
+  .qObjective small,.qObjective p{font-size:12px}
+  .qGear{font-size:13px}
+  .qGear i{width:36px;height:36px}
+  .qGear span{font-size:11px}
+  .qPurse{font-size:12px}
+  .qRewards{margin:10px 1px;gap:4px 8px}
+  .questLog footer{gap:8px}
+  .questLog footer button:not(.close){font-size:14px;padding:4px 7px}
+  .questLog footer button.primary{font-size:18px}
+  .qArchive{margin-top:8px}
+}
+@media(max-height:510px) and (min-width:610px){
+  .panel.questLog{max-width:min(94vw,740px);display:grid;grid-template-columns:1fr 1fr;gap:0 16px;align-items:start}
+  .questLog header,.questLog .qArchive{grid-column:1/-1}
+  .qBanner,.questLog .qStory{grid-column:1}
+  .qObjective,.qFinal{grid-column:2;grid-row:2}
+  .qRewards{grid-column:2;grid-row:3}
+  .questLog footer{grid-column:2;grid-row:4}
+  .questLog p.qStory{grid-row:3/5}
+}
+@media(max-height:350px) and (min-width:610px){
+  .panel.questLog{padding:10px 12px}
+  .questLog header{margin-bottom:6px}
+  .questLog h2{font-size:21px}
+  .questLog .close{top:3px}
+  .qBanner{padding:8px 11px}
+  .questLog p.qStory{margin-block:5px;font-size:13px}
+  .qObjective{padding:6px 9px}
+  .qObjective p{margin-top:5px}
+  .qRewards{margin:5px 1px}
+  .questLog footer{padding-block:3px}
+  .questLog footer button:not(.close){min-height:37px}
+  .qArchive{margin-top:5px;padding-block:0}
+}

@@ -20,6 +20,7 @@ try{
    }
  })
  await page.goto(url)
+ await page.locator('[data-do=create]').click()
  await page.locator('.choice').waitFor()
  await page.waitForFunction(()=>navigator.serviceWorker.controller!==null)
  const files=await page.evaluate(async()=>{
@@ -74,7 +75,7 @@ try{
  await page.keyboard.press('e')
  await click('fight')
  await waitForLoops(3)
- await click('flee')
+ await page.locator('.result').waitFor({timeout:65000})
  await waitForLoops(4)
  assert.deepEqual(errors,[])
  console.log('Music, river, ambience toggles, exploration, battle and return to exploration passed offline.')

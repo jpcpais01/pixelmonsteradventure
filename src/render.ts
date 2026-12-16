@@ -1,5 +1,6 @@
 import {pollinators} from './nature'
-import {heroPortrait} from './heroPortrait'
+import {heroPortrait,appearanceKey} from './characterArt'
+import type {Character} from './progression'
 import {starterPortrait} from './starterPortraits'
 import {wildPortrait} from './wildPortraits'
 import {Scene} from './scene'
@@ -12,16 +13,18 @@ import {projectile} from './attacks'
 import {Game,starters,type Effect} from './game'
 import {H,W,river,width,dist,type Point} from './world'
 import {sprite,strideLength} from './sprites'
-import {stats,evolved,moveTimings,type Fighter} from './combat'
+import {moves,spellInfo} from './keeper'
+import {bossAura} from './bossArt'
+import {evolved,moveTimings,type Fighter} from './combat'
 import {canvas,rect,round,oval,line,glow,sin,cos,type Ctx} from './pixels'
 import {icon} from './icons'
 const colors=['#ff7044','#a4f451','#39cfff','#ffda65','#d473ff','#6bead9']
 const portraitCache=new Map<number,HTMLCanvasElement>()
-export const portrait=(id:number,evo=false)=>{
-  const key=id+Number(evo)*10
+export const portrait=(id:number,evo=false,character?:Character)=>{
+  const key=id===-1&&character?-1-appearanceKey(character):id+Number(evo)*10
   let img=portraitCache.get(key)
   if(!img){
-    img=id===-1?heroPortrait():id<3?starterPortrait(id,evo):wildPortrait(id,evo)
+    img=id===-1?heroPortrait(character):id<3?starterPortrait(id,evo):wildPortrait(id,evo)
     portraitCache.set(key,img)
   }
   // Each visible control owns its canvas, even when showing the same face.
@@ -83,14 +86,14 @@ export class Renderer{
   }
   close=false
   squad=false
-  get teamView(){return (this.game.fight?.fighters.length??0)>3}
+  get teamView(){return !!this.game.fight}
   get closeView(){return this.game.save.close&&!this.game.fight&&!this.game.starter}
   resize(){
     this.close=this.closeView
     this.squad=this.teamView
     const w=innerWidth,h=innerHeight
     let scale=(this.close?1.52:1)*Math.max(w/960,h/620,Math.min(w/267,h/336,Math.max(1.45,w/686,h/461)))
-    if(this.squad)scale=Math.min(scale,w/420,h/350)
+    if(this.squad)scale=Math.min(scale,w/435,h/350)
     // Keep larger actor frames separate from terrain texture resolution.
     this.w=round(w/scale);this.h=round(h/scale)
     // Use the display pixel grid at rest, including high DPI. Keep dynamic
@@ -106,17 +109,29 @@ export class Renderer{
     const g=this.game
     let x=g.hero.x,y=g.hero.y+(this.game.starter?(innerHeight<680?18:4):-7)
     if(g.fight){
-      const f=g.fight.fighters.filter(a=>a.mon.hp>0)
-      for(let a of f){const pt=g.fight.position(a);x+=pt.x;y+=pt.y}
-      x/=1+f.length;y/=1+f.length
+      // Frame the extents of the skirmish, including the keeper on the flank.
+      const c=this.scene?cs:1,s=this.scene?sn:0
+      let left=x*c-y*s,right=left,top=x*s+y*c,bottom=top
+      for(const fighter of g.fight.fighters){
+        if(!fighter.mon.hp)continue
+        const a=g.fight.position(fighter),u=a.x*c-a.y*s,v=a.x*s+a.y*c
+        left=Math.min(left,u);right=Math.max(right,u)
+        top=Math.min(top,v);bottom=Math.max(bottom,v)
+      }
+      const u=(left+right)/2,v=(top+bottom)/2
+      x=u*c+v*s;y=v*c-u*s
     }
     if(this.scene){
-      const offset=g.starter?(innerHeight<680?19:2):g.fight?24:11
+      const offset=g.starter?(innerHeight<680?19:2):g.fight?-44:11
       x+=sn*offset;y+=cs*offset
     }
     if(dt===0)return
-    const tx=Math.max(-W,Math.min(W-this.w,x-this.w/2))
-    const ty=Math.max(-H,Math.min(H-this.h,y-this.h/2))
+    // Give the squad room near the boundary. The 3D terrain continues
+    // beyond the playable area, the canvas fallback ends at the map edge.
+    const insetX=this.scene&&g.fight?Math.min(150,this.w/2):this.w/2
+    const insetY=this.scene&&g.fight?Math.min(118,this.h/2):this.h/2
+    const tx=Math.max(insetX-W,Math.min(W-insetX,x))-this.w/2
+    const ty=Math.max(insetY-H,Math.min(H-insetY,y))-this.h/2
     const tz=floor(g.hero.x,g.hero.y)
     // Integrate an exponentially damped camera over a linearly moving
     // target. A steady walk produces the same follow distance at any Hz.
@@ -167,7 +182,7 @@ export class Renderer{
       const nearbyWild=visibleWild.filter(w=>dist(w,g.hero)<128)
       const members=[g.hero,...(g.fight?.fighters??(g.starter?[]:[g.pet,...nearbyWild]))].map(a=>this.at(a))
       for(let a of g.world.props){
-        if(!['tree','cherry','house','ruin'].includes(a.kind))continue
+        if(!['tree','cherry','house','ruin','stall'].includes(a.kind))continue
         if(Math.abs(a.x-g.hero.x)>800||Math.abs(a.y-g.hero.y)>820)continue
         const base=this.at(a)
         if(members.some(m=>m.y<base.y-2&&m.y>base.y-a.h*base.scale-15&&Math.abs(m.x-base.x)<a.w*base.scale*.48))fade.add(a)
@@ -239,7 +254,7 @@ export class Renderer{
     }
     if(!this.scene){p.globalAlpha=.75;p.drawImage(g.world.light,-W,-H);p.globalAlpha=1}
     const cast:{y:number,draw:()=>void}[]=[]
-    const entity=(a:Point,id:number,angle:number,state:'idle'|'walk'|'attack'|'hit',time:number,evo=false,scale=1,starter=false,move:0|1|2=0,alpha=1)=>{
+    const entity=(a:Point,id:number,angle:number,state:'idle'|'walk'|'attack'|'hit',time:number,evo=false,scale=1,starter=false,move:0|1|2|3=0,alpha=1,boss?:string)=>{
       const actor=a
       if(!starter){
         const distance='distance' in a?Number(a.distance):0
@@ -257,7 +272,7 @@ export class Renderer{
         run.x=a.x;run.y=a.y;run.distance=distance
         if(state==='walk')time=run.cycles
         else if(state==='idle'&&flight)time=run.cycles*16/flight
-        else if(state==='attack'&&id>=0)time=time*.40/moveTimings[move].duration
+        else if(state==='attack'&&id>=0&&move!==3)time=time*.40/moveTimings[move].duration
         const q=this.at(a)
         scale*=q.scale
         if(this.scene){
@@ -279,7 +294,7 @@ export class Renderer{
           p.globalAlpha=.31*alpha
           p.translate(x,y)
           p.transform(1,0,-.52,-.32,0,0)
-          sprite(p,id,0,0,scale,angle,time,state,evo,true,move)
+          sprite(p,id,0,0,scale,angle,time,state,evo,true,move,id===-1?g.save.character:undefined)
           p.restore()
         }
         p.save();p.translate(x,y)
@@ -287,14 +302,24 @@ export class Renderer{
         oval(p,'#1b182b58',0,-1,round(9*scale),3)
         p.restore()
         if(id===0)glow(x-11,y-13,19,p,'#ff7024',.24)
-        sprite(p,id,x,y,scale,angle,time,state,evo,false,move)
+        if(boss)bossAura(p,x,y,scale,id,t,false,boss)
+        if(id===-1&&state==='attack')conjure(p,x,y,scale,angle,time,move,false)
+        sprite(p,id,x,y,scale,angle,time,state,evo,false,move,id===-1?g.save.character:undefined)
+        if(id===-1&&state==='attack')conjure(p,x,y,scale,angle,time,move,true)
+        if(boss)bossAura(p,x,y,scale,id,t,true,boss)
         if(!starter)this.scene?.grass.foreground(p,actor,x,y)
         p.globalAlpha=1
       }})
     }
     const h=g.hero
-    const casting=t-g.castAt<.45
-    entity(h,-1,g.starter?Math.PI*.38:h.angle,casting?'attack':h.moving?'walk':'idle',casting?t-g.castAt:t,false,1.15)
+    const casting=g.keeper?.cast
+    let poseTime=t
+    if(casting){
+      const {windup,recovery}=spellInfo[casting.spell]
+      poseTime=.2*(casting.age<=windup?casting.age/windup:1+(casting.age-windup)/recovery)
+    }
+    entity(h,-1,g.starter?Math.PI*.38:h.angle,casting?'attack':h.moving?'walk':'idle',poseTime,false,1.15,false,
+      casting?moves.indexOf(casting.spell) as 0|1|2|3:0)
     if(g.starter){
       for(let i=0;i<3;i++){
         const a=this.startAt(i),selected=i===g.selected
@@ -314,7 +339,8 @@ export class Renderer{
       if(a.away||!inView(a,85))continue
       const alpha=visibility(a,dist(a,h)>128&&obscured(this.at(a)))
       if(!alpha)continue
-      entity(a,a.mon.id,a.angle,a.moving?'walk':'idle',t+a.group,evolved(a.mon),1,false,0,alpha)
+      const boss=g.boss(a)
+      entity(a,a.mon.id,a.angle,a.moving?'walk':'idle',t+a.group,!!boss||evolved(a.mon),boss?1.28:1,false,0,alpha,boss)
     }
     if(g.fight)for(let f of g.fight.fighters){
       if(!f.mon.hp)continue
@@ -324,7 +350,7 @@ export class Renderer{
       if(f.rootTime>0)ring(p,q.x,q.y,15,'#99dc49',4)
       if(f.guardTime>0)ring(p,q.x,q.y,23,'#62f4eb',6)
       if(f.markTime>0)ring(p,q.x,q.y,19,'#efa0ff',5)
-      entity(f,f.mon.id,f.angle,f.state,f.time,evolved(f.mon),1,false,f.move)
+      entity(f,f.mon.id,f.angle,f.state,f.time,!!f.boss||evolved(f.mon),f.boss?1.28:1,false,f.move,1,f.boss)
     }
     // Cut the front rail out of the actor layer, exposing the actual
     // textured geometry beneath. Keep nearby shadows off the post caps.
@@ -357,7 +383,7 @@ export class Renderer{
       }
       if(a.x+a.w/2<x||a.x-a.w/2>x+this.w||a.y<y||a.y-a.h>y+this.h)continue
       while(k<cast.length&&cast[k].y<a.y)cast[k++].draw()
-      const faded=(a.kind==='tree'||a.kind==='cherry'||a.kind==='house')&&
+      const faded=(a.kind==='tree'||a.kind==='cherry'||a.kind==='house'||a.kind==='stall')&&
         (h.y<a.y&&h.y>a.y-a.h-4&&Math.abs(h.x-a.x)<a.w*.47||(!g.starter&&!g.fight&&g.wild.some(w=>!w.away&&w.y<a.y&&w.y>a.y-a.h+4&&Math.abs(w.x-a.x)<a.w*.41&&dist(w,h)<185))||g.fight?.fighters.some(f=>f.y<a.y&&f.y>a.y-a.h&&Math.abs(f.x-a.x)<a.w*.48))
       if(faded)p.globalAlpha=.23
       p.drawImage(a.img,round(a.x-a.w/2),a.y-a.h,a.w,a.h)
@@ -368,10 +394,10 @@ export class Renderer{
     if(g.fight)for(let f of g.fight.fighters){
       if(!f.mon.hp)continue
       const q=this.at(f),u=0,v=0
-      p.save();p.translate(q.x,q.y-(evolved(f.mon)?62:51)*q.scale)
+      p.save();p.translate(q.x,q.y-(f.boss?94:evolved(f.mon)?62:51)*q.scale)
       rect(p,'#19152c',u-17,v,34,5)
       rect(p,'#412f48',u-16,v+1,32,3)
-      rect(p,f.side?'#ff6463':'#73ec87',u-16,v+1,32*f.mon.hp/stats(f.mon).hp,3)
+      rect(p,f.side?'#ff6463':'#73ec87',u-16,v+1,32*f.mon.hp/f.maxHP,3)
       if(f.guardTime>0)rect(p,'#66f8ec',u-16,v+5,32*f.guardTime/3,1)
       if(f.markTime>0)rect(p,'#ef93ff',u-16,v-1,32*f.markTime/4,1)
       if(f===g.target)pointer(p,u,v-12)
@@ -450,10 +476,41 @@ export class Renderer{
   }
 }
 
+function conjure(p:Ctx,x:number,y:number,scale:number,angle:number,time:number,move:number,front:boolean){
+  const c=['#83f8bc','#ffd05a','#c296ff','#6dfaff'][move]
+  const k=time*5,pulse=Math.max(0,1-Math.abs(1-k)),radius=(13+k*9)*scale
+  p.save()
+  p.globalAlpha=pulse
+  if(!front){
+    ring(p,x,y,radius,c,8)
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4+k*1.6
+      const u=x+cos(a)*radius,v=y+sin(a)*radius*.5-10*k
+      rect(p,i%2?c:'#fff8ca',u,v,1,3)
+    }
+  }else{
+    const u=x+cos(angle)*(10+10*pulse)*scale,v=y+(sin(angle)*9-27)*scale
+    glow(u,v,20*scale,p,c,.65*pulse)
+    sparkle(p,u,v,1+3*pulse)
+  }
+  p.restore()
+}
+
 function effect(p:Ctx,e:Effect,offset:number){
   let a=e.age/e.life,x=e.target.x,y=e.target.y-15
   const charge=e.kind==='link'||e.kind==='summon',c=charge?'#6dfaff':e.kind==='heal'?'#72ff90':e.kind==='buff'?'#ffbe3e':e.kind==='bolt'?'#af84ff':colors[e.id]
-  if(['attack','bolt','link'].includes(e.kind)){
+  if(e.kind==='healArc'||e.kind==='buffArc'){
+    const color=e.kind==='healArc'?'#86ffb5':'#ffd765'
+    for(let i=0;i<12;i++){
+      const t=a-i*.018
+      if(t<0)break
+      const u=e.source.x+(x-e.source.x)*t,v=e.source.y-30+(y-e.source.y+30)*t-24*sin(t*Math.PI)
+      p.globalAlpha=1-i/12
+      rect(p,i<3?'#ffffdd':color,u,v,3,3)
+      if(!i)glow(u,v,12,p,color,.65)
+    }
+    p.globalAlpha=1
+  }else if(['attack','bolt','link'].includes(e.kind)){
     projectile(p,e)
   }else{
     p.globalAlpha=Math.min(1,(1-a)*3)

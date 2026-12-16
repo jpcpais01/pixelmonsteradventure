@@ -125,6 +125,10 @@ function chart(world:World){
     switch(a.kind){
       case 'tree':case 'cherry': tree(p,x,y,max(6,round(a.w/16)),leaves);break
       case 'bush':oval(p,leaves[1],x,y-1,4,3);oval(p,leaves[4],x-1,y-2,3,2);break
+      case 'stall':
+        rect(p,'#562d21',x-6,y-5,13,7)
+        for(let i=0;i<5;i++)rect(p,i%2?'#fff1c1':'#ce4941',x-5+i*2,y-5,2,5)
+        break
       case 'house':house(p,x,y,a.x>0);break
       case 'fence':
         rect(p,'#67492b',x-a.w/8,y,a.w/4,2)

@@ -8,7 +8,7 @@ type Channel='score'|'area'|'river'
 type Layer={id:string,start:number,source:AudioBufferSourceNode,gain:GainNode}
 type Slot={wanted?:string,live?:Layer,revision:number}
 const volume:Record<string,number>={
-  tap:.25,open:.35,step:.24,'step-wood':.3,hit:.56,dodge:.42,link:.46,
+  tap:.25,open:.35,step:.24,'step-wood':.3,hit:.38,dodge:.3,link:.4,summon:.39,
   win:.84,lose:.84,evolve:.84,xp:.65,pickup:.53
 }
 
@@ -17,6 +17,10 @@ export class Soundbank {
   private slots:Record<Channel,Slot>={score:{revision:0},area:{revision:0},river:{revision:0}}
   private positionInTrack=new Map<string,number>()
   private currentEffects=new Set<AudioBufferSourceNode>()
+  private callRevision=0
+  private voice?:{source:AudioBufferSourceNode,gain:GainNode}
+  private attacks=0
+  private lastAttack=new Map<string,number>()
   private riverVolume:GainNode
   private riverPan:StereoPannerNode
   private balance=0
@@ -125,18 +129,39 @@ export class Soundbank {
     this.riverPan.pan.setTargetAtTime(this.balance,now,.25)
   }
 
+  // A new lead or an immediate battle can supersede a scheduled greeting.
+  stopCall(){
+    this.callRevision++
+    if(!this.voice)return
+    const now=this.ctx.currentTime
+    this.voice.gain.gain.setTargetAtTime(0,now,.018)
+    this.voice.source.stop(now+.09)
+    this.voice=undefined
+  }
+
   play(id:string,pan:number,delay=0,rate=1,level=1){
     const pending=this.buffer(id)
     if(!pending)return false
     const when=this.ctx.currentTime+delay
+    const attack=id.startsWith('attack-'),call=id.startsWith('call-')
+    if(call)this.stopCall()
+    const revision=this.callRevision
     void pending.then(buffer=>{
       const now=this.ctx.currentTime
       if(!buffer||document.hidden||now-when>.32||this.currentEffects.size>=14)return
+      if(call&&revision!==this.callRevision)return
+      if(attack){
+        // Identical simultaneous clips can phase against each other.
+        if(when-(this.lastAttack.get(id)??-1)<.095||this.attacks>=4)return
+        this.lastAttack.set(id,when)
+        level/=Math.sqrt(1+this.attacks*.55)
+        this.attacks++
+      }
       const source=this.ctx.createBufferSource(),gain=this.ctx.createGain()
       source.buffer=buffer
-      const moving=id.startsWith('step')||id==='hit'||id.startsWith('attack')
-      source.playbackRate.value=rate*(moving?.963+Math.random()*.074:1)
-      gain.gain.value=level*(volume[id]??(id.startsWith('attack')?.55:.72))
+      const moving=id.startsWith('step')||id==='hit'
+      source.playbackRate.value=rate*(moving?.963+Math.random()*.074:attack?.987+Math.random()*.026:1)
+      gain.gain.value=level*(volume[id]??(attack?.48:call?.54:.72))
       source.connect(gain)
       if(pan){
         const position=this.ctx.createStereoPanner()
@@ -144,7 +169,12 @@ export class Soundbank {
         gain.connect(position).connect(this.effects)
       }else gain.connect(this.effects)
       this.currentEffects.add(source)
-      source.onended=()=>this.currentEffects.delete(source)
+      if(call)this.voice={source,gain}
+      source.onended=()=>{
+        this.currentEffects.delete(source)
+        if(attack)this.attacks--
+        if(source===this.voice?.source)this.voice=undefined
+      }
       source.start(Math.max(when,now))
     })
     return true

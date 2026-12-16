@@ -53,12 +53,21 @@ try{
   }
   for(let row=0;row<13;row++){
     for(let state of ['idle','walk','attack','hit']){
-      const steps=state==='hit'||(state==='attack'&&!row)?8:16
-      const variations=state==='attack'&&row?3:1
+      const steps=state==='hit'?8:16
+      const variations=state==='attack'?(row?3:4):1
       for(let move=0;move<variations;move++)for(let f=0;f<steps;f++){
         const id=(row-1)%6
         const time=state==='idle'?(f+.5)/(id===3?18:id===4?26:8):(f+.1)/steps*({walk:1,attack:.4,hit:.16})[state]
         check(state+f+'-'+move,row,i=>sprite(q,id,50,62,1,i*Math.PI/8,time,state,row>6,false,move),state==='idle'&&f===0)
+      }
+    }
+  }
+  for(const job of [1,2]){
+    const character={job,style:job,skin:2,hair:1,name:'Lyra'}
+    for(const state of ['idle','walk','attack']){
+      for(let move=0;move<(state==='attack'?4:1);move++)for(let f=0;f<16;f++){
+        const t=(f+.1)/16*({idle:2,walk:1,attack:.4})[state]
+        check(state+f+'-'+move,'job'+job,i=>sprite(q,-1,50,62,1,i*Math.PI/8,t,state,false,false,move,character),false)
       }
     }
   }

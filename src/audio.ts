@@ -101,11 +101,13 @@ export class Sound {
   }
 
   // Keep the last audible level for one-tap unmute. The old mix is 100%.
+  footsteps=true
   private levels={music:100,ambience:100,sfx:100}
 
   restore(defaults:Record<Channel,boolean>){
-    let saved:Partial<Record<Channel,{level:number,enabled:boolean}>>={}
+    let saved:Partial<Record<Channel,{level:number,enabled:boolean}>>&{footsteps?:boolean}={}
     try{saved=JSON.parse(localStorage.getItem(settingsKey)??'{}')??{}}catch{}
+    this.footsteps=saved.footsteps!==false
     for(const channel of channels){
       const entry=saved[channel]
       this[channel]=typeof entry?.enabled==='boolean'?entry.enabled:defaults[channel]
@@ -118,7 +120,7 @@ export class Sound {
   remember(){
     // Audio preferences are independent of checkpoints and party state.
     const entries=channels.map(key=>[key,{level:this.levels[key],enabled:this[key]}])
-    try{localStorage.setItem(settingsKey,JSON.stringify(Object.fromEntries(entries)))}catch{}
+    try{localStorage.setItem(settingsKey,JSON.stringify({...Object.fromEntries(entries),footsteps:this.footsteps}))}catch{}
   }
 
   volume(key:Channel){return this[key]?this.levels[key]:0}
@@ -147,6 +149,7 @@ export class Sound {
 
   battle(active: boolean): void {
     if (active === this.fight) return
+    this.samples?.stopCall()
     this.fight = active
     this.phase = 0
     // Allow the previous harmony to decay into the new downbeat.
@@ -308,32 +311,32 @@ export class Sound {
 
   strike(species:number,move:0|1|2,pan:number,duration:number,bounce=false){
     if(!this.ctx||!this.sfx||document.hidden)return
-    const rate=bounce?1.26:[1.08,.96,.81][move]
-    if(!this.samples?.play('attack-'+species,pan,0,rate,bounce?.54:1)){
-      this.play('attack',species,pan)
-      return
-    }
-    if(!move||bounce)return
-    // Keep the elemental sound in front. A softer second layer cues contact.
-    const texture=move===1?['dodge','heal','step-wood','dodge','link','hit']:
-      ['buff','step','summon','dodge','buff','bolt']
-    this.samples.play(texture[species],pan,Math.max(0,duration-.18),move===1?1.12:.84,.36)
+    // Each new elemental cue includes its own attack and contact sounds.
+    // Avoid layering full keeper spell recordings over simultaneous hits.
+    const rate=bounce?1.06:[1.035,1,.95][move]
+    const level=bounce?.48:move?1:.8
+    const delay=Math.max(0,Math.min(.11,duration-.18))
+    if(!this.samples?.play('attack-'+species,pan,delay,rate,level))
+      this.play('attack',species,pan,delay)
   }
 
   play(id: Cue, species = 0, pan = 0, delay = 0): void {
     if (!this.ctx || !this.sfx || document.hidden) return
     const at = this.ctx.currentTime + .004 + delay
     if(id==='step'||id==='step-wood'){
-      if(at-this.lastStep<.115)return
+      if(!this.footsteps||at-this.lastStep<.15)return
       this.lastStep=at
+      if(this.samples?.play(id,pan,delay,.86+Math.random()*.15,.16+Math.random()*.06))return
+      this.rustle(this.effects,at,.14,560+Math.random()*240,.016)
+      this.tone(this.effects,at,140+Math.random()*24,.083,.008,'sine',.006,78)
+      return
     }
     if(id==='hit'){
-      if(at-this.lastHit<.055)return
+      if(at-this.lastHit<.1)return
       this.lastHit=at
     }
     const key=id==='attack'||id==='call'?id+'-'+species:id
     if(this.samples?.play(key,pan,delay))return
-    if(id==='step-wood')id='step'
     if(id==='dodge'||id==='link'){
       this.rustle(this.effects,at,.23,id==='link'?1850:740,.12)
       return
@@ -353,9 +356,6 @@ export class Sound {
       })
       if (id === 'summon' || id === 'heal' || id === 'evolve')
         this.rustle(bus, at, 1.18, 1230, .116, .2)
-    } else if (id === 'step') {
-      this.rustle(bus, at, .14, 640 + Math.random() * 340, .082)
-      this.tone(bus, at, 140 + Math.random() * 24, .083, .04, 'sine', .006, 78)
     } else if (id === 'hit') {
       this.tone(bus, at, 203, .18, .18, 'triangle', .003, 54)
       this.rustle(bus, at, .17, 890, .24, .004)

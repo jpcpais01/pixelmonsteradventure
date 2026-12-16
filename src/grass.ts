@@ -62,7 +62,7 @@ type Tuft={
   x:number,y:number,z:number,u:number,d:number,w:number,h:number,
   uvX:number,uvY:number,light:number,phase:number,
   dx:number,dy:number,vx:number,vy:number,targetX:number,targetY:number,release:number,
-  shiftX:number,shiftY:number,rise:number,
+  offset:number,
 }
 
 function scatter(world:World,ground:Ctx){
@@ -90,7 +90,7 @@ function scatter(world:World,ground:Ctx){
     if(abs(x+662)<=19&&y>=-54&&y<=0)return
     const z=elevation(x,y)
     tufts.push({x,y,z,u:cs*x-sn*y,d:sn*x+cs*y,w,h,uvX,uvY,light,phase,
-      dx:0,dy:0,vx:0,vy:0,targetX:0,targetY:0,release:0,shiftX:0,shiftY:0,rise:1})
+      dx:0,dy:0,vx:0,vy:0,targetX:0,targetY:0,release:0,offset:0})
     ground.globalAlpha=.16
     oval(ground,'#173440',x+W+h*.23,y+H+1,w*.38,h*.19)
     ground.globalAlpha=.24
@@ -197,7 +197,7 @@ export class Grass{
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true)
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,this.art)
   }
-  private actors:{u:number,d:number,r:number}[]=[]
+  private actors:{u:number,d:number,r:number,force:number}[]=[]
   private respond(a:Tuft,time:number,dt:number,first:number){
     let pressure=0,tx=0,ty=0,near=false
     for(let i=first;i<this.actors.length;i++){
@@ -206,25 +206,29 @@ export class Grass{
       const x=a.u-actor.u,y=a.d-actor.d
       if(abs(x)>48)continue
       near=true
-      const r=actor.r+a.w*.2
+      const r=actor.r+a.w*.17
       if(abs(x)>r||abs(y)>r)continue
       const d=sqrt(x*x+y*y)
-      const force=min(1,(r-d)*2.1/r)
+      const v=min(1,max(0,(r-d)*1.53/r))
+      const force=v*v*(3-2*v)*actor.force
       if(force<=pressure)continue
-      // Friction keeps a blade pinned in its original direction until
-      // the foot clears it, avoiding a sudden flip under the actor.
-      if(a.release>time&&a.targetX*x+a.targetY*y<0)continue
-      const m=force/max(.6,d)
-      tx=x*m;ty=y*m
+      // Start from the blade's natural lay if a foot lands at its root.
+      tx=d>.01?x/d:cos(a.phase)
+      ty=d>.01?y/d:sin(a.phase)
       pressure=force
     }
     if(near)this.near.push(a)
-    if(pressure>0){
-      const old=a.targetX*a.targetX+a.targetY*a.targetY
-      if(time>a.release||pressure*pressure>=old){
-        a.targetX=tx;a.targetY=ty
+    if(pressure>.004){
+      // Friction holds the first direction of travel until the foot clears
+      // the plant. Decrease pressure smoothly as the heel lifts away.
+      const old=sqrt(a.targetX*a.targetX+a.targetY*a.targetY)
+      if(old>0&&time-dt<a.release){
+        const weight=max(pressure,old-dt*3.4)/old
+        a.targetX*=weight;a.targetY*=weight
+      }else{
+        a.targetX=tx*pressure;a.targetY=ty*pressure
       }
-      a.release=time+.12
+      a.release=time+.055
     }
     const pressed=a.release>time
     if(!pressed){
@@ -236,7 +240,7 @@ export class Grass{
     }
     // A stiff contact spring and a gentler underdamped recovery.
     const n=Math.ceil(dt*100),step=dt/n
-    const k=pressed?810:174,drag=Math.exp(-(pressed?38:9.6)*step)
+    const k=pressed?680:148,drag=Math.exp(-(pressed?35:13.6)*step)
     for(let i=0;i<n;i++){
       a.vx=(a.vx+k*(a.targetX-a.dx)*step)*drag
       a.vy=(a.vy+k*(a.targetY-a.dy)*step)*drag
@@ -262,8 +266,10 @@ export class Grass{
     for(const a of actors){
       // A flying creature disturbs just the tips of the grass.
       const id=(a as {mon?:{id:number}}).mon?.id
-      const p=this.actors[j]??(this.actors[j]={u:0,d:0,r:0})
-      p.u=a.x*cs-a.y*sn;p.d=a.x*sn+a.y*cs;p.r=id===3||id===4?8:j===0?17:14
+      const p=this.actors[j]??(this.actors[j]={u:0,d:0,r:0,force:1})
+      p.u=a.x*cs-a.y*sn;p.d=a.x*sn+a.y*cs
+      p.r=j===0?10:9
+      p.force=id===3||id===4 ? .33 : id===2 ? .64 : 1
       j++
     }
     this.actors.length=j
@@ -276,22 +282,24 @@ export class Grass{
     for(const a of this.visible){
       if(n+36>data.length)break
       while(first<j&&this.actors[first].d<a.d-48)first++
+      a.offset=n
       this.respond(a,time,dt,first)
       const gust=low?0:.092*sin(a.x*.041+a.y*.029-time*2.15)+
         .048*sin(a.y*.047-time*3.1+a.phase)+.045*sin(a.x*.083-time*1.65)
       const push=min(1,a.dx*a.dx+a.dy*a.dy)
       const lean=gust*(1-push)
-      a.shiftX=a.h*(lean+.79*a.dx)
-      a.shiftY=a.h*.79*a.dy
-      a.rise=1-push*.73
+      // A tuft is a camera-facing fan, not a single strand. Keep some
+      // upright blades even at full compression, and bound depth travel so
+      // neither section folds back through the other in screen space.
+      const sway=a.h*(lean+.56*a.dx),depth=a.h*.095*a.dy
       const half=a.w*.5,wx=half*cs,wy=-half*sn
       const u=a.uvX/this.art.width,v=a.uvY/this.art.height
-      const dx=a.shiftX*cs+a.shiftY*sn,dy=a.shiftY*cs-a.shiftX*sn
+      const dx=sway*cs+depth*sn,dy=depth*cs-sway*sn
       // Roll the upper joint further than the root. The root stays planted.
       for(let k=0;k<3;k++){
-        const t=k*.5,s=t*t
+        const t=k*.5,s=t*(.36+.64*t)
         const x=a.x+dx*s,y=a.y+dy*s
-        const height=a.z-1+a.h*(t-push*(k===1 ? .27 : .73*s))
+        const height=a.z-1+a.h*(t-push*(k===1 ? .20 : .46*t))
         const texY=v+(1-t)/palettes.length
         const light=a.light*(1+lean*t*.44-push*.1)
         data[n++]=x-wx;data[n++]=y-wy;data[n++]=height
@@ -353,25 +361,52 @@ export class Grass{
     gl.depthMask(true)
   }
 
-  /** Repaint only blades that overlap an actor's feet on the sprite layer. */
-  foreground(p:Ctx,actor:Point,x:number,y:number,scale?:number){
-    const l=this.viewport
+  /** Reveal the actual shaded grass through the feet instead of painting a
+   * second, unlit copy over the scene. The mask uses this frame's projected
+   * mesh vertices, including perspective, slopes and both bend segments. */
+  foreground(p:Ctx,actor:Point,x:number,y:number){
+    const l=this.viewport,v=this.data
     const u=cs*actor.x-sn*actor.y,d=sn*actor.x+cs*actor.y
-    const f=scale??1/(1-(d-sn*l.x-cs*l.y+elevation(actor.x,actor.y)-l.z)*tilt/focal)
-    const smoothing=p.imageSmoothingEnabled
-    p.imageSmoothingEnabled=true
+    const cameraX=l.x*cs-l.y*sn,cameraY=l.x*sn+l.y*cs
+    const f=1/(1-(d-cameraY+elevation(actor.x,actor.y)-l.z)*tilt/focal)
+    if(f<=0)return
+    const alpha=p.globalAlpha
+    const px=p.canvas.width/l.w,py=p.canvas.height/l.h
+    const footX=x-l.x+l.w*.5,footY=y-l.y+l.h*.5
+    let mask=false
     for(const a of this.near){
       const du=a.u-u,dd=a.d-d
-      if(dd<.6||dd>a.h*1.5+4||abs(du)>a.w*.55+16)continue
-      const rise=a.h*a.rise
-      const reach=(rise-a.shiftY)*tilt
-      if(reach<=dd*tilt+1)continue
-      p.save()
-      p.translate(x+du*f,y+(dd+1)*tilt*f)
-      p.transform(a.w*f/pitch,0,-a.shiftX*f/rows,reach*f/rows,0,0)
-      p.drawImage(this.art,a.uvX,a.uvY,pitch,rows,-pitch*.5,-rows,pitch,rows)
-      p.restore()
+      if(dd< -2||dd>a.h*1.6+6||abs(du)>a.w+23)continue
+      let x0=0,y0=0,f0=0
+      for(let k=0;k<3;k++){
+        const j=a.offset+12*k
+        const worldX=(v[j]+v[j+6])*.5,worldY=(v[j+1]+v[j+7])*.5
+        const depth=worldX*sn+worldY*cs-cameraY,z=v[j+2]-l.z
+        const f1=1/(1-(depth+z)*tilt/focal)
+        const x1=l.w*.5+(worldX*cs-worldY*sn-cameraX)*f1
+        const y1=l.h*.5+(depth-z)*tilt*f1
+        const front=min(1,max(0,(depth+cameraY-d)/3.5))
+        // A running boot can swing below the nominal ground anchor.
+        // Include its full stride so a strip of sole cannot peek through.
+        if(k&&front>0&&y1<footY+8*f&&y0>y1&&y0>footY-21*f){
+          if(!mask){
+            p.save()
+            p.setTransform(px,0,0,py,0,0)
+            p.beginPath()
+            p.rect(footX-24*f,footY-21*f,48*f,29*f)
+            p.clip()
+            p.imageSmoothingEnabled=true
+            p.globalCompositeOperation='destination-out'
+            mask=true
+          }
+          p.globalAlpha=alpha*front
+          const w=a.w*(f1+f0)*.5
+          p.setTransform(w*px,0,(x0-x1)*px,(y0-y1)*py,(x1-w*.5)*px,y1*py)
+          p.drawImage(this.art,a.uvX,a.uvY+(2-k)*rows/2,pitch,rows/2,0,0,1,1)
+        }
+        x0=x1;y0=y1;f0=f1
+      }
     }
-    p.imageSmoothingEnabled=smoothing
+    if(mask)p.restore()
   }
 }

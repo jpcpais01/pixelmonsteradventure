@@ -1,4 +1,7 @@
 import {choreography} from './poses'
+import {castPose} from './casting'
+import {appearanceKey,HAIR_RAMPS,SKIN_RAMPS,SCARF_RAMPS,COAT_RAMPS} from './characterArt'
+import type {Character} from './progression'
 const shadows=new WeakMap<HTMLCanvasElement,HTMLCanvasElement>()
 /** Coordinates are world units, relative to the feet. One pixel = 0.5 units.
  * The nine authored angles run from south through east to north, in 22.5°
@@ -27,13 +30,26 @@ const pink = palette('471555 871585 ce36ab f465bd ff9dd9 fff8e8')
 const slate = palette('1d203b 343955 55587b 7d829a a0acb1 d8dcce')
 const crystal = palette('10224a 164779 0077a9 05c9db 8fffff f6ffff')
 const brown = palette('361927 592535 874134 b96036 e48343 fdc975')
-const skin = palette('733032 ac4d3e dc7750 f8a768 ffd38e ffe9b6')
+const complexions=SKIN_RAMPS.map(palette), hairColors=HAIR_RAMPS.map(palette)
+const scarves=SCARF_RAMPS.map(palette), coats=COAT_RAMPS.map(palette)
+const defaultCoat=blue, defaultScarf=red
+const steel=palette('1d1935 354269 566689 788ca4 b4d4e2 eef9ff')
 const gold = palette('581f2d 993d20 ce711c f3ad28 ffde59 ffffbc')
 const ember = palette('481d2e 812738 c43820 ed5016 ff9839 fff3a2')
 const jade = palette('132b31 214345 1b7261 2e9771 67cc7e d6ed94')
 const tide = palette('101f43 243970 29599d 2b8fab 6ecbea e0fffb')
 
-const strideDistances = [52,44,50,38,52,36,36]
+const strideDistances = [52,53,56,60,52,36,36]
+// One lap from heel strike to the next heel strike. On frames 0–5 the sole
+// travels precisely -52/16 on each sample. Heel and toe roll separately.
+const runFoot=[8,4.75,1.5,-1.75,-5,-8.25,-10.5,-11,-10,-8,-5,-1,3,7,9.5,10]
+const runLift=[0,0,0,0,0,.5,2,4.5,7,8.5,9,8,7,5.5,4,2]
+const runKnee=[5.5,4,3.5,2.5,1,0,-1.5,-2,-1,.5,3,5,7,8,7.5,6.5]
+const runThigh=[6,6.5,6.5,7,7.5,8,8,8,8,8,7.5,6.5,5,4,4.5,5.5]
+const runRoll=[-.75,0,0,0,.5,1,2.5,3,3,3,2.5,2,1.5,1,0,-1]
+const runElbow=[3,2,1,-1,-3,-5,-6.5,-7,-7,-6,-5,-3,-1,1,2.5,3.5]
+const runHand=[9,8,6,3,.5,-2,-4,-5,-5,-4,-2,1,4,6.5,8.5,9.5]
+const runWrist=[2.5,4,6.5,9,10.5,11,10.5,9,8,8,9,10,9,7,4.5,2.5]
 export function strideLength(id:number,evolved=false) {
   return strideDistances[id+1] * (evolved ? 1.1 : 1)
 }
@@ -55,7 +71,7 @@ function stridePose(cycle:number, stance:number, distance:number, height:number)
   }
 }
 
-function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:0|1|2=0) {
+function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:0|1|2|3=0,character?:Character) {
   // putImageData copies the pixels into the frame, so all poses can reuse one buffer.
   const image = scratch ??= new ImageData(size,size)
   const data = new Uint32Array(image.data.buffer)
@@ -118,7 +134,7 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
 
   const walking=pose==='walk', attacking=pose==='attack', hit=pose==='hit'
   const idle=pose==='idle'
-  const longCycle=walking||idle||(attacking&&id>=0)
+  const longCycle=walking||idle||attacking
   const cycle=(idle&&frame===16?11:frame)/(longCycle?16:8)
   const beat=Math.floor(cycle*8), phase=cycle*Math.PI*2
   const sin = Math.sin(phase), cos=Math.cos(phase)
@@ -130,7 +146,7 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
   // The heading is already in screen coordinates. Invert the foreshortening
   // along that ray to obtain the distance travelled on a 45° ground plane.
   const ground=1/Math.sqrt(1+dy*dy)
-  const attack=attacking&&id>=0?choreography(id,skill,frame,evo):undefined
+  const attack=attacking&&id>=0?choreography(id,skill===3?0:skill,frame,evo):undefined
   const x = attack?snap(attack.push*dx + attack.sway*dy):Math.round(thrust*dx)
   const y = attack?snap((attack.push*dy - attack.sway*dx)*.65 - attack.height):Math.round(thrust*dy*.65) + (attacking?[0,1,2,-1,-3,-2,-1,0][beat]:hit?[0,-2,-3,-2,-1,0,0,0][beat]:rise)
   const rear=d>4, side=d===4, straight=d===0||d===8
@@ -148,19 +164,25 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
   }
 
   if(id===-1){
+    const job=character?.job, style=character?.style??0
+    const hair=hairColors[character?.hair??0]
+    const skin=complexions[character?.skin??0]
+    const blue=job===undefined?defaultCoat:coats[job]
+    const red=job===undefined?defaultScarf:scarves[job]
+    const spell=attacking?castPose(job??0,skill,frame):undefined
+    const hue=[mint,gold,aqua,plum][skill]
     const thread=(c:number,a:number,b:number,u:number,v:number)=>line(c,a,b,u,v,.5)
     const dot=(c:number,a:number,b:number)=>box(c,a,b,.5,.5)
     const facing=[0,0,1,1,1][oblique]
-    const bob=snap(Math.sin(phase-.85)*(walking?2:1))
-    const weight=walking?snap(Math.sin(phase+.4)*dy):0
-    const torso=x+weight+(walking?snap(dx*1.5):0)
+    const bob=snap(walking?2*Math.sin(phase*2-1.6)+sin:Math.sin(phase-.85))
+    const weight=walking?snap(Math.sin(phase+.35)*dy*1.25):0
+    const torso=spell?snap(spell.lean*dx+spell.turn*dy):x+weight+(walking?snap(dx*(2.5+.45*footfall)):0)
     // Plant the caster's feet while the upper body leans into the gesture.
-    const leanY=Math.max(-2,Math.min(2,y))
+    const leanY=spell?snap(spell.bend+spell.lean*dy*.4):walking?[0,1,1.5,1,.5,-.5,-1.5,-1][frame&7]:Math.max(-2,Math.min(2,y))
     const belt=leanY-17
-    const shoulder=belt-11+(idle?snap(.5*cos):0)
-    const breadth=[6,6,5,4,2][oblique]
-    const swing=walking?snap(Math.cos(phase+.27)*7):0
-    const wind=walking?4:0
+    const shoulder=belt-11+(idle?snap(.5*cos):walking?snap(dy*1.5+.5*footfall):0)
+    const breadth=[6,6,5,4,2][oblique]+(job===0?1:0)
+    const wind=walking?4:spell?snap(spell.release*4+spell.energy):0
     // Let the two fabric layers trail the body at slightly different phases.
     const tail=[-17,-18,-19,-20,-21][oblique]-wind+snap(cos*1.5)
     const tip=11+bob-wind*2
@@ -183,6 +205,64 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
       thread(gold[3],lean-6.5,hem-1.5,lean-6,hem-4)
       thread(red[3],lean-2,hem-6,lean,hem-8)
     }
+    // Load-bearing straps and back pieces turn with the rib cage. The upper
+    // edge peeks above the far shoulder even when seen from the front.
+    function regalia(){
+      move(torso,shoulder)
+      const offset=-[5,7,8,8,8,7,5,3,0][d]
+      if(job===0){
+        const r=[3,3,3,2,2,3,4,6,7][d]
+        move(torso+offset,shoulder+7)
+        poly(ink,-r,-5,0,-8,r,-5,r,3,0,10,-r,3)
+        poly(gold[2],.5-r,-4.5,0,-7.5,r-.5,-4.5,r-.5,3,0,9,.5-r,3)
+        poly(gold[4],.5-r,-4.5,0,-7.5,r-.5,-4.5,0,-5,1-r,-3)
+        poly(steel[1],1-r,-4,0,-6,r-1,-4,r-1,2,0,8,1-r,2)
+        poly(steel[3],1-r,-4,0,-6,0,7,1-r,2)
+        thread(steel[5],1-r,-4,0,-5.5)
+        if(r>=3){
+          for(const s of both){
+            thread(gold[3],0,1,(r-1)*s,-2)
+            thread(gold[4],0,2,(r-1)*s,0)
+            dot(gold[5],(r-1)*s,-2)
+          }
+          gem(gold,0,0,2,3)
+          gem(red,0,0,1,1.5)
+        }
+      }else if(job===1){
+        const a=offset-6
+        const top=-11+snap(bob*.5)
+        line(ink,a-1,top,offset+4,18,2.5)
+        line(brown[2],a-.5,top,offset+4.5,18,1.5)
+        thread(gold[3],a-.5,top,offset+4.5,18)
+        for(let i=0;i<3;i++)thread(gold[4],a+i*.5,top+4+i,a+2+i*.5,top+3+i)
+        // Lunar crescent framing a suspended sapphire.
+        poly(gold[1],a,top+4,a-5,top,a-5,top-5,a-2,top-8,a-3,top-3,a,top+1,a+3,top-2,a+3,top-5,a+5,top-1,a+3,top+3)
+        poly(gold[3],a,top+3,a-4.5,top,a-4.5,top-5,a-2.5,top-7,a-3.5,top-3,a,top+2,a+4,top-2,a+3,top+2)
+        thread(gold[5],a-4.5,top-5,a-4.5,top-1)
+        thread(cream[5],a-3,top+1,a,top+3)
+        gem(aqua,a,top-2.5,2,3)
+        thread(aqua[5],a-1,top-3,a+.5,top-3)
+      }else if(job===2){
+        const a=offset-3
+        for(let i=0;i<3;i++){
+          const x=a-3+i*2.5, y=-11+(i===1?-3:0)+snap(bob*.5)
+          line(ink,x-.5,y,a+1+i,5,1.5)
+          thread(cream[3],x,y,a+1+i,5)
+          poly(brown[0],x-1.5,y-2,x+1,y,x+2,y+5,x-1,y+3)
+          poly(red[3],x-1,y-1,x+.5,y+.5,x+1.5,y+4,x-.5,y+3)
+          thread(gold[4],x-.5,y,x+1,y+4)
+          dot(cream[5],x-.5,y)
+        }
+        poly(brown[0],a-2,-3,a+5,-5,a+9,11,a+5,14,a+2,13)
+        poly(brown[2],a-1,-2,a+4,-4,a+8,11,a+4,13)
+        thread(brown[4],a,-2,a+4,12)
+        line(gold[2],a-2,-3,a+5,-5,1.5)
+        thread(gold[4],a-2,-3,a+5,-5)
+        thread(gold[4],a,1,a+6,-1)
+        thread(gold[3],a+3,9,a+8,7)
+        gem(green,a+4,4,2,2.5)
+      }
+    }
     function scarf(){
       move(torso,shoulder)
       const fold=tip-3, lift=snap(Math.sin(phase+.3))
@@ -202,21 +282,26 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
       dot(gold[5],tail+3.5,fold+.5)
     }
     if(!rear)mantle()
+    if(!rear)regalia()
     if(!rear)scarf()
     function leg(s:number){
-      move(x+weight,belt)
-      const gait=stridePose(cycle+(s<0?.5:0),.35,strideLength(id),6)
-      const stride=walking?gait.reach*ground/1.15:2*s
-      const u=s*[3,3,3,2,1][oblique]
+      const base=spell?0:x+weight
+      move(base,belt)
+      const step=(frame+(s<0?8:0))&15
+      const stride=walking?runFoot[step]*ground:2*s
+      const u=s*(walking?[3,3,2.5,1.5,0]:[3,3,3,2,1])[oblique]
       const a=walking?u+snap(stride*dx)-weight:u+Math.round(stride*dx)+s
-      const floor=16-leanY+(walking?snap(stride*dy-gait.lift-s*dx):Math.min(1,Math.round(stride*dy*.54)))
-      const knee=walking?u+snap(dx*(stride*.46+2.25+gait.lift*.62)):u+Math.round(stride*dx*.4)+facing
-      const bend=walking?snap((floor-16)*.36-gait.lift*.22):0
+      // On the receding half of a stride the toe is already foreshortened
+      // into the hip. Preserve the boot silhouette as the heel comes up.
+      const heel=runLift[step]*(1-.30*dy*dy)+.55*Math.max(0,runRoll[step])*dx
+      const floor=16-leanY+(walking?snap(Math.max(-9,stride*dy-heel)-s*dx):Math.min(1,Math.round(stride*dy*.54)))
+      const knee=walking?u+snap(dx*ground*runKnee[step]):u+Math.round(stride*dx*.4)+facing+(spell?snap((spell.bend+spell.lean)*dx*.6+dy*spell.turn*.5):0)
+      const bend=walking?snap(Math.max(floor-19,runThigh[step]-7+dy*ground*runKnee[step]*.58-s*dx*.65)):0
       poly(ink,u-3,-1,u+2,0,knee+2,9+bend,a+1,floor,a-2,floor,knee-2,9+bend)
       poly(blue[1],u-2,0,u+1,1,knee+1,8+bend,a,floor-2,knee-2,8+bend)
       line(blue[2],u-1.5,2,knee-1.5,7+bend,1.5)
       thread(blue[3],u-1.5,3,knee-1.5,6+bend)
-      move(x+weight,belt+bend)
+      move(base,belt+bend)
       const h=floor-bend
       thread(blue[0],knee-1,4.5,knee+1,6)
       thread(blue[3],knee-.5,5,knee+1,5.5)
@@ -236,15 +321,17 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
       thread(brown[0],a-2,ankle-1,a+1.5,ankle)
       thread(brown[3],a-2,ankle-1.5,a,ankle-1)
       dot(gold[3],a-.5,ankle-1)
-      const toe=a+1.5+facing
-      poly(ink,a-2,ankle,a+1,ankle,toe+1,h-1,toe+1,h,a-2,h)
-      poly(brown[1],a-1.5,ankle,a+.5,ankle,toe+.5,h-1.5,toe,h-1,a-1.5,h-1)
+      const pitch=walking?snap(runRoll[step]*dx):0
+      const toe=a+1.5+facing-snap(Math.max(0,pitch)*.35)
+      const tip=h+pitch
+      poly(ink,a-2,ankle,a+1,ankle,toe+1,tip-1,toe+1,tip,a-2,h)
+      poly(brown[1],a-1.5,ankle,a+.5,ankle,toe+.5,tip-1.5,toe,tip-1,a-1.5,h-1)
       thread(brown[3],a-1.5,ankle,a,ankle+.5)
-      thread(brown[2],a-1.5,h-.5,toe,h-.5)
+      thread(brown[2],a-1.5,h-.5,toe,tip-.5)
       if(!rear){
-        poly(slate[1],toe-2,h-2,toe,h-2,toe+.5,h-1,toe-2.5,h-1)
-        thread(slate[3],toe-2,h-2,toe,h-1.5)
-        dot(slate[4],toe-1.5,h-2)
+        poly(slate[1],toe-2,tip-2,toe,tip-2,toe+.5,tip-1,toe-2,tip-1)
+        thread(slate[3],toe-2,tip-2,toe,tip-1.5)
+        dot(slate[4],toe-1.5,tip-2)
       } else {
         thread(brown[3],a-1.5,h-2,a+1,h-2)
         dot(gold[2],a,h-2)
@@ -252,28 +339,61 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
     }
     leg(1)
     leg(-1)
-    function arm(s:number){
-      move(torso,shoulder-s*[0,0,1,2,2][oblique])
-      const cast=attacking&&s===-1?[0,-1,-2,3,10,9,5,2][beat]:0
+    const leadingSide=rear&&(character||spell)?1:-1
+    function arm(s:number,foreground=false){
+      const step=(frame+(s<0?0:8))&15
+      const pump=walking?runHand[step]:0
+      move(torso+snap(pump*dx*.16),shoulder-s*[0,0,1,2,2][oblique]+snap(dy*pump*.12))
       const u=s*breadth
-      const a=u+s-snap(swing*dx*s)+Math.round(cast*dx)
-      const v=walking?10-snap(Math.abs(swing)*.45+s*swing*(.28+dy*.23)):12-Math.round(cast*(1.15-dy*.5))
-      const elbow=u+s*2-facing-snap(swing*dx*s*.5+(walking?dx*2:0))
-      const middle=walking?5+snap(v*.1-Math.max(0,swing*s)*.32):Math.round(v*.48)
-      line(ink,u-2,-1,elbow-2,middle-1,4.5)
-      line(blue[1],u-1.5,0,elbow-1.5,middle-2,3)
-      line(blue[3],u-1,0,elbow-1,middle-2)
-      thread(blue[4],u-1,1,elbow-1.5,middle-2)
-      thread(blue[0],elbow-1.5,middle-3,elbow+.5,middle-2.5)
-      // Lacquered shoulder guard with gilt lip and rivets.
-      poly(ink,u-2,2,u-2,-.5,u, -1.5,u+2,0,u+2.5,2,u,3)
-      poly(brown[2],u-2,1,u-1.5,0,u,-1,u+1.5,0,u+2,1.5,u,2)
-      poly(brown[3],u-2,1,u-1,0,u,-.5,u+1,1)
-      thread(gold[2],u-2,1.5,u,2)
-      thread(gold[3],u,2,u+2,1.5)
-      thread(brown[4],u-1.5,.5,u,-.5)
-      dot(gold[5],u-1,.5)
-      dot(gold[4],u+.5,.5)
+      const active=s===leadingSide
+      const lead=spell?(active?spell.lead:spell.counter):0
+      const spread=spell?(active?spell.spread:spell.open):1
+      const raise=spell?(active?spell.raise:spell.brace):0
+      const extend=spell&&active?spell.release*(skill===1?s*3.5:skill===2?dx*2.5+(rear?4:0):0):0
+      const a=spell?u+snap(s*(1+(spread-1)*Math.abs(dy))+lead*dx+extend):walking?u+snap(dx*pump*ground-s*dy*dy*pump*.26):u+s
+      const v=walking?snap(runWrist[step]+dy*pump*.29):12+snap(lead*dy*.45-raise-s*(spread-1)*dx*.2)
+      const elbow=spell?snap((u+a)*.5+s*(1.5+spell.energy)+dx*(spell.load*2-1)):walking?u+snap(dx*runElbow[step]*ground+s*dy*dy):u+s*2-facing
+      const middle=walking?snap(6.5-runElbow[step]**2*.09+dy*runElbow[step]*.25):snap(v*.48+(spell?spell.energy*2:0))
+      if(!foreground){
+        line(ink,u-2,-1,elbow-2,middle-1,4.5)
+        line(blue[1],u-1.5,0,elbow-1.5,middle-2,3)
+        line(blue[3],u-1,0,elbow-1,middle-2)
+        thread(blue[4],u-1,1,elbow-1.5,middle-2)
+        thread(blue[0],elbow-1.5,middle-3,elbow+.5,middle-2.5)
+        // Lacquered shoulder guard with gilt lip and rivets.
+        poly(ink,u-2,2,u-2,-.5,u, -1.5,u+2,0,u+2.5,2,u,3)
+        poly(brown[2],u-2,1,u-1.5,0,u,-1,u+1.5,0,u+2,1.5,u,2)
+        poly(brown[3],u-2,1,u-1,0,u,-.5,u+1,1)
+        thread(gold[2],u-2,1.5,u,2)
+        thread(gold[3],u,2,u+2,1.5)
+        thread(brown[4],u-1.5,.5,u,-.5)
+        dot(gold[5],u-1,.5)
+        dot(gold[4],u+.5,.5)
+        if(job===0){
+          poly(steel[0],u-4,2,u-3,-1,u,-3,u+3,-2,u+4,2,u+2,4,u-3,4)
+          poly(steel[2],u-3.5,2,u-2,-1,u,-2.5,u+2.5,-1.5,u+3.5,2,u+1.5,3.5,u-2.5,3)
+          poly(steel[4],u-3,1,u-2,-1,u,-2,u+2,-1.5,u+2.5,.5,u,-.5)
+          thread(steel[5],u-2,-.5,u,-2)
+          thread(gold[4],u-3,1.5,u+2.5,2)
+          thread(gold[2],u-3,2,u+2,2.5)
+          dot(gold[5],u-2,1.5)
+          poly(steel[0],u-3.5,2,u+3,2,u+3.5,4.5,u,5.5,u-3.5,4)
+          poly(steel[3],u-3,2.5,u+2.5,2.5,u+3,4,u,5,u-3,3.5)
+          thread(steel[5],u-3,2.5,u,3.5)
+          thread(gold[4],u-2.5,4,u,5)
+          dot(gold[5],u+1,4)
+        }else if(job===1){
+          poly(red[1],u-3,-1,u+2,-1,elbow+3,middle+3,elbow,middle+6,elbow-3,middle+4)
+          poly(red[3],u-2,-1,u+1,-1,elbow+2,middle+2,elbow,middle+4,elbow-2,middle+3)
+          thread(red[4],u-1,0,elbow-1,middle+3)
+          thread(gold[4],elbow-2,middle+3,elbow,middle+4)
+        }else if(job===2){
+          poly(green[1],u-3,0,u,-3,u+3,0,u+4*s,5,u+2*s,4,u+2*s,6,u-2,3)
+          poly(red[3],u-2,0,u,-2,u+2,0,u+3*s,4,u+s,3,u+s,4,u-1,2)
+          thread(green[4],u,0,u+2*s,3)
+        }
+        if(spell&&active&&!rear)return
+      }
       // Three-quarter leather bracer and glove.
       line(ink,elbow-2,middle-1,a-2,v-2,4)
       line(brown[1],elbow-1.5,middle-.5,a-1.5,v-2,3)
@@ -288,17 +408,27 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
       box(brown[3],a-1.5,v-.5,1,1)
       dot(brown[4],a-1.5,v-.5)
       for(let j=0;j<3;j++) dot(brown[3],a-1+j,v+1)
-      if(s===-1){
+      if(active){
         gem(gold,a,v-3,2,2.5)
         poly(crystal[1],a,v-5,a+1.5,v-3,a,v-1,a-1.5,v-3)
         poly(crystal[3],a,v-4.5,a+1,v-3,a,v-1.5,a-1,v-3)
         thread(crystal[5],a,v-4,a-.5,v-3)
         dot(crystal[4],a,v-2.5)
       }
-      if(cast>1){
-        gem(crystal,a+2,v,3,4)
-        line(crystal[4],a,v-3,elbow,middle)
-        box(crystal[5],a+1,v,2)
+      if(spell&&spell.energy>.2&&(active||skill===0||skill===3)){
+        const n=snap(spell.energy*1.75+spell.release*1.5)
+        const gx=a+snap(dx*n*.5),gy=v-snap(n*.65)
+        gem(hue,gx,gy,n,n+.5)
+        line(hue[4],a,v-2,elbow,middle,.5)
+        thread(white,gx,gy-n,gx,gy+n*.5)
+        thread(hue[5],gx-n,gy,gx+n,gy)
+        if(spell.release>.25){
+          const r=n+1
+          for(const j of both){
+            thread(hue[4],gx+j*r,gy,gx+j*(r+2),gy)
+            thread(hue[4],gx,gy+j*r,gx,gy+j*(r+2))
+          }
+        }
       }
     }
     arm(1)
@@ -330,6 +460,26 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
       box(gold[3],placket,z,1,.5)
       dot(gold[5],placket,z)
     }
+    if(job===0){
+      poly(steel[1],1-w,2,w-1,2,w-2,8,placket,10,2-w,8)
+      poly(steel[3],1-w,2,w-1,2,w-2,6,placket,8,2-w,6)
+      poly(steel[4],1-w,2,placket,3,placket,6,2-w,5)
+      thread(steel[5],2-w,4,placket,5.5)
+      thread(gold[3],2-w,7,placket,9)
+      thread(gold[3],placket,9,w-1,7)
+    }else if(job===1){
+      const drape=-snap(2*dx+cos*1.5)
+      for(const s of both){
+        const u=(w-2)*s
+        const end=(w+1)*s+drape
+        poly(red[0],u,9,end+s*2,22,end,24,0,15,0,10)
+        poly(red[2],u,10,end+s,22,end,23,0,15,0,10)
+        poly(red[3],u,10,end,22,end-2*s,19)
+        thread(gold[4],u,10,end+s,22)
+        thread(gold[3],end+s,22,end-3*s,18)
+        dot(gold[5],end,21.5)
+      }
+    }
     // Saddle leather strap, two keepers and brass pin buckle.
     line(brown[0],w-2,1,-4,9,2)
     line(brown[2],w-2,1,-4,9,1.5)
@@ -354,7 +504,8 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
     box(brown[4],-5,10,2,.5)
     dot(gold[4],-4.5,11)
     if(rear)mantle()
-    if(d>=1){
+    if(rear)regalia()
+    if(d>=1&&job===undefined){
       move(torso-[0,5,6,7,6,5,3,2,0][d],shoulder+(rear?8:6))
       const r=[0,2,3,3,3,4,5,5,5][d]
       // Arched flap, buckled straps and the waxed bedroll.
@@ -419,7 +570,8 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
     oval(blue[1],pin,1.5,.5,.5)
     dot(gold[5],pin-.5,1)
     dot(crystal[4],pin,1.5)
-    move(torso+facing-snap(weight*.5)+(walking?snap(dx):0),shoulder-10-(walking?snap(leanY*.4):0))
+    if(spell&&!rear)arm(-1,true)
+    move(torso+facing-snap(weight*.5)+(walking?snap(dx*1.75):0),shoulder-10-(walking?snap(leanY*.32-.5-dy):0))
     // The part, nose, jaw and ears follow different arcs as the head turns.
     // Eye foreshortening is independent of the shoulder animation.
     const chin=[0,1,2.5,4,5,4,3,1,0][d]
@@ -427,7 +579,23 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
     const nose=[0,1.5,3.5,5.5,6.5][d]
     const part=[1,1.5,2,3,3.5,3,2,1,0][d]
     oval(ink,0,-.5,6,6.5)
-    oval(brown[0],0,-1,6,6)
+    if(style===3){
+      const lock=-5-snap(dx*3)
+      const end=lock-1+snap(sin*1.5)-(walking?3:0)
+      poly(hair[0],-5,-3,3,-4,4,6,lock+4,10,end+3,15,end+2,12,end-2,16,end-1,12,end-4,13,lock-2,6)
+      poly(hair[1],-5,-2,1,-1,3,6,lock+3,9,end+2,13,end+1,11,end-1,14,end,10,end-3,12,lock-1.5,6)
+      poly(hair[2],-5,-2,-1,-1,lock+.5,6,end,10,end-2,11,lock-1,6)
+      thread(hair[3],-5,0,lock-.5,6)
+      thread(hair[3],lock-.5,6,end-1,10)
+      thread(hair[4],lock-1,5,lock-1,7)
+      thread(hair[2],lock+3,6,end+2,10)
+      if(straight&&!rear){
+        poly(hair[0],4,-1,6,-1,7,5,9,10,7,9,6,13,4,6)
+        poly(hair[2],5,0,5.5,0,7,6,8,9,6.5,7,6,11,5,6)
+        thread(hair[3],6,1,7,7)
+      }
+    }
+    oval(hair[0],0,-1,6,6)
     if(!rear){
       const edge=[5.5,6,6,6.5,6.5][d]
       const angle=ear+1.5
@@ -452,8 +620,8 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
         const e=(s<0?[-2.5,-1.5,0,2.5,4.5]:[2.5,3.5,5,6])[d]
         const width=s>0 && d>1 ? .5 : 1
         const brow=attacking ? .5 : 0
-        thread(brown[0],e-width*s,1+brow,e+width*s,.5)
-        thread(brown[1],e-s*.5,1.5+brow,e+width*s,1)
+        thread(hair[0],e-width*s,1+brow,e+width*s,.5)
+        thread(hair[1],e-s*.5,1.5+brow,e+width*s,1)
         if(blink){
           thread(brown[0],e-width,3,e+width,3)
           thread(skin[2],e-width,3.5,e+.5,3.5)
@@ -488,35 +656,35 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
     // Loose lower layers are shorter against the neck than at the temples.
     if(d>0){
       const nape=rear?5.5:ear
-      poly(brown[1],-6,-3,nape,-3,nape,3,nape-1,5,nape-2,4,-4,5.5,-4.5,4,-7,4.5,-6,2,-7,1)
-      poly(brown[2],-6,-3,-3,-3,-5,1,-6,3,-5.5,1,-7,1.5)
-      thread(brown[3],-6,-1,-6.5,1)
-      thread(brown[3],-5,0,-5.5,2)
-      thread(brown[0],-4,2,-5.5,4)
+      poly(hair[1],-6,-3,nape,-3,nape,3,nape-1,5,nape-2,4,-4,5.5,-4.5,4,-7,4.5,-6,2,-7,1)
+      poly(hair[2],-6,-3,-3,-3,-5,1,-6,3,-5.5,1,-7,1.5)
+      thread(hair[3],-6,-1,-6.5,1)
+      thread(hair[3],-5,0,-5.5,2)
+      thread(hair[0],-4,2,-5.5,4)
     }
     if(rear){
-      poly(brown[1],-5,-2,6,-3,6.5,3,5,2,5,4.5,3,3.5,3,5,1.5,4,.5,5.5,-1,4.5,-3,5.5,-3,3)
-      poly(brown[2],-4,-1,4,-2,5,2,3,1,3.5,3.5,1,2,.5,4,-1,2,-1.5,4,-3,2,-4,3.5)
-      thread(brown[3],-4,-1,-3,1.5)
-      thread(brown[3],-3.5,-1,-2,.5)
-      thread(brown[3],1,0,2,1)
-      thread(brown[1],-1,1,.5,3)
-      thread(brown[0],2.5,2,4,4)
+      poly(hair[1],-5,-2,6,-3,6.5,3,5,2,5,4.5,3,3.5,3,5,1.5,4,.5,5.5,-1,4.5,-3,5.5,-3,3)
+      poly(hair[2],-4,-1,4,-2,5,2,3,1,3.5,3.5,1,2,.5,4,-1,2,-1.5,4,-3,2,-4,3.5)
+      thread(hair[3],-4,-1,-3,1.5)
+      thread(hair[3],-3.5,-1,-2,.5)
+      thread(hair[3],1,0,2,1)
+      thread(hair[1],-1,1,.5,3)
+      thread(hair[0],2.5,2,4,4)
       if(d===5){
         poly(skin[2],4,-1,6,0,6,4,5,5,3.5,4)
         poly(skin[3],4,1,6,.5,6.5,4,5,5.5,4,4)
         thread(skin[4],5.5,2,6,4)
-        thread(brown[1],4,0,4.5,2)
+        thread(hair[1],4,0,4.5,2)
       }
-      poly(brown[0],-3,3,1,4,4,3.5,4,5,2,4.5,1,6,-.5,5,-2,6,-3.5,5,-5,6,-4,3)
-      thread(brown[2],-4,2,-3,4)
-      thread(brown[3],-3,1,-1.5,3)
-      thread(brown[2],-.5,2,1,4)
-      thread(brown[2],2,1.5,3,3)
-      thread(brown[2],-3.5,3,-4.5,4.5)
+      poly(hair[0],-3,3,1,4,4,3.5,4,5,2,4.5,1,6,-.5,5,-2,6,-3.5,5,-5,6,-4,3)
+      thread(hair[2],-4,2,-3,4)
+      thread(hair[3],-3,1,-1.5,3)
+      thread(hair[2],-.5,2,1,4)
+      thread(hair[2],2,1.5,3,3)
+      thread(hair[2],-3.5,3,-4.5,4.5)
     }
     if(d<7){
-      oval(brown[0],ear,3,1,1.5)
+      oval(hair[0],ear,3,1,1.5)
       oval(skin[3],ear,3,1,1)
       box(skin[4],ear-1,2,1.5,.5)
       box(skin[1],ear-.5,3,1,.5)
@@ -524,53 +692,104 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
       box(gold[3],ear-.5,4,1,.5)
       dot(gold[5],ear-.5,4)
     }
-    // Tousled chestnut locks. Each taper follows the split in the fringe.
-    poly(brown[1],-7,-3,-4,-6,part,-7,5,-5,7,-1,6,1,5,-.5,5,0,3,-1,2,0,0,-1,-2,.5,-2,0,-4,1,-5,0,-6,1,-7,.5)
-    if(!rear){
-      poly(brown[1],part,-4,ear,-3,ear+1,2.5,ear+2,.5,ear+2,1,part-.5,-1)
-      poly(brown[2],part,-4,ear,-3,ear+1,1,ear+2,0,ear+3,-2)
-      thread(brown[3],ear+.5,-1.5,ear+1,0)
-      poly(brown[1],part,-3,6,-3,7.5,0,6,0,6,.5,part,-1)
-    }
-    poly(brown[2],-7,-2,-5,-5,-7,-4.5,-4,-6.5,-4,-8,-2,-7.5,-2.5,-9,0,-8,3,-9,2,-7,5,-7,4.5,-6,7,-4,6,-4,8,-2,5.5,-2.5,6.5,-1,part,-3,part-2,-.5,part-2,-2.5,-3,.5,-3,-1.5,-5,0,-5,-2)
-    poly(brown[3],-6,-3,-4.5,-5,-6,-5,-2.5,-6.5,-2,-8,0,-7,2,-8,1,-6.5,4,-6,5.5,-4.5,part,-5,part-2,-3,part-1.5,-5,-3,-2.5,-2,-4.5)
-    thread(brown[1],-4,-2,-2.5,-3.5)
-    thread(brown[1],part,-4,part-2,-1)
-    thread(brown[1],part-.5,-5,part+2,-3)
-    thread(brown[4],-5,-5,-3,-6)
-    thread(brown[4],-3.5,-4.5,-1,-6)
-    thread(brown[4],.5,-5.5,2,-6.5)
-    thread(brown[4],3,-5.5,4.5,-5)
-    thread(brown[5],-4,-5.5,-3.5,-5.5)
-    thread(brown[5],-2.5,-5,-2,-5.5)
-    thread(brown[3],-6.5,-2,-4.5,-3)
-    thread(brown[3],part+1,-3.5,part+2.5,-2.5)
-    thread(brown[3],-2,-1,part-1,-3)
-    thread(brown[4],-6.5,-3,-5.5,-4)
-    thread(brown[3],-2,-7.5,-3,-8.5)
-    thread(brown[4],-3.5,-8.5,-3,-8.5)
-    // A cowlick, a few flyaway strands and the split over the nearer temple.
-    poly(brown[2],-3,-7.5,-2,-9.5,-.5,-10,1.5,-9,-.5,-9,-1,-7,-2,-6.5)
-    thread(brown[3],-2.5,-7,-1.5,-9)
-    thread(brown[4],-2,-9,-1,-9.5)
-    dot(brown[5],-1,-9.5)
-    thread(brown[1],-1,-8.5,0,-7)
-    thread(brown[2],-5.5,-3,-7.5,0)
-    thread(brown[4],-6,-3,-7,-2)
-    thread(brown[5],-5.5,-4,-5,-4.5)
-    thread(brown[3],3.5,-6,5.5,-5.5)
-    thread(brown[1],4,-4.5,6.5,-3)
-    thread(brown[4],part-.5,-5.5,part-2,-4)
-    if(!rear){
-      poly(brown[1],part,-2,part-1,0,part-2,1.5,part-1.5,-1)
-      thread(brown[2],part,-3,part-1.5,0)
-      thread(brown[3],part-1,-3,part-1.5,-2)
-      thread(brown[2],ear+.5,0,ear+1,2.5)
-      dot(brown[4],ear+1,1)
-    }
-    if(!d){
-      poly(brown[1],5,-1,6,-1,5,2,4.5,1)
-      dot(brown[3],5,.5)
+    if(style===1){
+      // A low swept crown with a short tapered edge over each temple.
+      poly(hair[1],-6,-1,-6,-4,-4,-5,-3,-7,0,-6,2,-8,3,-6,5,-6,7,-3,6,.5,4,-1,3,.5,1,-1,-2,.5,-5,-.5)
+      poly(hair[2],-6,-2,-4,-5,-3,-6,-1,-5.5,2,-7,2.5,-5,4.5,-5.5,6.5,-3,5.5,-.5,4,-2,1,-.5,2,-2,-1,-1,-2,-2,-4,-1)
+      poly(hair[3],-5,-3,-3,-5,-2,-4,1,-6,1,-4,4,-5,6,-3.5,4,-4,1,-3,-1,-3.5,-3,-2)
+      thread(hair[4],-3,-4,-1,-5)
+      thread(hair[4],1,-4,3,-5)
+      thread(hair[4],4,-4,5,-3)
+      dot(hair[5],-2,-4.5)
+      thread(hair[2],-5,-.5,-3,-1)
+      thread(hair[3],-6,-1.5,-5,-2)
+      thread(hair[1],-6,1,-5,.5)
+    }else if(style===2||style===3){
+      const tie=-snap(dx*5)
+      if(style===2){
+        round(hair,tie,-8,4,3)
+        thread(hair[3],tie-3,-7,tie-1,-9)
+        thread(hair[4],tie-2,-9.5,tie+1,-10)
+        box(gold[1],tie-2.5,-6.5,5,1.5)
+        thread(gold[4],tie-2,-6.5,tie+1.5,-6.5)
+        dot(gold[5],tie-1.5,-6.5)
+      }
+      poly(hair[1],-6.5,1,-6,-4,-3,-6.5,0,-7,4,-6,6.5,-3,6.5,.5,part,-2,ear+1,1,ear,2)
+      poly(hair[2],-6,0,-5,-4,-3,-6,0,-6.5,4,-5.5,6,-3,6,0,part,-3,-2,-1.5,-4,.5)
+      poly(hair[3],-6,-2,-4,-5,0,-6,4,-5,5.5,-3,part,-4,-1,-4,-3,-2)
+      thread(hair[4],-5,-3,-2,-5)
+      thread(hair[4],-3,-3,0,-5)
+      thread(hair[4],1,-5,3,-5)
+      dot(hair[5],-3,-4.5)
+      thread(hair[3],-6,-1,-4,-2)
+      thread(hair[1],-5,1,-1,-1)
+      thread(hair[1],2,-4,5,-2)
+      if(!rear){
+        poly(hair[1],part,-3,part+1,-2,part,1,part-.5,-.5,ear+2,1,ear+1.5,5,ear+.5,2,ear+1,-1)
+        thread(hair[2],part,-2,ear+1.5,0)
+        thread(hair[3],part-1,-2,ear+2,0)
+        thread(hair[2],ear+1,0,ear+1.5,3)
+        thread(hair[4],ear+1.5,.5,ear+1.5,1.5)
+      }
+      if(style===3&&rear){
+        const x=-snap(2*dx)
+        poly(hair[1],-6,-1,5,-2,x+6,10,x+4,9,x+4,13,x,11,x-3,14,x-4,8,-6,11)
+        poly(hair[2],-5,-2,4,-2,x+5,9,x+3,7,x+3,11,x+1,9,x-2,12,x-4,5,-5,9)
+        for(let i=-4;i<=4;i+=2){
+          thread(hair[3],i,-1,x+i,6)
+          thread(hair[4],i,0,i-.5,2)
+          thread(hair[1],x+i,4,x+i,8)
+        }
+      }
+    }else{
+      // Tousled locks. Each taper follows the split in the fringe.
+      poly(hair[1],-7,-3,-4,-6,part,-7,5,-5,7,-1,6,1,5,-.5,5,0,3,-1,2,0,0,-1,-2,.5,-2,0,-4,1,-5,0,-6,1,-7,.5)
+      if(!rear){
+        poly(hair[1],part,-4,ear,-3,ear+1,2.5,ear+2,.5,ear+2,1,part-.5,-1)
+        poly(hair[2],part,-4,ear,-3,ear+1,1,ear+2,0,ear+3,-2)
+        thread(hair[3],ear+.5,-1.5,ear+1,0)
+        poly(hair[1],part,-3,6,-3,7.5,0,6,0,6,.5,part,-1)
+      }
+      poly(hair[2],-7,-2,-5,-5,-7,-4.5,-4,-6.5,-4,-8,-2,-7.5,-2.5,-9,0,-8,3,-9,2,-7,5,-7,4.5,-6,7,-4,6,-4,8,-2,5.5,-2.5,6.5,-1,part,-3,part-2,-.5,part-2,-2.5,-3,.5,-3,-1.5,-5,0,-5,-2)
+      poly(hair[3],-6,-3,-4.5,-5,-6,-5,-2.5,-6.5,-2,-8,0,-7,2,-8,1,-6.5,4,-6,5.5,-4.5,part,-5,part-2,-3,part-1.5,-5,-3,-2.5,-2,-4.5)
+      thread(hair[1],-4,-2,-2.5,-3.5)
+      thread(hair[1],part,-4,part-2,-1)
+      thread(hair[1],part-.5,-5,part+2,-3)
+      thread(hair[4],-5,-5,-3,-6)
+      thread(hair[4],-3.5,-4.5,-1,-6)
+      thread(hair[4],.5,-5.5,2,-6.5)
+      thread(hair[4],3,-5.5,4.5,-5)
+      thread(hair[5],-4,-5.5,-3.5,-5.5)
+      thread(hair[5],-2.5,-5,-2,-5.5)
+      thread(hair[3],-6.5,-2,-4.5,-3)
+      thread(hair[3],part+1,-3.5,part+2.5,-2.5)
+      thread(hair[3],-2,-1,part-1,-3)
+      thread(hair[4],-6.5,-3,-5.5,-4)
+      thread(hair[3],-2,-7.5,-3,-8.5)
+      thread(hair[4],-3.5,-8.5,-3,-8.5)
+      // A cowlick, a few flyaway strands and the split over the nearer temple.
+      poly(hair[2],-3,-7.5,-2,-9.5,-.5,-10,1.5,-9,-.5,-9,-1,-7,-2,-6.5)
+      thread(hair[3],-2.5,-7,-1.5,-9)
+      thread(hair[4],-2,-9,-1,-9.5)
+      dot(hair[5],-1,-9.5)
+      thread(hair[1],-1,-8.5,0,-7)
+      thread(hair[2],-5.5,-3,-7.5,0)
+      thread(hair[4],-6,-3,-7,-2)
+      thread(hair[5],-5.5,-4,-5,-4.5)
+      thread(hair[3],3.5,-6,5.5,-5.5)
+      thread(hair[1],4,-4.5,6.5,-3)
+      thread(hair[4],part-.5,-5.5,part-2,-4)
+      if(!rear){
+        poly(hair[1],part,-2,part-1,0,part-2,1.5,part-1.5,-1)
+        thread(hair[2],part,-3,part-1.5,0)
+        thread(hair[3],part-1,-3,part-1.5,-2)
+        thread(hair[2],ear+.5,0,ear+1,2.5)
+        dot(hair[4],ear+1,1)
+      }
+      if(!d){
+        poly(hair[1],5,-1,6,-1,5,2,4.5,1)
+        dot(hair[3],5,.5)
+      }
     }
   }
   if(id>=0 && id<=2){
@@ -580,23 +799,25 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
     const hoof=fox?brown:deer?green:blue
     // Transfer weight across diagonal pairs, with the pelvis taking the
     // compression before the shoulders. The drake swims through its spine.
-    const roll=walking?snap(Math.sin(phase+.3)*(drake?2.25:.9)):0
-    const flex=walking?snap(Math.sin(phase*2-.5)*(deer?.65:.5)):0
-    const gaitY=walking?snap((footfall-1)*(drake?.5:deer?1.25:.95)):y
-    const pelvisY=gaitY-(fox?14:deer?17:11)-E*3
-    const spine=(drake?[0,4,8,10,11]:[0,3,6,8,9])[oblique]+Math.round(dx*E*2)
+    const swimming=drake&&(walking||idle)
+    const bound=walking&&!drake
+    const roll=swimming?snap(Math.sin(phase+.3)*(walking?3.5:1.75)):walking?snap(Math.sin(phase+.3)*.95):0
+    const flex=swimming?snap(cos*1.25):bound?snap(-sin*(deer?2.25:1.75)):0
+    const gaitY=swimming?snap(-7.5+sin*(walking?2:1.5)):bound?snap(-1-cos*(deer?2.5:2)+Math.sin(phase*2-.5)*.8):drake?y-7:y
+    const pelvisY=gaitY-(fox?13:deer?18:11)-E*3
+    const spine=(drake?[0,4,8,11,13]:fox?[0,3.5,6.5,9,10]:[0,3,6,8,9])[oblique]+Math.round(dx*E*2)
     const rise=[3,3,2,1,0,-1,-2,-3,-3][d]
-    const bend=snap(roll*dy+flex*dx)
+    const bend=snap(roll*dy+(bound?Math.cos(phase+.4)*dx*(fox?1.75:1):0))
     const hind=x-spine-bend, back=pelvisY-rise+flex
     const front=x+spine+bend, chest=pelvisY+rise-1-flex+(idle?snap(.5*cos):0)-snap(attack?.chest??0)
-    const headLean=walking?snap(dx*(fox?1.5:deer?1:2)-dy*roll*.35):0
-    const headHeight=walking?snap((gaitY*.5)-.5*Math.sin(phase*2-.3)+(drake?.5:deer?-.5:1)):y
+    const headLean=swimming?snap(dx*2+dy*roll*.7):bound?snap(dx*(fox?3.5:1)+bend*.75-dy*roll*.35):0
+    const headHeight=swimming?snap(-7+Math.sin(phase+.7)*1.25):bound?snap(gaitY*.75-flex*.65+(deer?-1:4.5)):drake?y-7:y
     const hx=x+spine+headLean+(fox?[0,2,4,5,5]:deer?[0,2,3,4,4]:[0,2,4,5,6])[oblique]
       + (attack?snap(attack.reach*dx+attack.sway*dy*.55):0)
-    const hy=headHeight-(fox?25:deer?29:22)-E*4+Math.round(dy*2)
+    const hy=headHeight-(fox?24:deer?31:21)-E*4+Math.round(dy*2)
       + (attack?snap(attack.bow-attack.chest+dy*attack.reach*.65):0)
     const neck=chest-2
-    const swish=snap(Math.sin(phase-.9)*(drake?2.5:deer?1:2))
+    const swish=snap(Math.sin(phase-.9)*(drake?3:deer?1:2))
     function leaf(a:number,b:number,s:number,slope:number){
       move(a,b)
       poly(jade[0],0,.5,2*s,slope-1,4*s,slope-2,9*s,slope-2.5,6*s,slope+2,2*s,2)
@@ -613,7 +834,7 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
     function blaze(a:number,b:number,s:number,t:number,extended=false){
       move(a,b)
       const wave=snap(2*Math.sin(phase+t))
-      const h=(extended?15:10)+snap((attack?.charge??0)*(evo?6:4))
+      const h=(extended?16:10)+snap((attack?.charge??0)*(evo?6:4))
       poly(red[0],0,0,s*5,1,s*9,-3,s*12,-8,s*10,-7,s*(9+wave),-h-1,s*6,-h+4,s*6,-h+1,s*2,-6)
       poly(fur[2],0,-1,s*5,0,s*9,-4,s*11,-7,s*9,-6,s*(9+wave),-h,s*5,-h+5,s*5,-h+3,s*2,-5)
       poly(fur[3],s,-2,s*5,-1,s*8,-4,s*8,-7,s*6,-5,s*5,-6,s*3,-4)
@@ -632,6 +853,13 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
       line(ember[5],s*5,-6,s*5,-h+5,.5)
       line(ember[2],s*6.5,-h+3,s*(8+wave),-h+1,.5)
       box(fur[5],s*8.5,-h+5,.5,.5)
+      if(extended){
+        const flick=snap(2*Math.cos(phase+t+.7))
+        poly(ember[2],4*s,-3,11*s,-9,16*s,-10+flick,13*s,-9+flick,18*s,-15+flick,16*s,-9+flick,11*s,-5,13*s,-5,8*s,-1,3*s,0)
+        poly(ember[4],5*s,-3,10*s,-8,14*s,-9+flick,11*s,-7+flick,16*s,-12+flick,14*s,-8+flick,9*s,-4,11*s,-4,7*s,-2)
+        poly(fur[5],4*s,-3,10*s,-7,8*s,-4.5,13*s,-7.5+flick,9*s,-4,7*s,-2)
+        line(cream[5],5*s,-3,8*s,-4.5,.5)
+      }
     }
     function fin(a:number,b:number,s:number,n:number){
       move(a,b)
@@ -656,8 +884,8 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
     function tail(){
       move(0,0)
       const sideShift=[11,10,8,8,8,8,8,6,4][d]
-      const u=hind-sideShift+swish+snap(attack?.bank??0)
-      const v=back+[-3,-3,-2,-1,0,2,4,5,6][d]+snap(Math.cos(phase-.45)*(walking?2:1))-snap(attack?.tail??0)
+      const u=hind-sideShift+swish+snap(attack?.bank??0)+(fox&&!attack?-1:0)
+      const v=back+[-3,-3,-2,-1,0,2,4,5,6][d]+snap(Math.cos(phase-.45)*(walking?2:1))-snap(attack?.tail??0)+(fox&&!attack?snap(-3+sin*2):0)
       if(fox){
         if(evo){
           blaze(u+4,v-4,-1,1,true)
@@ -677,6 +905,7 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
         line(fur[5],-4,-8,-6,-6)
       } else if(deer){
         const flick=snap(attack?.tail??0)
+        leaf(hind-3,back-1,-1,swish-4-flick)
         leaf(hind-1,back-1,-1,swish-2-flick)
         if(evo)leaf(hind+1,back-2,-1,swish-5-flick)
         oval(cream[3],-1,0,2,2)
@@ -685,54 +914,38 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
         line(cream[2],-2,1,-1,1.5,.5)
       } else {
         const a=u-6+snap(Math.sin(phase-1.6)*1.5), b=v+(rear?-6:3)+snap(Math.sin(phase-2)*2.5)
-        if(attack){
-          // A tapered wave runs down the tail. The fin lags behind the
-          // sweep to avoid a rigid kink at the narrowest joint.
-          const endX=Math.min(a,hind-9)
-          const endY=b+snap(attack.bank*.55)
-          for(let i=0;i<=12;i++){
-            const t=i/12,q=1-t
-            const cx=hind*q*q+2*u*q*t+endX*t*t
-            const cy=back*q*q+2*(v+2)*q*t+endY*t*t
-            const w=4-2*t
-            oval(blue[0],cx,cy,w,w)
-            oval(blue[2],cx,cy-.5,w-.5,w-.5)
-            oval(aqua[3],cx,cy-1,w-1,w-1)
-            line(aqua[4],cx-.5,cy-w+.5,cx+.5,cy-w+.5,.5)
-            if(!(i%3))line(blue[1],cx-1,cy,cx-1.5,cy+1,.5)
+        // A smooth curve carries the reflected stripe to the end of the tail.
+        const endX=Math.min(a,hind-9)
+        const endY=b+snap(attack?attack.bank*.55:Math.sin(phase-2.8)*4)
+        for(let layer=0;layer<4;layer++)for(let i=0;i<=14;i++){
+          const t=i/14,q=1-t
+          const cx=hind*q*q+2*u*q*t+endX*t*t
+          const cy=back*q*q+2*(v+2)*q*t+endY*t*t+(swimming?Math.sin(phase-t*4.5)*t*q*9:0)
+          const w=4.5-2.25*t
+          if(layer===0)oval(blue[0],cx,cy,w,w)
+          if(layer===1)oval(blue[2],cx,cy,w-.75,w-.75)
+          if(layer===2)oval(aqua[3],cx,cy-1,w-1.5,w-1.5)
+          if(layer===3){
+            line(aqua[4],cx-.5,cy-w+1,cx+.5,cy-w+1,.5)
+            if(!(i%4))line(blue[1],cx-1,cy,cx-1.5,cy+1,.5)
           }
-          const wave=snap(attack.bank*.5-attack.tail*.3)
-          fin(endX,endY,-1,wave-2)
-          if(evo)fin(endX,endY+2,-1,wave+4)
-          return
         }
-        line(blue[0],hind-4,back-4,u-4,v-4,8)
-        line(blue[2],hind-3,back-3,u-3,v-3,6)
-        line(aqua[3],hind-3,back-3,u-3,v-3,4)
-        line(blue[0],u-2,v-2,a-2,b-2,5)
-        line(blue[2],u-1,v-1,a-1,b-1,3)
-        line(aqua[3],u-1,v-2,a-1,b-2,2)
-        line(aqua[4],hind-3,back-3,a-1,b-2)
-        line(aqua[5],a+2,b-2,a+4,b-2,.5)
-        for(let i=1;i<5;i++){
-          const cx=Math.round((a+(hind-a)*i/5)*2)/2
-          const cy=Math.round((b+(back-b)*i/5)*2)/2
-          line(blue[1],cx-1,cy,cx,cy+1,.5)
-          line(aqua[4],cx-.5,cy-1,cx+1,cy,.5)
-        }
-        fin(a,b,-1,-2)
-        if(evo)fin(a,b+2,-1,4)
+        const wave=snap(attack?attack.bank*.5-attack.tail*.3:Math.sin(phase-3.8)*4)
+        fin(endX,endY,-1,wave-2)
+        if(evo)fin(endX,endY+2,-1,wave+4)
       }
     }
-    // A diagonal pair of feet comes forward together. The hind legs flex at
-    // the hock while the forelegs reach out from beneath the shoulder.
+    // The hind legs flex at the hock while the forelegs reach out from
+    // beneath the shoulder.
     function leg(s:number,e:number){
       move(0,0)
       const far=s===1
       const fore=e>0
       const offset=s*(walking?[3,3,2.5,1.5,0][oblique]:[4,4,4,2,1][oblique])
-      const t=cycle+(e*s>0?0:.5)+(fore?0:drake?.15:deer?.075:.03)
-      const gait=stridePose(t,drake?.37:deer?.33:.36,strideLength(id,evo),drake?3.5:deer?6:4.5)
+      // Stagger the leading and trailing foot. In a bound the back pair
+      // contact as the front pair tuck, then push into the extended flight.
+      const t=cycle+(fore?0:.5)+(far?(deer?.185:.125):0)
+      const gait=stridePose(t,deer?.30:.31,strideLength(id,evo),deer?(fore?9:7):fore?6:5)
       // Separate the footfalls on landing. A planted paw counters the
       // weight shift of the torso, while airborne paws follow the spine.
       const extension=attack?(fore?attack.kick:attack.trail):0
@@ -740,17 +953,60 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
       const lift=walking?gait.lift:attack?(fore?attack.fore:attack.hind)*(1-.18*s):0
       const a=(fore?front:hind)+offset
       const b=(fore?chest:back)
+      if(drake){
+        // Paired sculling fins. The first ray leads, the membrane bows
+        // under the stroke and the trailing edge follows a quarter beat late.
+        const theta=phase+(fore?0:-1.35)+s*.23
+        const sweep=Math.sin(theta), curl=Math.cos(theta)
+        const wing=fore?16:10
+        const length=wing+E*4
+        const lateral=s*(1-dx*.64)
+        const finX=snap(lateral*length*(.85+.14*curl)-dx*(fore?9:6))
+        const finY=snap((fore?1:2)+sweep*(fore?6:4)-s*dx*3+(attack?.bank??0)*s*.45-(attack?.fore??0)*.6)
+        const tx=finX-snap(4*dx),ty=finY+snap(5-2*curl)
+        move(a,b)
+        poly(blue[0],0,-3,finX,finY-3,tx,ty,tx+3*dx,ty-1,finX*.55-3*dx,ty+3,0,6)
+        for(let i=3;i>=0;i--){
+          const q=i/3
+          const px=snap(finX*(1-q*.48)-dx*q*5)
+          const py=snap(finY-2+q*(10-curl*2))
+          const midX=snap(px*.5+dx*2),midY=snap((py-3)*.5+curl*2)
+          poly(blue[1],0,-3,midX,midY-1,px,py-1,px-dx,py+2,0,6)
+          poly(aqua[far?2:i===0?3:2],0,-2,midX,midY,px,py,px*.7,py+1,0,5)
+          line(tide[4],0,-1,midX,midY,.5)
+          line(aqua[far?3:4],midX,midY,px,py,.5)
+          line(aqua[5],px,py,px*.83,py*.84,.5)
+        }
+        for(let j=0;j<4;j++){
+          const q=j/3
+          const px=snap(finX*(1-q*.48)-dx*q*5)
+          const py=snap(finY-2+q*(10-curl*2))
+          const mx=snap(px*.5+dx*2),my=snap(py*.5+curl*2)
+          line(blue[1],0,-1,mx,my,.5)
+          line(tide[4],mx,my,px,py,.5)
+          line(aqua[5],px,py,px*.84,py*.84,.5)
+          if(!far){
+            line(aqua[4],1,0,mx,my-.5,.5)
+            box(crystal[5],mx,my-.5,.5,.5)
+          }
+        }
+        oval(tide[2],0,0,3.5,3.5)
+        poly(aqua[3],-3,-1,0,-3,3,-2,1,1,-1,2)
+        line(aqua[4],-2,-1,0,-2,.5)
+        box(crystal[5],0,-2,.5,.5)
+        return
+      }
       const plant=attack?Math.max(0,1-(lift+attack.air)*.22):0
       const u=walking?snap(x+e*spine+offset+stride*dx+s*dy*(drake?2:.75)):a+snap(stride*dx-x*plant)+(straight?s:0)
       const floor=walking?e*dy*2.5-s*dx*1.5+stride*dy:e*dy*1.5-s*dx
       const v=-2+snap(floor-lift+(attack?Math.min(0,-attack.air+dy*extension*.36):0))
       // Stifle folds forward; hock rolls back. The opposite geometry at
       // the front legs folds the elbow under the chest on recovery.
-      const kneeFlex=(fore?-1:2)+(fore?.25:.45)*stride+(fore?-.2:.42)*lift
+      const kneeFlex=(fore?-1:2)+(fore?.25:.45)*stride+(fore?(bound?.14:-.2):.42)*lift
       const kx=a+snap(dx*kneeFlex)
       const ky=b+(deer?6:4)+snap(walking||attack?dy*kneeFlex*.35-lift*.23:0)
       const jointLift=walking?gait.roll*1.5:0
-      const hock=fore ? .45*lift : -(3+lift*.28)
+      const hock=fore ? (bound?.65:.45)*lift : -(3+lift*.28)
       const jx=snap((kx+u)*.5+dx*hock)
       const jy=snap((ky+v)*.5-jointLift+dy*hock*.3)
       const w=(deer?3:4)+E
@@ -807,7 +1063,25 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
         box(gold[1],u-1,v-3,2,1)
         box(gold[3],u-1,v-3,1.5,.5)
         box(gold[5],u-.5,v-3,.5,.5)
+        line(cream[3],jx-.5,jy,u-.5,v-3,.5)
+        line(cream[5],u-.5,v-3.5,u+.5,v-3.5,.5)
+      }else if(fox){
+        line(ink,jx-1,jy-.5,u-1,v-2,2)
+        line(ember[1],jx-1,jy,u-1,v-2)
+        line(ember[3],jx-.5,jy,u,v-2,.5)
+        line(gold[4],jx-1.5,jy-.5,jx+.5,jy+.5,.5)
+        box(cream[5],jx-1,jy,.5,.5)
       }
+    }
+    function flower(x:number,y:number,n:number){
+      oval(jade[0],x,y,n+.5,n+.5)
+      for(const s of both){
+        oval(pink[4],x+s*n*.7,y,n*.6,n*.65)
+        oval(pink[4],x,y+s*n*.7,n*.65,n*.6)
+      }
+      line(cream[5],x-n,y,x+n,y,.5)
+      box(gold[3],x-.5,y-.5,1.5,1.5)
+      box(gold[5],x-.5,y-.5,.5,.5)
     }
     function body(){
       move(0,0)
@@ -831,6 +1105,21 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
         line(cream[3],x-1,pelvisY+2.5,x+3,pelvisY+3,.5)
         box(mint[1],x,pelvisY+1,2)
         box(green[5],hind-4,back-3)
+        // A train of folded linden leaves fans from the withers.
+        for(let i=0;i<(evo?5:3);i++){
+          const u=front-1-i*2.5*dx
+          const v=chest-2-Math.abs(i-2)*.5
+          const r=6+i*.75
+          const wave=snap(Math.cos(phase-i*.55)*1.5)
+          const ty=v-5+wave+i*.65
+          const tx=u-r
+          poly(jade[0],u+1,v+2,u-5,v,tx-3,ty-3,tx+2,ty-2,u-1,v-3)
+          poly(jade[2],u,v+1,u-5,v-.5,tx-2,ty-2,tx+2,ty-1.5,u-1,v-2)
+          poly(green[3],u,v,tx-1,ty-1.5,tx+1,ty-1.5,u-2,v-2)
+          line(green[5],u-1,v,tx-1,ty-1.5,.5)
+          line(jade[4],u-2,v+.5,tx+1,ty+1,.5)
+          if(!i||evo&&i===2)flower(u-3,v-2,1.5)
+        }
       } else if(fox){
         poly(fur[3],hind-5,back-2,hind,back-7,hind+6,back-5,hind+4,back-2,hind+2,back-3,hind,back+1,hind-1,back-2,hind-3,back)
         line(fur[4],hind-4,back-4,hind,back-6)
@@ -982,6 +1271,15 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
         line(cream[5],s*8.5,-7.5,s*10,-10.5,.5)
         line(gold[2],s*3,-5,s*2,-3,.5)
         box(gold[5],s*2,-4,.5,.5)
+        // The stems divide twice into hooked tines. A cluster of
+        // small flowers sits below the fork on the older antler.
+        line(brown[1],s*7,-7,s*8,-11)
+        line(gold[3],s*7,-7,s*8,-10,.5)
+        line(gold[5],s*8,-10,s*7,-12,.5)
+        line(gold[3],s*9,-9,s*13,-11,.5)
+        line(cream[5],s*13,-11,s*14,-13,.5)
+        flower(s*7,-7,evo?1.5:1)
+        if(evo)flower(s*10,-10,1)
         if(attack && attack.charge>.25){
           const n=snap(attack.charge*(evo?3.5:2.5))
           line(cream[5],s*4,-h+4,s*3,-h,.5)
@@ -1251,6 +1549,16 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
         }else if(d===6){
           line(cream[3],5,3,7,1)
         }
+      }
+      if(fox){
+        move(hx,hy)
+        const u=snap(dx*1.5)
+        const sway=snap(Math.cos(phase-.6))
+        poly(ember[1],u-1,-3,u-6,-6,u-4,-6,u-6+sway,-10-E*2,u-1,-7,u-1,-9-E*2,u+2,-6,u+3,-8,u+2,-4,u,-2)
+        poly(ember[3],u-1,-3,u-5,-5.5,u-3,-5.5,u-5+sway,-9-E,u,-6,u,-8-E,u+2,-5,u,-2)
+        poly(fur[4],u,-2.5,u-3,-5,u-3+sway,-7,u,-5,u+.5,-6,u+1,-4)
+        line(fur[5],u,-3,u-2,-5.5,.5)
+        line(cream[5],u,-3,u,-4,.5)
       }
       if(rear&&oblique>=3)ear(-1)
     }
@@ -1804,7 +2112,7 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
 const codes={idle:0,walk:1,attack:2,hit:3}
 /** Radians clockwise from east. Pass cycles (distance / strideLength) for walk,
  * elapsed seconds for all other states. */
-export function sprite(ctx:CanvasRenderingContext2D,id:number,x:number,y:number,scale:number,angle:number,time:number,state:Pose,evolved=false,shadow=false,skill:0|1|2=0) {
+export function sprite(ctx:CanvasRenderingContext2D,id:number,x:number,y:number,scale:number,angle:number,time:number,state:Pose,evolved=false,shadow=false,skill:0|1|2|3=0,character?:Character) {
   const turn=Math.round(angle*8/Math.PI)&15
   const side=((4-turn+24)&15)-8
   const d=Math.abs(side)
@@ -1816,17 +2124,18 @@ export function sprite(ctx:CanvasRenderingContext2D,id:number,x:number,y:number,
   } else if(state==='walk'){
     // Mirroring swaps the left and right limbs. Offset a half-stride so a
     // planted foot stays planted as a walker turns through north or south.
-    frame=(Math.floor(time*16)+(side<0&&id!==3&&id!==4?8:0))&15
+    frame=(Math.floor(time*16)+(side<0&&(id===-1||id===5)?8:0))&15
   } else {
     // Match the battle wind-up and impact, then settle back before unlocking.
-    const count=state==='attack'&&id>=0?16:8
+    const count=state==='attack'?16:8
     frame=Math.max(0,Math.min(count-1,Math.floor(time*count/(state==='hit'?.16:.40))))
   }
-  const key=(((id+1)*2+Number(evolved))*9+d)*256+codes[state]*32+frame+(state==='attack'?skill*64:0)
+  const variant=id===-1&&character?14+appearanceKey(character):(id+1)*2+Number(evolved)
+  const key=(variant*9+d)*512+codes[state]*32+frame+(state==='attack'?skill*64:0)
   let image=frames.get(key)
   if(!image){
     if(frames.size>=448)frames.delete(frames.keys().next().value!)
-    image=paint(id,d,frame,state,evolved,skill)
+    image=paint(id,d,frame,state,evolved,skill,character)
   } else frames.delete(key)
   frames.set(key,image)
   if(shadow){

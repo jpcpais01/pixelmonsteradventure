@@ -1,6 +1,6 @@
 {
   "name": "wildkin",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -18,7 +18,8 @@
     "audio:import": "node scripts/elevenlabs.mjs import",
     "test:volume": "node tests/volume.mjs",
     "test:audio": "node tests/soundbank.mjs",
-    "audio:remaster": "node scripts/elevenlabs.mjs remaster"
+    "audio:remaster": "node scripts/elevenlabs.mjs remaster",
+    "test:campaign": "node tests/campaign.mjs"
   },
   "devDependencies": {
     "@fontsource/crimson-pro": "^5.3.1",

@@ -55,4 +55,56 @@ try{
     assert.ok(r.peak<=164.01&&r.drift<.15)
     assert.ok(Math.abs(r.gap-46)<.5&&r.maxGap<72)
   }
+  const recovery=await page.evaluate(async()=>{
+    const {Follow}=await import('/src/motion.ts')
+    const {dist}=await import('/src/world.ts')
+    const {clear}=await import('/src/navigation.ts')
+    const body=(x,y)=>({x,y,angle:0,distance:0,moving:false})
+    // Both arms of this corridor fall between the 8px navigation cells.
+    // The follower must remember the exact corner until it passes it.
+    const bend=(x,y)=>Math.abs(y+35)<=1.5&&x<=4.5||Math.abs(x-3)<=1.5&&y>=-36.5
+    const paths=[
+      {name:'narrow bend',hero:body(-39,-35),pet:body(-85,-35),walkable:bend,
+        walk(h,step){if(h.x<3)h.x=Math.min(3,h.x+step);else h.y=Math.min(60,h.y+step)}},
+      {name:'wall detour',hero:body(30,0),pet:body(-30,0),
+        walkable:(x,y)=>Math.abs(x)>8||Math.abs(y)>24},
+      {name:'isolated spawn',hero:body(18,30),pet:body(-23,30),recall:true,
+        walkable:x=>Math.abs(x)>14},
+      {name:'invalid spawn',hero:body(24,30),pet:body(0,30),recall:true,
+        walkable:x=>Math.abs(x)>8},
+      {name:'cross-river relocation',hero:body(-42,0),pet:body(-88,0),recall:true,
+        walkable:x=>Math.abs(x)>8,walk(h,step,i){if(i===2)h.x=48}},
+    ]
+    const results=[]
+    for(const hz of [60,144]){
+      for(const path of paths){
+        const follow=new Follow()
+        const hero={...path.hero},pet={...path.pet}
+        const world={walkable:path.walkable}
+        let blocked=0,recalls=0,maxGap=0
+        for(let i=0;i<3*hz;i++){
+          path.walk?.(hero,119/hz,i)
+          const previous={...pet}
+          follow.update(hero,pet,world,1/hz)
+          const distance=dist(previous,pet)
+          if(!world.walkable(pet.x,pet.y))blocked++
+          if(distance*hz>164.01){
+            recalls++
+            if(pet.distance!==previous.distance||pet.moving)throw Error('Recall counted as walking')
+          }
+          maxGap=Math.max(maxGap,dist(hero,pet))
+        }
+        results.push({name:path.name,hz,blocked,recalls,expected:+!!path.recall,
+          maxGap,gap:dist(hero,pet),visible:clear(world,hero,pet),moving:pet.moving})
+      }
+    }
+    return results
+  })
+  console.table(recovery)
+  for(const r of recovery){
+    assert.equal(r.blocked,0)
+    assert.equal(r.recalls,r.expected)
+    assert.ok(r.visible&&!r.moving&&r.gap<=46.25)
+    if(r.name==='narrow bend')assert.ok(r.maxGap<60&&r.gap>45.75)
+  }
 }finally{await browser.close()}

@@ -1,3 +1,4 @@
+import {market,marketShadow} from './market'
 import {ruinFooting,pillar,paving,thickets,lightMap} from './landscape'
 import {canvas,random,round,rect,oval,line,sin,cos,type Ctx} from './pixels'
 import {tree} from './trees'
@@ -173,10 +174,11 @@ export class World{
       shadow(x,y-5,id===1?121:173,18)
     }
     house(0,-174,-62);house(1,11,-108);house(2,-662,-48)
+    marketShadow(p,57,-20);add(market(),57,-20,52,26,'stall')
     function rail(x:number,y:number,n:number){
       add(fence(n),x,y,n*27+5,9,'fence');shadow(x,y-2,n*27+6,10)
     }
-    rail(-254,-31,4);rail(-123,-33,2);rail(113,-29,3);rail(-207,79,5)
+    rail(-254,-31,4);rail(-123,-33,2);rail(126,-29,2);rail(-207,79,5)
     rail(476,80,4);rail(-581,360,5);rail(-155,358,5);rail(-739,-22,3)
     add(sign(),-76,-21,14,12,'sign');add(sign(),-17,376,13,12,'sign')
     add(lamp(),163,-17,9,9,'lamp');add(lamp(),333,40,9,9,'lamp');add(lamp(),-308,-17,9,9,'lamp')
@@ -211,7 +213,7 @@ export class World{
       grow(x,-213-round(s()*31),0,1+s()*.38)
     }
     const bush=(x:number,y:number)=>add(bushes[x< -420?1:y< -290?2:0][Math.floor(s()*3)],x,y,28,13,'bush',.7+s()*.44)
-    for(let [x,y] of [[-274,-40],[-235,-34],[-102,-39],[80,-39],[160,-51],[-295,110],[-236,145],[-324,89],[109,178]])bush(x,y)
+    for(let [x,y] of [[-274,-40],[-235,-34],[-102,-39],[100,-43],[160,-51],[-295,110],[-236,145],[-324,89],[109,178]])bush(x,y)
     for(let i=0;i<520;i++){
       const x=round(s()*2*W-W),y=round(s()*2*H-H)
       if(abs(x)<386&&y> -260&&y<240||road(x,y)<34||abs(x-river(y))<width(y)+15)continue
