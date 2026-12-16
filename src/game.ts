@@ -1,6 +1,6 @@
 import {footstrike} from './runner'
 import {lodges,outlyingPacks,caches,circles,district} from './outlands'
-import {Flight,flightRange,landing} from './flight'
+import {Flight,flightRange,mapFlightRange,landing} from './flight'
 import {signals,nextSignal,coastPacks,coastLoot,spire,mill,prize} from './coastStory'
 import {cs,sn,tilt,spans} from './depth'
 import {Follow,wander,type Roamer} from './motion'
@@ -12,7 +12,7 @@ import {keyboardHeading} from './direction'
 import { Battle,travelSkill,makeMon,stats,nameOf,awardXP,evolved,type Mon,type CombatEvent,type Fighter } from './combat'
 import { Sound } from './audio'
 import { World,dist,zone,zones,river,width,type Point } from './world'
-import { clear,route,nearby } from './navigation'
+import { clear,route,nearby,findClearing } from './navigation'
 import { sin,cos,random } from './pixels'
 export const starters=[1,0,2].map((id,i)=>({x:(i-1)*74,y:i===1?66:54,mon:makeMon(id)}))
 export const lighthouseDoor={x:spire.x,y:spire.y+19,name:'Visit the lighthouse',panel:'coast'}
@@ -164,21 +164,21 @@ export class Game{
     const node=signals[nextSignal(this.save.lights)]
     return node?this.wild.find(w=>w.group===node.group)!:lighthouseDoor
   }
+  get flyer(){return this.party.find(m=>m.hp>0&&travelSkill(m)==='Flight')}
   carrier(target?:Point){
-    if(target&&dist(this.hero,target)>=flightRange)
-      return this.party.find(m=>m.hp>0&&travelSkill(m)==='Flight')
+    if(target&&dist(this.hero,target)>=flightRange)return this.flyer
+  }
+  private depart(flight:Flight){
+    this.persist()
+    this.flight=flight
+    this.paneTo()
+    this.sound.play('summon')
+    this.sound.play('call',flight.mount.id,0,.24)
   }
   private travel(target:Point,destination:string){
     const mount=this.carrier(target)
     const end=mount&&landing(this.world,this.hero,target,'group' in target)
-    if(mount&&end){
-      this.persist()
-      this.flight=new Flight(this.hero,end,target,mount,destination)
-      this.paneTo()
-      this.sound.play('summon')
-      this.sound.play('call',mount.id,0,.24)
-      return
-    }
+    if(mount&&end)return this.depart(new Flight(this.hero,end,target,mount,destination))
     this.paneTo()
     this.go(target,true)
     this.tracking=!!this.pending
@@ -309,6 +309,16 @@ export class Game{
   destination?:Point & {since:number}
   go(to:Point,action=false){
     if(this.flight)return
+    if(!action&&!this.starter&&!this.fight&&dist(this.hero,to)>=mapFlightRange){
+      const mount=this.flyer
+      // Snap water and scenery taps to land. Never use the spawn-point
+      // fallback here, even if a tap lies beyond the eastern shoreline.
+      const end=mount&&findClearing(this.world,to,500)
+      if(mount&&end&&dist(this.hero,end)>=mapFlightRange){
+        const label=district(end.x,end.y)||zones[zone(end.x,end.y)]
+        return this.depart(new Flight(this.hero,end,end,mount,label,true))
+      }
+    }
     // Changing destination mid-run should preserve the current stride.
     const speed=this.runSpeed
     this.stop()
@@ -459,7 +469,7 @@ export class Game{
       this.resetPet()
       // Let the leader alight on the open flank, facing the encounter.
       // Keep an unobstructed walk back to the keeper after dismissal.
-      const away=Math.atan2(y-f.target.y,x-f.target.x)
+      const away=f.waypoint?angle+Math.PI:Math.atan2(y-f.target.y,x-f.target.x)
       let best=-Infinity
       for(let i=0;i<16;i++){
         const a=away+i*Math.PI/8
@@ -482,10 +492,11 @@ export class Game{
     }
     if(f.age<f.duration)return
     this.flight=undefined
-    Object.assign(this.hero,f.end,{angle:Math.atan2(f.target.y-y,f.target.x-x)})
+    Object.assign(this.hero,f.end,{angle:f.waypoint?angle:Math.atan2(f.target.y-y,f.target.x-x)})
     this.grace=this.time+2
     this.persist()
-    this.interact(f.target)
+    if(f.waypoint)this.render()
+    else this.interact(f.target)
   }
   update(dt:number){
     if(this.pane)return

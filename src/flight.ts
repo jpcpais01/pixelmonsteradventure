@@ -2,7 +2,7 @@ import type {Mon} from './combat'
 import type {Point,World} from './world'
 
 const {sin,cos,hypot,PI}=Math
-export const flightRange=700
+export const flightRange=700,mapFlightRange=500
 const smooth=(value:number)=>{
   const t=Math.max(0,Math.min(1,value))
   return t*t*(3-2*t)
@@ -41,7 +41,7 @@ export class Flight{
   readonly dy:number
   readonly depart=.74
   readonly settle=.83
-  constructor(from:Point,readonly end:Point,readonly target:Point,readonly mount:Mon,readonly destination:string){
+  constructor(from:Point,readonly end:Point,readonly target:Point,readonly mount:Mon,readonly destination:string,readonly waypoint=false){
     this.start={x:from.x,y:from.y}
     this.dx=end.x-from.x;this.dy=end.y-from.y
     this.span=hypot(this.dx,this.dy)

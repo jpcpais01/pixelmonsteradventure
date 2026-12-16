@@ -14,7 +14,7 @@ try{
     const {Renderer}=await import('/src/render.ts')
     const {UI}=await import('/src/ui.ts')
     const {makeMon}=await import('/src/combat.ts')
-    const {dist}=await import('/src/world.ts')
+    const {dist,W,H,mapWidth}=await import('/src/world.ts')
     const {flightAltitude}=await import('/src/ride.ts')
     const {floor}=await import('/src/depth.ts')
     const {nearby}=await import('/src/navigation.ts')
@@ -34,8 +34,39 @@ try{
     g.trackQuest()
     check(!g.flight&&g.path.length,'short trip should walk')
     g.save.quests.index=6
-    g.go(g.questTarget)
-    check(!g.flight&&g.path.length,'free map taps still walk')
+    const pin=nearby(g.world,{x:-580,y:11})
+    Object.assign(g.hero,{x:0,y:7})
+    g.go({x:150,y:7})
+    check(!g.flight&&g.path.length,'near map tap should walk')
+    const hp=mount.hp
+    mount.hp=0;g.go(pin)
+    check(!g.flight&&g.path.length,'fainted carrier should walk')
+    mount.hp=hp
+    const mapTap=point=>{
+      g.paneTo('map')
+      const canvas=document.querySelector('.atlas canvas'),rect=canvas.getBoundingClientRect()
+      const clientX=rect.left+rect.width*(canvas.clientLeft+(point.x+W)*canvas.clientWidth/mapWidth)/canvas.offsetWidth
+      const clientY=rect.top+rect.height*(canvas.clientTop+(point.y+H)*canvas.clientHeight/(H*2))/canvas.offsetHeight
+      canvas.dispatchEvent(new MouseEvent('click',{clientX,clientY,bubbles:true}))
+      const f=g.flight
+      check(f?.waypoint&&f.mount===mount&&!g.path.length&&!g.pending&&!g.pane,'map takeoff')
+      check(g.world.walkable(f.end.x,f.end.y),'blocked map pin')
+      const origin=saved()
+      for(let i=0;g.flight&&i<1200;i++){
+        g.update(1/60)
+        if(g.flight&&i===90){g.persist();check(dist(origin,saved())===0,'saved over water')}
+      }
+      check(!g.flight&&!g.pane&&!document.querySelector('.passage'),'free landing must restore HUD')
+      ui.update()
+      check(dist(g.hero,f.end)<.01&&dist(g.hero,saved())<.01,'missed map pin')
+      check(g.party[0]===starter&&g.world.walkable(g.pet.x,g.pet.y),'leader after landing')
+    }
+    mapTap(pin)
+    check(dist(g.hero,pin)<20,'map coordinate mismatch')
+    mapTap({x:246,y:86})
+    check(dist(g.hero,{x:246,y:86})<130,'missed river bank')
+    mapTap({x:1890,y:1270})
+    check(g.hero.x>1300,'coast tap returned to town')
     let flights=0,worst=100
     function travel(x,y,quest,hz,draw){
       Object.assign(g.hero,nearby(g.world,{x,y}))

@@ -42,7 +42,8 @@
         </provider>
     </application>
 
-    <!-- Permissions -->
+    <!-- User-initiated installation of signed Wildlands updates. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <uses-permission android:name="android.permission.INTERNET" />
 </manifest>

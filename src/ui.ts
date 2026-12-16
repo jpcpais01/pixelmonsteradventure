@@ -1,4 +1,5 @@
-import {canExpand,expanded,screenBox,toggleDisplay} from './display'
+import {AppUpdates} from './updates'
+import {nativeAndroid,canExpand,expanded,screenBox,toggleDisplay} from './display'
 import {prize,signalCount} from './coastStory'
 import {channels,type Channel} from './audio'
 import {moves,spellInfo,slots,type Spell} from './keeper'
@@ -143,6 +144,7 @@ export class UI{
   toast=document.getElementById('toast')!
   timer=0
   lastZone=''
+  private appUpdates=new AppUpdates()
   private chapter?:number
   private mini:Minimap
   private showing:Game['fight']=null
@@ -347,7 +349,7 @@ export class UI{
         ${[
           ['map','Explore','Tap the ground, drag to steer or use WASD. Hold Shift to angle a step by 22.5°. Open the map with M.'],
           ['scroll','Follow the story','Tap the tracker to travel. Open the scroll with Q to read a chapter or claim gear.'],
-          ['paw','Flight','Recruit Gale to fly to distant quest targets. Gale and Zephyr can carry you even when another companion leads.'],
+          ['paw','Flight','Recruit Gale to fly to distant map pins and quests. A healthy Gale or Zephyr can carry you from any party slot.'],
           ['paw','Build a party','Tap a creature or press E nearby. Choose up to three companions and three spells. Your keeper handles the battle.'],
           ['link','Recruit a creature','Choose an opponent and equip Link. Your keeper catches it at 30% HP. A repeat link earns 25 coins.'],
           ['market','Visit Willow Market','Open the backpack with B to travel to town. Manage equipment with I and companions with C.']
@@ -390,13 +392,14 @@ export class UI{
       }
       case 'map':heading='Willow Vale & Sunspire';body=`<div class="atlas"></div><div class="legend">
         <p><span>You</span><span>Wild creatures</span><span class="questKey">Quest</span><span class="survey">Compasses · ${g.surveyCount}/10</span></p>
-        ${g.starter?'Choose a companion to start exploring.':g.fight?'':'Tap the map to travel.'}${g.fight||g.starter?'':btn('coast','Sunspire Coast · '+(s.lights===15?'Restored':signalCount(s.lights)+'/3')+'  ›','coastLink')}</div>`;break
+        ${g.starter?'Choose a companion to start exploring.':g.fight?'':g.flyer?'Tap nearby to walk or farther away to fly.':'Tap the map to travel.'}${g.fight||g.starter?'':btn('coast','Sunspire Coast · '+(s.lights===15?'Restored':signalCount(s.lights)+'/3')+'  ›','coastLink')}</div>`;break
+      case 'updates':heading='Game updates';body=this.appUpdates.panel();break
       case 'settings':
         heading='Wildlands · Settings'
         body=`<div class="settingsBody">
           <div class="mixer">${channels.map(key=>volumeRow(g,key)).join('')}</div>
           <div class="prefs">${[['footsteps','Footsteps',g.sound.footsteps],['closeView','Close camera (Z)',s.close],['low','Reduced effects',s.low]].map(([k,l,v])=>`<button data-do="${k}" role="switch" aria-checked="${v}">${l}<span>${v?'On':'Off'}</span></button>`).join('')}</div></div>
-          <p>Progress saves on this device.</p>${actions(btn('guide','Field notes')+(canExpand?btn('fullscreen',expanded()?'Exit fullscreen':'Fullscreen'):'')+btn('close','Resume','primary'))}`;break
+          <p>Progress saves on this device.</p>${actions(btn('guide','Field notes')+(nativeAndroid&&!g.fight?btn('updates','Check for updates'):'')+(canExpand?btn('fullscreen',expanded()?'Exit fullscreen':'Fullscreen'):'')+btn('close','Resume','primary'))}`;break
       case 'encounter':{
         const boss=g.group.find(w=>g.boss(w)),chosen=g.group[g.detail]
         heading=boss?'Boss encounter':'Wild encounter'
@@ -436,6 +439,7 @@ export class UI{
   }
   close(){
     if(this.g.pane==='creation')return
+    if(this.g.pane==='updates')return this.g.paneTo('settings')
     if(this.g.pane==='encounter')this.g.grace=this.g.time+4
     this.g.sound.play('tap')
     this.g.paneTo()
@@ -444,6 +448,14 @@ export class UI{
     if(this.g.flight)return
     const g=this.g,s=g.save,i=+action.slice(-1)
     g.sound.unlock()
+    if(nativeAndroid&&!g.fight){
+      if(action==='updates')return this.appUpdates.open(g)
+      if(g.pane==='updates'){
+        if(action==='checkUpdate')return void this.appUpdates.run('check',g)
+        if(action==='downloadUpdate')return void this.appUpdates.run('download',g)
+        if(action==='installUpdate')return void this.appUpdates.run('install',g)
+      }
+    }
     if(action==='fullscreen'){
       void toggleDisplay().then(ok=>{if(!ok)g.notify('Fullscreen unavailable in this browser')})
       return

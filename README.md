@@ -10,6 +10,8 @@ Install over the earlier Wildkin APK to keep your save. Open the APK on an Andro
 
 Android saves are separate from browser saves. Install a new APK over the existing app to keep progress. Uninstalling or clearing app storage can remove saves.
 
+Starting with 0.10.2, open **Settings → Check for updates** outside battle. A check contacts the public GitHub download branch. Choose **Download APK**, then **Install update**. On Android 8 or later, the first install may ask you to allow Wildlands to install apps. Return to Wildlands and confirm the system installer. Earlier builds need the direct download above once.
+
 ### Build for Android
 
 Use Node.js 24, JDK 21, the Android SDK with platform 36 and Build Tools 35.0.0, and a configured `ANDROID_HOME`. After `npm ci`, run `npm run android:sync` to bundle the production game into the Capacitor project. Open it with `npx cap open android` or run `cd android && ./gradlew :app:assembleDebug`.
@@ -17,6 +19,22 @@ Use Node.js 24, JDK 21, the Android SDK with platform 36 and Build Tools 35.0.0,
 For a signed build, set `WILDKIN_KEYSTORE` to an absolute path to a private PKCS12 keystore with alias `wildkin` and `WILDKIN_KEY_PASSWORD` to its store and key password. Keep these out of Git. Updates require the same signing key and a higher version in `package.json`. Run `npm run android:release` from the repository root. Without signing credentials Gradle produces an unsigned APK.
 
 The signed APK is `android/app/build/outputs/apk/release/app-release.apk`. Use `apksigner verify --verbose` on that file. With Chromium and unzip installed, `npm run test:android` checks the packaged files against `dist` and exercises the game with the Android bridge in headless Chromium. Check fullscreen, touch, backgrounding and audio on a device before distribution to players.
+
+### Publish Android updates
+
+After building and testing a signed APK with an increased version, run `node scripts/android-update.mjs` with the Android build tools on `PATH`. It checks the package ID, version, signing certificate and alignment. It prepares two local commits without switching branches. The first holds the APK, the second adds `update.properties` pointing to the first commit. This keeps downloads pinned to the right file during later releases.
+
+Review the output and run the printed Git push command to publish the APK and feed together on `android-downloads`. Keep the public branch and both download aliases available. A GitHub release or a Vercel deploy alone does not update the feed. The app checks file size, SHA-256, package identity, version and signing certificates before opening Android’s installer.
+
+To compare the live download against the local release and test rejection of damaged files, run the following with JDK 21 and Android build tools.
+
+```sh
+apk=android/app/build/outputs/apk/release/app-release.apk
+mkdir -p test-results/update
+javac -d test-results/update android/app/src/main/java/com/jpcpais/wildkin/UpdateRelease.java tests/UpdateReleaseTest.java
+code=$(aapt dump badging "$apk" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
+java -cp test-results/update com.jpcpais.wildkin.UpdateReleaseTest "$apk" --live "$code"
+```
 
 ## Run locally
 
@@ -50,7 +68,7 @@ Install Wildlands from the browser for the most screen space. The app requests f
 
 - Create a Warrior, Mage or Archer. Choose your name, hairstyle, hair color and skin tone, then pick your first companion. An older save gets a one-time class selection and keeps its party, wallet, wins and world progress. Each existing win contributes 100 keeper XP.
 - Tap a destination, drag to steer or use WASD or the arrow keys. Shift turns a keyboard heading clockwise by 22.5 degrees. The minimap shows your heading, planned route and nearby creatures. Open it for map travel.
-- Recruit Gale in **The Silent Bell** with the Link spell. Gale and its evolved form, Zephyr, have the **Flight** travel skill. Select a distant story or beacon objective in the tracker or quest log to summon your bird. It can travel from any party slot. Your regular leader returns after touchdown. Trips under 700 world units, ordinary map taps and quests without a healthy carrier use walking. Reloading in flight restores the last departure point.
+- Recruit Gale in **The Silent Bell** with the Link spell. Gale and its evolved form, Zephyr, have the **Flight** travel skill. Select a distant story or beacon objective in the tracker or quest log to summon your bird. It can travel from any party slot. Your regular leader returns after touchdown. Tap a waypoint at least 500 world units away to fly there. Taps on obstacles or water select nearby land. Free flights return you to exploration. Story and beacon flights start at 700 units and interact with the target on arrival. Shorter trips and trips without a healthy carrier use walking. Reloading in flight restores the last departure point.
 - Take either road east from Bloomfen to **Sunspire Coast**, or open the map and select **Sunspire Coast → Travel to target**. The windmill offers free rest. Catch Sparkfoot (Lightning), Reefling (Tide) and Aster (Celestial) in the fields, along the coast and on the high ground. They evolve into Stormjack, Atollus and Solstice.
 - In **The Last Light**, win the three guardian encounters in any order and visit the lighthouse to restore its beam. You earn an Epic cape for your class, 360 coins and 500 keeper XP. Watch for an answering signal offshore. Beacon progress is independent of the main story. Press Q to see the main quest at any time during exploration.
 - Follow **Five Notes Home** through 16 quests and five bosses. The right-hand tracker travels to the next encounter. Tap the scroll or press Q for an illustrated quest page with the story, objective and rewards. Open Chapters to revisit each completed quest and its outcome. The campaign takes 59 victories. Each gold marker counts once per chapter, regardless of pack size or whether you link a creature. Clear the patrols before challenging a boss.
@@ -98,7 +116,7 @@ Run `npm run audio:plan` to see which files are present and what remains. The br
 
 | Command | Server | Purpose |
 | --- | --- | --- |
-| `npm run test:flight` | Development | Check mounted quest travel, walking fallback, the chase camera, saving and landing, and the 16-direction wing animation. |
+| `npm run test:flight` | Development | Check map and quest flights, blocked pins, walking fallback, the chase camera, saving and landing, and the 16-direction wing animation. |
 | `npm run test:standalone` | Development | Simulate a standalone install, retry a denied request with Chromium fullscreen and check post-battle controls in six mobile viewports. |
 | `npm run test:mobile` | Production preview | Exercise fullscreen entry and exit, denied orientation lock, rotated steering, map taps and landscape menus. |
 | `npm run test:render-load` | Development | Measure WebGL submission calls and dynamic buffer uploads over 144 moving frames across six areas at 844 × 390. Use `SINGLE=1` to test without multi-draw. |

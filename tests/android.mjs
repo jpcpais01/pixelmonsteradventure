@@ -41,7 +41,25 @@ try{
   })
   await page.addInitScript({content:
     'window.androidBridge={postMessage(){}};window.WEBVIEW_SERVER_URL="https://localhost";'+
-    readFileSync(join(dir,'assets/native-bridge.js'),'utf8')})
+    readFileSync(join(dir,'assets/native-bridge.js'),'utf8')+`
+    // Exercise the packaged UI against the same interface as the Android plugin.
+    window.updatesTest={checks:0,downloads:0,installs:0}
+    Capacitor.Plugins??={}
+    Capacitor.Plugins.WildlandsUpdates={
+      addListener(_,fn){updatesTest.progress=fn},
+      async check(){
+        const calls=++updatesTest.checks
+        if(calls===1)throw {code:'CHECK'}
+        return {available:calls>2,ready:false,version:'1.2.3',bytes:9800000}
+      },
+      async download(){
+        if(++updatesTest.downloads===1)throw {code:'VERIFY'}
+        updatesTest.progress({percent:47})
+        await new Promise(resolve=>updatesTest.finish=resolve)
+      },
+      async install(){if(++updatesTest.installs===1)throw {code:'PERMISSION'}}
+    }`})
+
   const tap=action=>page.locator('[data-do="'+action+'"]').last().tap()
   const back=()=>page.evaluate(()=>window.dispatchEvent(new Event('wildkin-back',{cancelable:true})))
   await page.goto('https://localhost/')
@@ -54,6 +72,38 @@ try{
   await tap('choose')
   await tap('settings')
   assert.equal(await page.locator('[data-do=fullscreen]').count(),0)
+  const card=page.locator('.updateCard')
+  const capture=async name=>{
+    if(process.env.SHOTS)await page.screenshot({path:join(process.env.SHOTS,name+'.png')})
+  }
+  await capture('settings')
+  await tap('updates')
+  assert.match(await card.textContent(),/connection/)
+  await tap('checkUpdate')
+  assert.match(await card.textContent(),/up to date/)
+  await tap('checkUpdate')
+  assert.match(await card.textContent(),/1.2.3/)
+  await capture('found')
+  await tap('downloadUpdate')
+  assert.match(await card.textContent(),/could not be verified/)
+  assert.equal(await page.locator('[data-do=installUpdate]').count(),0)
+  await tap('checkUpdate')
+  await tap('downloadUpdate')
+  assert.match(await card.textContent(),/47%/)
+  await capture('progress')
+  assert.equal(await back(),false)
+  await tap('updates')
+  assert.match(await card.textContent(),/47%/)
+  await page.evaluate(()=>window.updatesTest.finish())
+  assert.match(await card.textContent(),/Ready to install/)
+  assert.equal(await page.evaluate(()=>window.updatesTest.installs),0)
+  await capture('ready')
+  await tap('installUpdate')
+  assert.match(await card.textContent(),/Allow installs/)
+  await tap('installUpdate')
+  assert.match(await card.textContent(),/Installer opened/)
+  assert.equal(await page.evaluate(()=>window.updatesTest.downloads),2)
+  assert.equal(await back(),false)
   assert.equal(await back(),false)
   assert.equal(await back(),true)
   await page.reload()
@@ -61,5 +111,5 @@ try{
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage['wildkin/1']).party.length),1)
   assert.equal(await page.evaluate(async()=>(await navigator.serviceWorker.getRegistrations()).length),0)
   assert.deepEqual(errors,[])
-  console.log(`${files.length} packaged files verified. Offline start, companion choice, Back, settings and save reload passed.`)
+  console.log(`${files.length} packaged files verified. Offline start, companion choice, Back, simulated update flow, settings and save reload passed.`)
 }finally{await browser.close()}

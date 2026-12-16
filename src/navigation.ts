@@ -85,10 +85,12 @@ export function route(world:World,from:Point,to:Point){
   return result
 }
 export function nearby(world:World,at:Point){
-  if(world.walkable(at.x,at.y))return {...at}
-  for(let r=5;r<250;r+=5)for(let a=0;a<6.28;a+=.4){
+  return findClearing(world,at,250)??{x:0,y:0}
+}
+export function findClearing(world:World,at:Point,radius:number){
+  if(world.walkable(at.x,at.y))return {x:at.x,y:at.y}
+  for(let r=5;r<radius;r+=5)for(let a=0;a<6.28;a+=.4){
     const x=at.x+r*Math.cos(a),y=at.y+r*Math.sin(a)
     if(world.walkable(x,y))return {x,y}
   }
-  return {x:0,y:0}
 }
