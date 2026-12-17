@@ -1,6 +1,6 @@
 import type {KeeperBonuses} from './progression'
 /** A save contains only this data. Battle positions and temporary effects never persist. */
-export type Mon = { id: number; level: number; xp: number; hp: number }
+export type Mon = { id: number; level: number; xp: number; hp: number; crowned?: boolean }
 export type Stats = {
   hp: number
   attack: number
@@ -163,7 +163,13 @@ export function travelSkill(m:Mon){
   return 'travel' in kind?kind.travel:undefined
 }
 export const evolved = (m: Mon) => m.level >= 4
-export const nameOf = (m: Mon) => evolved(m) ? species[m.id].evolution : species[m.id].name
+export const nameOf = (m: Mon) => (m.crowned?'✦ ':'')+(evolved(m) ? species[m.id].evolution : species[m.id].name)
+export const specialAttacks=[
+  {level:20,name:'Pierce',description:'Strike one foe and expose it for 3s.',power:1.75,count:1,move:0},
+  {level:40,name:'Twin arc',description:'Hit two foes and restore 8% HP.',power:1.6,count:2,move:1},
+  {level:60,name:'Starfall',description:'Blast up to three foes at once.',power:2.1,count:3,move:2}
+] as const
+export type Special=typeof specialAttacks[number]
 export const xpNeeded = (m: Mon) => 80 + 10 * m.level
 
 /** Percentages are in points (e.g. critical = 10 means 10%). */
@@ -173,7 +179,7 @@ export function stats(m: Mon): Stats {
   const form = evolved(m) ? 1 : 0
   return {
     hp: Math.round(b.hp * (1 + n * .12 + form * .18)),
-    attack: Math.round(b.attack * (1 + n * .135 + form * .2)),
+    attack: Math.round(b.attack * (1 + n * .135 + form * .2) * (m.crowned?1.05:1)),
     speed: b.speed + Math.min(n, 20) + form * 6,
     critical: b.critical + Math.min(Math.floor(n / 2), 10) + form * 2,
     dodge: b.dodge + Math.min(Math.floor(n / 3), 8) + form,
@@ -211,6 +217,7 @@ export type Fighter = Spawn & {
   angle: number
   state: 'idle' | 'walk' | 'attack' | 'hit'
   time: number
+  signature?: Special
   move: MoveIndex
   cooldowns: [number, number, number]
   rootTime: number
@@ -233,6 +240,7 @@ export type CombatEvent = {
 
 type Walkable = (x: number, y: number) => boolean
 type Unit = Fighter & {
+  strikes:number
   previousX: number
   previousY: number
   attributes: Stats
@@ -253,6 +261,7 @@ type Unit = Fighter & {
   rush?: { target: Unit; start: Point; launch: number; landing: number }
 }
 type Impact = {
+  signature?: Special
   source: Unit
   target: Unit
   origin?: Unit
@@ -375,7 +384,7 @@ export class Battle {
     this.emit = onEvent
     this.random = random
     const spawn = (side: 0 | 1) => (s: Spawn, i: number): Unit => ({
-      ...s, side, maxHP:stats(s.mon).hp, attributes: stats(s.mon), previousX: s.x, previousY: s.y,
+      ...s, side, strikes:0, maxHP:stats(s.mon).hp, attributes: stats(s.mon), previousX: s.x, previousY: s.y,
       angle: s.field?.angle ?? s.heading ?? (side ? Math.PI : 0),
       state: s.field?.moving ? 'walk' : 'idle', time: s.idleTime ?? 0,
       nextThink: 0, plan: 0, move: 0,
@@ -617,16 +626,24 @@ export class Battle {
   private attack(u: Unit, foe: Unit, move: MoveIndex, direct: boolean, speed: number, boosted: boolean) {
     const id = u.mon.id
     const kit = movesFor(id)
+    // Keep every native technique. Each third direct attack cycles through
+    // earned specials, strongest first. Use the species' own motion and art.
+    u.signature=undefined
+    if(direct&&u.mon.level>=20&&++u.strikes%3===0){
+      const count=Math.min(3,Math.floor(u.mon.level/20))
+      u.signature=specialAttacks[count-1-((u.strikes/3-1)%count)]
+      move=u.signature.move
+    }
     const timing = moveTimings[move]
     u.angle = bearing(u, foe)
     u.move = move
     u.lock = timing.duration
     u.cooldowns[0] = kit[0].cooldown * Math.sqrt(100 / speed) * (boosted ? .9 : 1)
-    if (move) u.cooldowns[move] = kit[move].cooldown
+    if (move&&!u.signature) u.cooldowns[move] = kit[move].cooldown
     u.flank *= -1
     setState(u, 'attack')
     if (direct && !u.rootTime) {
-      if (rushes(id, move)) {
+      if (!u.signature&&rushes(id, move)) {
         u.rush = { target: foe, start: { x: u.x, y: u.y },
           launch: id === 0 ? .16 : id === 6 ? .24 : .28, landing: timing.impact - .03 }
       } else {
@@ -637,7 +654,16 @@ export class Battle {
       }
     }
     const wildPower = u.side ? Math.min(1, .79 + .04 * u.mon.level) : 1
-    const power = u.attributes.attack * (boosted ? 1.3 : 1) * wildPower * kit[move].power
+    const strength=u.attributes.attack*(boosted?1.3:1)*wildPower
+    if(u.signature){
+      const others=this.units.filter(f=>f.side!==u.side&&f!==foe&&f.mon.hp&&
+        dist(u,f)<=193*this.scale&&clearLine(u,f,this.open)).sort((a,b)=>dist(foe,a)-dist(foe,b))
+      for(const f of [foe,...others].slice(0,u.signature.count)){
+        this.launch(u,f,timing.impact,move,false,strength*u.signature.power,f===foe?undefined:u,u.signature)
+      }
+      return
+    }
+    const power = strength * kit[move].power
     this.launch(u, foe, timing.impact, move, false, power)
     if (id === 8 && move === 2) {
       // Each visible foe gets its own arc and damage reservation. Losing
@@ -786,11 +812,11 @@ export class Battle {
     }
   }
 
-  private launch(source: Unit, target: Unit, delay: number, move: MoveIndex, bolt: boolean, power: number, origin?: Unit) {
+  private launch(source: Unit, target: Unit, delay: number, move: MoveIndex, bolt: boolean, power: number, origin?: Unit, signature?:Special) {
     target.reserved += power * .8
-    this.impacts.push({ source, target, power, move, bolt, delay, origin })
+    this.impacts.push({ source, target, power, move, bolt, delay, origin, signature })
     this.emit({ kind: bolt ? 'bolt' : 'attack', source, target, origin, move,
-      special: !!move, amount: 0, duration: delay, critical: false })
+      special: !!signature||!!move, amount: 0, duration: delay, critical: false })
   }
 
   private impact(hit: Impact) {
@@ -799,6 +825,11 @@ export class Battle {
     if (!target.mon.hp || (!source.mon.hp && !hit.bolt)) return
     const id = source.mon.id
     const damage = this.damage(hit, target, power)
+    if(hit.signature){
+      if(damage&&hit.signature.level===20)target.markTime=Math.max(target.markTime,3)
+      if(!origin&&hit.signature.level===40)this.restore(source,source,source.maxHP*.08,move)
+      return
+    }
     if (id === 8 && move === 2 && damage) {
       const weak = this.supportTarget(source, false)
       this.restore(source, weak, weak.attributes.hp * .04, move)
@@ -908,14 +939,14 @@ export class Battle {
       return 0
     }
     const critical = !bolt && this.random() * 100 < source.attributes.critical
-    if (source.mon.id === 7 && move === 1) {
+    if (!hit.signature&&source.mon.id === 7 && move === 1) {
       // Break guard only on contact. The pull uses the normal collision
       // solver and eases off before the two creatures overlap.
       target.guardTime = 0
       const pull = Math.min(720, Math.max(0, dist(source, target) / this.scale - 52) * 7.2)
       target.pushX = -Math.cos(a) * pull
       target.pushY = -Math.sin(a) * pull
-    } else if (source.mon.id === 2 && move === 2) {
+    } else if (!hit.signature&&source.mon.id === 2 && move === 2) {
       const center = target === hit.target ? source : hit.target
       const angle = bearing(target, center)
       const pull = target === hit.target ? 140 : Math.min(520, dist(target, center) / this.scale * 5)

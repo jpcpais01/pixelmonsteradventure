@@ -1,0 +1,91 @@
+#overlay .journey{width:min(812px,100%);padding:20px 24px 24px}
+#overlay .journey h2{margin-bottom:13px}
+.journey nav{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin-bottom:16px}
+#overlay .journey nav button{gap:4px;padding:5px 2px;font-size:13px}
+.journey nav i{width:24px}
+.journeySplit,.errands{display:grid;grid-template-columns:1fr 1.12fr;gap:22px;align-items:center}
+.errands{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 24px}
+.journeySplit>div{min-width:0}
+.journey .journeyArt{min-height:170px;align-items:center}
+.journeyArt>div{position:absolute;inset:auto 0 0;background:linear-gradient(transparent,#051420ed);padding:35px 5px 11px;text-shadow:0 2px 3px #011;font-size:15px}
+.journeyArt strong{display:block;font-size:28px}
+.journeyArt [data-actor]{margin-bottom:35px;width:185px}
+.journeyArt small{letter-spacing:1px}
+.ringTeam,.seeds{display:flex;justify-content:center;gap:6px;margin:12px auto}
+.ringTeam i,.journeyRow i{width:48px;display:block}
+.ringTeam small,.seeds small{font-size:12px;display:block;color:var(--mist)}
+.journeyRow{display:flex;align-items:center;gap:9px;padding:13px 0;text-align:left;border-bottom:1px solid var(--line)}
+.journeyRow strong{font-size:20px;color:var(--gold)}
+.journeyRow span{display:block;font-size:13px;color:var(--mist)}
+#overlay .journeyRow button{margin-left:auto;font-size:14px;padding:6px 9px;white-space:nowrap;min-width:78px}
+.journeyRow button i{width:20px}
+.petOffers,.board{max-height:min(350px,48cqh);overflow:auto;scrollbar-width:thin;padding-right:6px;scrollbar-color:#b09968 #0b1821}
+.standings span{display:flex;justify-content:space-between;font-size:14px;gap:4px;padding:7px 5px;border-bottom:1px solid var(--line)}
+.standings b,.standings small{color:var(--gold)}
+.board span{display:grid;grid-template-columns:34px 1fr 56px 66px;text-align:left}
+.board em{font-style:normal;color:var(--mist)}
+.board .mine{background:#20554b;color:var(--jade)}
+#overlay .seeds button{flex-direction:column;flex:1;padding:8px 1px;gap:1px;font-size:14px}
+.seeds i{width:32px}
+#overlay .journey p{font-size:14px;line-height:1.42}
+#overlay .journey .primary{padding:9px 24px}
+#overlay .teamLayout .wideTeam{grid-template-columns:repeat(var(--slots),minmax(0,1fr));gap:3px}
+.wideTeam .teamSlot>span{padding-inline:1px;min-width:0}
+.wideTeam .teamSlot strong{font-size:clamp(13px,2.2cqw,19px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#overlay .teamControls:has(.actions button:nth-child(4)) .actions{flex-wrap:wrap;gap:4px}
+#overlay .teamControls:has(.actions button:nth-child(4)) button{flex:auto;min-height:34px;font-size:14px}
+.techniques>div{position:relative;padding-left:44px!important}
+.techniques i{position:absolute;left:0;top:50%;transform:translateY(-50%);width:38px;aspect-ratio:1;border:1px solid #afa06c6e;border-radius:6px;background:#071527}
+.techniques i canvas{image-rendering:pixelated}
+.panel .roster .unseen i{filter:brightness(.34) grayscale(1)}
+.panel .roster .sighted{border-color:var(--jade)}
+.panel .albumHint{margin:8px auto;font-size:14px;color:var(--jade)}
+#overlay .albumHint button{padding:4px 10px;min-height:32px;margin-left:10px}
+#overlay .techniques .dormant{opacity:.68}
+#overlay .techniques summary{padding:6px;color:var(--gold);cursor:pointer}
+#overlay .techniques summary:hover{color:white}
+#overlay .techniques .techniques>div{padding-block:7px}
+@container game (max-width:740px) or (max-height:530px){
+ #overlay .journey{padding:12px 16px 16px}
+ #overlay .journey h2{margin:0 auto 9px;font-size:24px}
+ #overlay .journey .close{top:7px;right:9px}
+ .journey nav{margin-bottom:9px;gap:3px;padding-right:12px}
+ #overlay .journey nav button{font-size:12px;min-height:34px}
+ .journey nav i{width:17px}
+ .journeySplit,.errands{gap:10px}
+ .journey .journeyArt{min-height:105px}
+ .journeyArt strong{font-size:22px}
+ .journeyArt [data-actor]{width:119px}
+ #overlay .journey p{font-size:12px;margin:7px auto}
+ .journeyRow{padding:6px 0;gap:5px}
+ .journeyRow i,.ringTeam i{width:35px}
+ .journeyRow strong{font-size:17px}
+ .journeyRow span,.standings span,.standings small{font-size:12px;white-space:normal}
+ .board span{grid-template-columns:32px 1fr 40px 58px}
+ #overlay .journeyRow button{min-width:60px;font-size:12px;padding:5px}
+ .wideTeam .teamSlot small{letter-spacing:0;font-size:9px}
+ .wideTeam .teamSlot strong{font-size:13px}
+}
+@container game (max-width:685px){.journey nav i{display:none}}
+@container game (max-width:540px){
+ .journeySplit,.errands{grid-template-columns:1fr}
+ .journey nav{grid-template-columns:repeat(3,1fr)}
+}
+@container game (max-height:420px) and (orientation:landscape){
+ #overlay .journey{padding-block:10px}
+ #overlay .journey h2{margin-bottom:5px;font-size:21px}
+ #overlay .journey nav button{padding-block:1px;line-height:1.04}
+ #overlay .journey nav{margin-right:12px}
+ #overlay .journey .journeyArt{min-height:84px}
+ .journeyArt [data-actor]{width:90px}
+ .journeyArt>div{padding-bottom:5px}
+ .journey h3{margin:2px auto;font-size:20px}
+ .journey .ringTeam{margin:7px auto}
+ #overlay .journey p{margin:5px auto;line-height:1.25}
+ .journey .standings:not(.board) span{padding:2px 6px}
+ .journey .journeySplit>div>button:not(.close){min-height:35px;font-size:16px;padding:5px 15px}
+}
+@container game (min-width:555px) and (max-height:500px){
+ .gear-window nav:has(button:nth-child(4)){left:55%;gap:7px;white-space:nowrap;font-size:11px}
+ .gear-window[data-mode=shop] h2{font-size:clamp(17px,3.2cqw,22px)}
+}

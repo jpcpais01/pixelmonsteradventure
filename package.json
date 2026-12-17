@@ -22,6 +22,7 @@
     "test:audio": "node tests/soundbank.mjs",
     "audio:remaster": "node scripts/elevenlabs.mjs remaster",
     "test:expansion": "node tests/expansion.mjs",
+    "test:adventures": "node tests/adventures.mjs",
     "test:campaign": "node tests/campaign.mjs",
     "test:dialogs": "node tests/dialogs.mjs",
     "test:effects": "node tests/effects.mjs",

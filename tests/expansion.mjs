@@ -8,14 +8,15 @@ try{
   await page.route('**/src/main.ts*',r=>r.fulfill({contentType:'text/javascript',body:''}))
   await page.goto(process.env.DEV_URL||'http://localhost:3000')
   const result=await page.evaluate(async()=>{
-    const {Game,saveKey,lighthouseDoor}=await import('/src/game.ts')
+    const {Game,saveKey,lighthouseDoor,places}=await import('/src/game.ts')
     const {route,clear,nearby}=await import('/src/navigation.ts')
     const {dist,river}=await import('/src/world.ts')
     const {circles,lodges}=await import('/src/outlands.ts')
     const {cover,coastal}=await import('/src/biome.ts')
     const g=new Game()
     g.save.created=true;g.choose();g.grace=Infinity
-    const sites=[...g.wild.map(w=>w.home),...circles.map(([x,y])=>({x,y})),...lodges.map(a=>({x:a.x,y:a.y+15}))]
+    const newStops=places.filter(p=>p.panel==='arena'||p.panel.startsWith('rival'))
+    const sites=[...newStops,...g.wild.map(w=>w.home),...circles.map(([x,y])=>({x,y})),...lodges.map(a=>({x:a.x,y:a.y+15}))]
     const bad=[]
     for(const to of sites){
       let point=g.hero
@@ -55,7 +56,7 @@ try{
   })
   console.log(result)
   assert.deepEqual(result.bad,[])
-  assert.equal(result.sites,140)
+  assert.equal(result.sites,132+10+4+5) // wild homes, compasses, lodges, arena and keepers
   assert.ok(result.times.every(t=>t>28&&t<55))
   assert.equal(result.coins,660)
   assert.equal(result.survey,1023)

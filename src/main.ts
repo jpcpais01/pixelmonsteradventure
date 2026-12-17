@@ -73,7 +73,7 @@ window.onkeydown=e=>{
     return g.interact()
   }
   if(g.pane||g.fight)return
-  const menus:Record<string,string>={b:'bag',j:'journal',m:'map',c:'party',l:'guide',q:'quests',i:'equipment'}
+  const menus:Record<string,string>={b:'bag',g:'arena',j:'journal',m:'map',c:'party',l:'guide',q:'quests',i:'equipment'}
   if(menus[k])return ui.action(menus[k])
   if(k==='z'&&!g.starter&&!g.fight)return ui.action('closeView')
   if(g.starter){

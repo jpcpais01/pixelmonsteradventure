@@ -18,11 +18,14 @@ import './mobileHud.css'
 import './team.css'
 import './outcome.css'
 import './battle.css'
+import {journeyPanel,journeyAction} from './adventureUI'
+import {keepers} from './adventure'
+import {paintAttack} from './attackArt'
 import {paintMenu} from './gallery'
 import {Minimap} from './minimap'
 import {Game,starters,places} from './game'
 import {Renderer,portrait} from './render'
-import {makeMon,stats,nameOf,travelSkill,species,evolved,xpNeeded,movesFor,type Mon,type Fighter} from './combat'
+import {specialAttacks,makeMon,stats,nameOf,travelSkill,species,evolved,xpNeeded,movesFor,type Mon,type Fighter} from './combat'
 import {icon} from './icons'
 import {W,H,mapWidth} from './world'
 
@@ -42,7 +45,7 @@ const rowTitle=(title:string,value:string)=>`<div class="loadoutTitle">${title}<
 function outcomePanel(g:Game){
   const win=g.pane==='win',heading=win?'Victory':'Defeat'
   const {fighterXP,keeperXP,coins}=g.battleRewards
-  const gains=win?`<div class="gains">
+  const gains=win&&fighterXP?`<div class="gains">
     <span>${pic('paw')}+${fighterXP} XP each</span><span>${face()}+${keeperXP} Keeper XP</span><span aria-label="+${coins} coins">${pic('coin')}+${coins}</span>
   </div>`:''
   const captures=g.captureLog.map(line=>g.recruit===undefined?`<p>${line}</p>`:
@@ -59,13 +62,13 @@ function mountPicker(g:Game){
   if(!g.mounts.length)return 'Recruit Gale or Rillhart for long trips.'
   const selected=g.mount
   const options=g.mounts.map(m=>`<button data-do="mount${m.id}" aria-pressed="${selected===m}" ${m.hp?'':'disabled'}>
-    ${face(m)}<span>${nameOf(m)}<small>${m.hp?travelSkill(m):'Needs healing'}</small></span></button>`).join('')
+    ${face(m)}<span>${nameOf(m)}<small>${m.hp?travelSkill(m)+' · '+Math.floor(g.save.adventure.rides[m.id]/1000)%60+'/60s':'Needs healing'}</small></span></button>`).join('')
   return `<div class="mountPicker" role="group" aria-label="Travel mount"><b>Travel mount</b>${options}</div>`
 }
 function teamPanel(g:Game,scene:number,swap:boolean){
   const lineup=g.lineup,party=g.party,who=g.detail,m=party[who]
-  const active=lineup.includes(who),full=lineup.length===3
-  const stage=[1,0,2].map(slot=>{
+  const active=lineup.includes(who),full=lineup.length===g.teamSize
+  const stage=(g.teamSize===3?[1,0,2]:g.teamSize===4?[1,0,2,3]:[3,1,0,2,4]).map(slot=>{
     const i=lineup[slot],unit=party[i]
     if(!unit)return `<button class="vacancy" data-do="fill${slot}" aria-label="Choose a support"><span>+</span><small>Support</small></button>`
     const name=nameOf(unit),role=slot?'Support':'Leader'
@@ -85,9 +88,9 @@ function teamPanel(g:Game,scene:number,swap:boolean){
       btn('lead','Set leader','',!m.hp)+btn(active?'remove':full?'swap':'add',
         active?'Remove':full?'Swap in':'Add to team',active?'':'primary',!active&&!m.hp))
   return `<div class="teamLayout">
-    ${scenic(scene,stage)}
+    <div class="scenic ${g.teamSize>3?'wideTeam':''}" style="--slots:${g.teamSize}" data-land="${scene}">${stage}</div>
     <div class="teamPicker">
-      ${rowTitle('Companions',lineup.length+' / 3 active')}
+      ${rowTitle('Companions',lineup.length+' / '+g.teamSize+' active')}
       <div class="teamChoices">${choices}</div>
       <p>${party.length===1?'Use Link to recruit your first support.':travelSkill(m)?'Choose your travel mount on the map.':!active&&!full?'Add this companion to your battle team.':'Your team joins battles automatically.'}</p>
     </div>
@@ -127,7 +130,16 @@ function drawIcons(el:HTMLElement,g:Game){
   for(const node of el.querySelectorAll<HTMLElement>('[data-pic]')){
     const name=node.dataset.pic!
     let a:HTMLCanvasElement
-    if(name==='face-1')a=portrait(-1,false,g.save.character,g.save.gear)
+    if(name.startsWith('npc'))a=portrait(-1,false,keepers[+name.slice(3)].character)
+    else if(name.startsWith('magic')){
+      const [slot,tier]=name.slice(5).split('-').map(Number)
+      a=gearIcon(g.save.character.job,slot,tier)
+    }
+    else if(name.startsWith('skill')){
+      const [id,move]=name.slice(5).split('-').map(Number)
+      a=paintAttack(id,14,4,move as 0|1|2)
+    }
+    else if(name==='face-1')a=portrait(-1,false,g.save.character,g.save.gear)
     else if(name==='scroll')a=scrollIcon()
     else if(name==='market')a=marketIcon()
     else if(name==='equipment')a=gearIcon(g.save.character.job)
@@ -181,7 +193,7 @@ function trackFighter(f:Fighter,button:HTMLElement){
       button.classList.toggle('paired',paired)
     }
     if(f.state==='attack'){
-      lastMove=attacks[f.move].name
+      lastMove=f.signature?.name??attacks[f.move].name
       until=g.time+.8
     }
     const casting=hp>0&&g.time<until
@@ -286,6 +298,7 @@ export class UI{
         mountGear(this.modal,g,g.pane)
         return
       }
+      const offers=this.modal.querySelector('.petOffers')?.scrollTop
       const scroll=previous===g.pane?this.modal.firstElementChild?.scrollTop:0
       this.modal.innerHTML=g.pane==='coast'?coastPanel(g):['archive','quests','chapter'].includes(g.pane)?
         questPanel(g,g.pane==='archive',g.pane==='chapter'?this.chapter:undefined):this.panel()
@@ -293,6 +306,8 @@ export class UI{
       if(previous!==g.pane)root.classList.add('arrive')
       paintMenu(root,g)
       drawIcons(this.modal,g)
+      const pets=this.modal.querySelector('.petOffers')
+      if(pets&&offers)pets.scrollTop=offers
       if(scroll)this.modal.firstElementChild!.scrollTop=scroll
       if(g.pane==='map')this.map()
     }else if(this.modal.childElementCount){
@@ -341,7 +356,7 @@ export class UI{
       }else{
         html+=tracker(g)
         html+=btn('party',status(g.party[0]),'companion unit frame')
-        html+=`<div class="explore">${tool('party','paw','Battle team (C)')}${tool('spells','link','Auto spells')}</div>`
+        html+=`<div class="explore">${tool('arena','sword','Adventures & arena (G)')}${tool('party','paw','Battle team (C)')}${tool('spells','link','Auto spells')}</div>`
         if(g.contact)html+=btn('interact',key('E')+g.contact.name,'interact frame')
         else if(s.wins===0)html+='<div class="hint">Tap to move or use WASD</div>'
       }
@@ -399,6 +414,8 @@ export class UI{
   }
   panel(){
     const g=this.g,s=g.save
+    const journey=journeyPanel(g)
+    if(journey)return journey
     let heading='',body=''
     const close='<button type="button" class="close" aria-label="Close" data-do="close">×</button>'
     const coins=pic('coin')+s.coins
@@ -423,9 +440,10 @@ export class UI{
         ${[
           ['map','Explore','Tap the ground, drag to steer or use WASD. Hold Shift to angle a step by 22.5°. Open the map with M.'],
           ['scroll','Follow the story','Tap the tracker to travel. Open the scroll with Q to read a chapter or claim gear.'],
-          ['paw','Travel mounts','Open the map to choose Gale for flight or Rillhart for ground travel. Healthy mounts can carry you from reserve.'],
+          ['paw','Travel mounts','Open the map to choose Gale for flight or Rillhart for ground travel. Ride from reserve. Earn 40 XP per minute and 600 bonus XP every 30 minutes on that mount.'],
           ['paw','Battle team','Pick a team with C or the paw. Tap a portrait to follow a fighter and its target. Tap 1× to slow the battle.'],
           ['link','Recruit a creature','Equip Link before a battle. Tap a wild creature to target it or approach the nearest one. Link catches it at 30% HP. A repeat link earns 25 coins.'],
+          ['sword','Adventures','Open the sword (G) for side quests, guilds and markets. The arena and daily boss open at keeper Lv. 5.'],
           ['market','Visit Willow Market','Open the backpack with B to travel to town. Manage equipment with I and companions with C.']
         ].map(([icon,title,copy])=>`<div>${pic(icon)}<div><strong>${title}</strong><p>${copy}</p></div></div>`).join('')}
         </div>${actions(btn('close','Got it','primary'))}`;break
@@ -452,10 +470,14 @@ export class UI{
         break
       case 'journal':case 'companion':{
         const journal=g.pane==='journal'
-        heading=journal?'Field guide':'Companions'
+        heading=journal?'Creature album':'Companions'
         const list=journal?species.map((_,i)=>s.party.find(a=>a.id===i)??makeMon(i)):s.party
         const m=list[g.detail]||list[0],a=species[m.id],vals=stats(m)
-        body=`<div class="roster">${list.map((q,i)=>btn('detail'+i,face(q),i===g.detail?'chosen':'')).join('')}</div>
+        const seen=(id:number)=>!!(s.adventure.seen&1<<id)
+        const have=(id:number)=>s.party.some(c=>c.id===id)
+        const status=have(m.id)?(m.crowned?'Event crown · +5% attack':'Recruited'):seen(m.id)?'Discovered':'Unseen · Find this creature in the wild'
+        body=`<div class="roster">${list.map((q,i)=>btn('detail'+i,face(q),(i===g.detail?'chosen ':'')+(journal&&!have(q.id)?seen(q.id)?'sighted':'unseen':''))).join('')}</div>
+          ${journal?`<p class="albumHint">${list.filter(c=>seen(c.id)).length}/${list.length} seen · ${status}${seen(m.id)&&!have(m.id)?btn('adv:bond:'+m.id,'Win to recruit'):''}</p>`:''}
           <div class="twoCol">
           <div class="dossier">
             ${scenic([9,4,2,0,11,7,16,16,16,7,2][m.id],actor(m))}
@@ -465,8 +487,13 @@ export class UI{
           </div>
           <div>${rowTitle('Techniques',evolved(m)?'Evolved':'Base form')}
             <div class="techniques">${movesFor(m.id).map((move,i)=>`<div>
-              <strong>${move.name}</strong><small>${i?move.cooldown+'s cooldown':'Basic attack'}</small>
-              <span>${move.description}</span></div>`).join('')}</div>
+              ${pic('skill'+m.id+'-'+i)}<strong>${move.name}</strong><small>${i?move.cooldown+'s cooldown':'Basic attack'}</small>
+              <span>${move.description}</span></div>`).join('')}
+              <details><summary>Special attacks · ${specialAttacks.filter(a=>m.level>=a.level).length}/3 unlocked</summary>
+              <small>Every third attack · Strongest first</small><section class="techniques">
+              ${specialAttacks.map(a=>`<div class="${m.level<a.level?'dormant':''}">${pic('skill'+m.id+'-'+a.move)}<strong>${a.name}</strong>
+              <small>Lv. ${a.level}${m.level>=a.level?' ✓':''}</small><span>${a.description}</span></div>`).join('')}</section></details>
+            </div>
             <p class="evolution">${!evolved(m)?'Evolves into '+a.evolution+' at Lv. 4':'Evolved from '+a.name}</p>
           </div>
           </div>`
@@ -527,6 +554,8 @@ export class UI{
       return
     }
     if(action==='close')return this.close()
+    if(action.startsWith('adv:'))return journeyAction(g,action)
+    if(action==='arena'&&g.starter)return
     if(g.fight?.result)return
     if(g.fight&&action==='pace'){
       s.slowBattle=!s.slowBattle
@@ -575,7 +604,7 @@ export class UI{
         return this.draw()
       }
       if(action==='add'||action==='remove')return g.setSupport(g.detail)
-      if(action==='swap0'||action==='swap1')return g.setSupport(g.detail,i)
+      if(/^swap[0-3]$/.test(action))return g.setSupport(g.detail,i)
       if(action.startsWith('slot')){g.detail=g.lineup[i];return this.draw()}
     }
     if(action==='lead')return g.lead(g.detail)
@@ -594,7 +623,7 @@ export class UI{
       s.low=!s.low
     }else{
       if(action==='party'&&g.starter)return
-      g.detail=0;return g.paneTo(action)
+      g.detail=action==='journal'?(g.party[0]?.id??0):0;return g.paneTo(action)
     }
     g.sound.play('tap');g.persist();g.render()
   }

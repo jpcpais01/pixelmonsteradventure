@@ -1,3 +1,4 @@
+import {keepers,townGate} from './adventure'
 import {cover,blendRamp,coastal,coastEnd} from './biome'
 import {circles} from './outlands'
 import {needed} from './quests'
@@ -272,6 +273,13 @@ export class Minimap{
       }
     })
     if(!g.starter&&!g.fight){
+      for(const [i,obj] of [...keepers,townGate].entries()){
+        if(g.save.adventure.clears&1<<i)continue
+        const x=mx(obj.x)-left,y=my(obj.y)-top
+        oval(p,'#331c32',x,y,7,7)
+        oval(p,obj===townGate?'#b2315c':'#075348',x,y,6,6)
+        rect(p,'#fff1a7',x-1,y-4,3,5);rect(p,'#fff1a7',x-1,y+2,3,2)
+      }
       const seen=new Set<number>()
       for(const a of g.wild){
         if(!needed(g.save.quests,a.group)||seen.has(a.group))continue

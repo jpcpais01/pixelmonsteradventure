@@ -1,3 +1,5 @@
+import {keepers,townGate} from './adventure'
+import {arenaGate,questMark,paintRing} from './ringArt'
 import {BattleView} from './battleView'
 import {keeperScale,keeperCycle} from './runner'
 import {circles} from './outlands'
@@ -109,6 +111,7 @@ export class Renderer{
   close=false
   private battleWidth=0
   private battleHeight=0
+  private inRing=false
   private framing=0
   private opening=0
   private spread=0
@@ -143,6 +146,11 @@ export class Renderer{
   }
   camera(dt:number){
     const g=this.game
+    if(this.inRing!==!!g.trial){
+      this.inRing=!!g.trial
+      this.framing=this.inRing?1:0
+      dt=1
+    }
     const flight=g.flight?.sample()
     // Ease focus and zoom together without resetting the follow camera.
     // The first battle frame uses the exact field projection, even in close view.
@@ -359,6 +367,7 @@ export class Renderer{
       p.globalAlpha=this.battleMix*(1-dark*.43)
       p.fillStyle=shade;p.fillRect(x,y,this.w,this.h);p.globalAlpha=1
     }
+    if(g.trial)paintRing(p,a=>this.at(a),low?0:t)
     const visibility=(obj:Point,hidden:boolean)=>{
       const target=hidden?0:1,alpha=this.occlusion.get(obj)??target
       const next=alpha+Math.sign(target-alpha)*Math.min(Math.abs(target-alpha),dt*6)
@@ -515,8 +524,10 @@ export class Renderer{
         warm=Math.max(warm,1-(dx*dx+dy*dy)/(b.r*b.r))
       }
       const keeper=id===-1||!!stag?.mount
-      const character=keeper?g.save.character:undefined
-      const gear=keeper?g.save.gear:undefined
+      const npc=id===-1?keepers.find(k=>k===origin):undefined
+      const character=npc?.character??(keeper?g.save.character:undefined)
+      const gear=keeper&&!npc?g.save.gear:undefined
+      const crown=origin===g.pet?g.party[0]?.crowned:'mon' in origin&&(origin as Fighter).mon.crowned
       const mute=watched&&'side' in origin&&origin!==watched&&origin!==opponent
       const tint=starter||!this.scene?undefined:{night:dark*(id===0?.48:id===-1?.74:.88),shade:mute?Math.min(1,shade+.48):shade,warmth:Math.min(1,amber*.52+warm*dark)}
       // Follow the terrain tangent on slopes and over the bridge crown.
@@ -558,7 +569,7 @@ export class Renderer{
           const offset=(back?side*22:Math.sign(side)*(14+8*Math.abs(side)))*scale
           glow(x+(flame?flame.x*scale:-offset),y+(flame?.y??(back?-12:-18))*scale,19*scale,p,'#ff7024',.24)
         }
-        if(boss)bossAura(p,x,y,scale,id,t,false,boss)
+        if(boss||crown)bossAura(p,x,y,scale,id,t,false,boss)
         if(id===-1&&state==='attack')conjure(p,x,y,scale,angle,time,move,false)
         if(actors)actors.studio.draw(p,slot,x,y,scale)
         else{
@@ -566,7 +577,7 @@ export class Renderer{
           if(stag?.mount)flatSprite(p,-1,x,y-stag.mount*13*scale,scale*.81,angle,time,'ride',false,false,0,character,gear,tint)
         }
         if(id===-1&&state==='attack')conjure(p,x,y,scale,angle,time,move,true)
-        if(boss)bossAura(p,x,y,scale,id,t,true,boss)
+        if(boss||crown)bossAura(p,x,y,scale,id,t,true,boss)
         if(!starter)this.scene?.grass.foreground(p,origin,x,y)
         p.globalAlpha=1
       }})
@@ -600,6 +611,16 @@ export class Renderer{
       if(appear)entity(pet,g.party[0].id,pet.angle,pet.moving?'walk':'idle',t,evolved(g.party[0]),1.12*appear,false,0,appear)
     }
     if(!g.starter&&!g.fight&&!ride){
+      if(inView(townGate)){
+        const q=this.at(townGate)
+        cast.push({y:q.y,draw:()=>arenaGate(p,q.x,q.y,q.scale)})
+      }
+      for(const [i,k] of keepers.entries()){
+        if(!inView(k,100))continue
+        const at=this.at(k)
+        entity(k,-1,dist(h,k)<150?Math.atan2(h.y-k.y,h.x-k.x):1.3,'idle',t+i,false,keeperScale)
+        if(!(g.save.adventure.clears&1<<i))questMark(p,at.x,at.y-66*at.scale+(low?0:sin(t*3)*2))
+      }
       for(const [i,[u,v]] of circles.entries()){
         if(Math.abs(h.x-u)>620||Math.abs(h.y-v)>545)continue
         const at=this.at({x:u,y:v}),lit=g.save.survey&(1<<i)
@@ -813,7 +834,35 @@ function textRise(e:Effect){
 function effect(p:Ctx,e:Effect,low:boolean,strength:number){
   let a=e.age/e.life,x=e.target.x,y=e.target.y-15
   const charge=e.kind==='link'||e.kind==='summon',c=charge?'#6dfaff':e.kind==='heal'?'#72ff90':e.kind==='buff'?'#ffbe3e':e.kind==='dodge'?'#cffaff':e.kind==='bolt'?'#af84ff':colors[e.id]
-  if(e.kind==='healArc'||e.kind==='buffArc'){
+  if(e.kind==='signature'){
+    // A converging sight, twin crescents or a falling star at each actual
+    // target. Leave the species-specific projectile visible underneath.
+    const r=(10+22*(1-a)**2)*(e.targetScale??1)
+    p.save()
+    p.globalAlpha=strength*Math.min(1,a*6)
+    if(low)ring(p,x,e.target.y,15,c)
+    else if(e.move===2){
+      const u=x+30*(1-a),v=y-106*(1-a*a)
+      for(let j=1;j<=6;j++){
+        p.globalAlpha=strength*(7-j)/7
+        rect(p,c,u+j*2,v-j*4,4,6)
+      }
+      glow(u,v,17,p,c,.72)
+      sparkle(p,u,v,6,'#ffe698')
+      sparkle(p,u,v,3,'#fff')
+    }else if(e.move===1){
+      for(const side of [-1,1])for(let i=0;i<18;i++){
+        const theta=a*5-i*.09
+        p.globalAlpha=strength*(1-i/18)
+        rect(p,i<3?'#fffbd1':c,x+side*r*cos(theta),y+side*r*sin(theta),3,3)
+      }
+    }else for(let i=0;i<4;i++){
+      const angle=Math.PI*(.25+i*.5),dx=cos(angle),dy=sin(angle)
+      line(p,c,x+r*dx,y+r*dy,x+(r+7)*dx,y+(r+7)*dy,2)
+      sparkle(p,x+r*dx,y+r*dy,2)
+    }
+    p.restore()
+  }else if(e.kind==='healArc'||e.kind==='buffArc'){
     const color=e.kind==='healArc'?'#86ffb5':'#ffd765'
     for(let i=0;i<12;i++){
       const t=a-i*.018
