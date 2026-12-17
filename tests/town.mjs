@@ -7,7 +7,9 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/
 const shots=process.env.SHOTS
 if(shots)mkdirSync(shots,{recursive:true})
 try{
-  const page=await browser.newPage(xiaomi17)
+  const desktop=process.env.DESKTOP==='1'
+  const viewport=desktop?{width:1440,height:900}:xiaomi17.viewport
+  const page=await browser.newPage(desktop?{viewport}:xiaomi17)
   const errors=[]
   page.on('pageerror',e=>errors.push(String(e)))
   await page.routeWebSocket('**/*',()=>{})
@@ -28,8 +30,8 @@ try{
   const shot=async name=>{
     if(shots)await page.screenshot({path:shots+'/'+name+'.png'})
   }
-  for(const [w,h,x,y] of [[664,305,0,0],[664,305,-353,28],[664,305,-339,153]]){
-    await page.setViewportSize({width:w,height:h})
+  const w=viewport.width
+  for(const [x,y] of [[0,0],[-353,28],[-339,153]]){
     const signs=await page.evaluate(([x,y])=>{
       const {g,r,ui}=town
       Object.assign(g.hero,{x,y})
@@ -38,6 +40,8 @@ try{
       const visible=[...document.querySelectorAll('.shopSign:not([hidden])')]
       return visible.map((b,i)=>{
         const a=b.getBoundingClientRect()
+        if(a.height>(innerWidth<=680?15:21))throw Error('Oversized town label '+b.textContent)
+        if(parseFloat(getComputedStyle(b,'::before').height)<40)throw Error('Small tap area '+b.textContent)
         for(const other of visible.slice(i+1)){
           const t=other.getBoundingClientRect()
           if(a.left<t.right&&a.right>t.left&&a.top<t.bottom&&a.bottom>t.top)throw Error('Overlapping signs '+b.textContent+' / '+other.textContent)

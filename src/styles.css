@@ -314,18 +314,20 @@ kbd{font:700 13px 'Nunito Sans',sans-serif;border:1px solid #e4d6ae88;border-rad
 /* Shop names follow the building projection, underneath the fixed HUD. */
 .shopSign[hidden]{display:none}
 .shopSign{
-  position:absolute;left:0;top:0;white-space:nowrap;gap:.32em;
-  font:600 clamp(13px,1.56cqw,20px)/1 var(--font);color:#fff4d0;
+  position:absolute;left:0;top:0;white-space:nowrap;gap:.22em;
+  font:600 clamp(11px,1.05cqw,14px)/1 var(--font);color:#fff4d0;
   background:linear-gradient(180deg,#22313afb,#0c1922f7);
-  border:1px solid #deb672;box-shadow:0 0 0 2px #241e26e6,0 3px 5px #160f26aa,inset 0 1px #ffefae35;
-  padding:.22em .55em .25em .36em;border-radius:4px;text-shadow:0 2px 2px #000
+  border:1px solid #deb672;box-shadow:0 0 0 1px #241e26e6,0 2px 3px #160f2688;
+  padding:.14em .42em .17em .28em;border-radius:3px;text-shadow:0 1px 1px #000
 }
-.shopSign i{width:1.04em;height:1.04em}
-.shopSign:after{content:'';position:absolute;bottom:-5px;left:calc(50% - 4px);width:7px;height:7px;
-  transform:rotate(45deg);background:var(--enamel);border:1px solid #151829;box-shadow:1px 1px #efc281}
-.shopSign:before{content:'';position:absolute;inset:-8px 0}
+.shopSign i{width:1em;height:1em}
+.shopSign:after{content:'';position:absolute;bottom:-3px;left:50%;width:5px;height:5px;
+  transform:translateX(-50%) rotate(45deg);background:var(--enamel);border:1px solid #151829;box-shadow:1px 1px #efc281}
+/* Keep a generous invisible tap area around the smaller plaque. */
+.shopSign:before{content:'';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:max(44px,100% + 10px);height:40px}
 @container(max-width:680px){
-  .shopSign{font-size:12px;padding:4px 5px}
+  .shopSign{font-size:9.5px;padding:1px 3px 1.5px}
   .shopSign i{display:none}
 }
 

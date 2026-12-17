@@ -461,9 +461,9 @@ export class UI{
       }
       // Reserve space for the names, arrows and touch targets. Estimate
       // from the font size to avoid forcing layout while the camera moves.
-      const font=Math.max(13,Math.min(20,.0156*screenBox.width))
-      const r=screenBox.width<680?door.name.length*3.3+8:font*(1.28+door.name.length*.26)
-      const gap=Math.ceil(font*1.6)+10
+      const font=Math.max(11,Math.min(14,.0105*screenBox.width))
+      const r=Math.max(22,screenBox.width<=680?door.name.length*2.6+9:font*(1+door.name.length*.26)+6)
+      const gap=40
       const top=gateGap?28:compact?60:90
       if(y>top&&d<332&&dy> -25){
         for(const a of placed)if(Math.abs(x-a.x)<r+a.r+4&&Math.abs(y-a.y)<gap)y=a.y+gap
