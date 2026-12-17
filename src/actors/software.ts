@@ -1,6 +1,6 @@
 import {buildModel} from './cast'
 import {palette} from './ink'
-import {motion,maxBones,type Motion,type Rig,type State} from './rig'
+import {motion,maxBones,type Ascension,type Motion,type Rig,type State} from './rig'
 
 // Render the same articulated creature meshes if WebGL2 is unavailable.
 // Only the first encounter with a given direction/frame pays this cost.
@@ -11,8 +11,7 @@ let depth=new Float32Array(0)
 const {min,max,ceil,floor,cos,sin,sqrt}=Math
 const normalScale=new Float32Array(maxBones*16)
 
-function buildMesh(id:number,evo:boolean):Mesh{
-  const rig=buildModel(id,evo)
+export function prepareMesh(rig:Rig):Mesh{
   const colors=new Uint32Array(palette(rig.colors).buffer)
   // Two contour tones per material, as in the GPU resolve pass.
   const ink=new Uint32Array(colors.length)
@@ -29,21 +28,26 @@ function buildMesh(id:number,evo:boolean):Mesh{
 }
 
 export function rasterPose(id:number,evo:boolean,d:number,state:State,frame:number,skill:Motion['skill'],
-  data:Uint32Array,size:number,ox:number,oy:number){
-  const key=id*2+Number(evo)
+  data:Uint32Array,size:number,ox:number,oy:number,ascension?:Ascension,skin=0,wings=false){
+  const key=id*64+Number(evo)+2*Number(wings)+(ascension==='Sun'?4:ascension==='Moon'?8:0)+16*skin
   let mesh=meshes.get(key)
   if(!mesh){
-    mesh=buildMesh(id,evo)
-    meshes.set(key,mesh)
-  }
-  const {rig,colors,ink,projected:p}=mesh
-  const time=state==='idle'?(frame===16?11.5:frame)/(id===12?18:8):
+    mesh=prepareMesh(buildModel(id,evo,wings,undefined,undefined,ascension,skin))
+    if(meshes.size>=24)meshes.delete(meshes.keys().next().value!)
+  }else meshes.delete(key)
+  meshes.set(key,mesh)
+  const time=state==='idle'?(frame===16?11.5:frame)/(id===3||id===12?18:id===4?26:id===8?16:id===10?12:8):
     state==='hit'?frame*.02:state==='attack'?frame*.025:frame/16
-  const m=rig.update(motion(id,evo,state,time,skill))
+  return rasterMesh(mesh,motion(id,evo,state,time,skill),d,data,size,ox,oy)
+}
+
+export function rasterMesh(mesh:Mesh,pose:Motion,d:number,data:Uint32Array,size:number,ox:number,oy:number){
+  const {rig,colors,ink,projected:p}=mesh
+  const m=rig.update(pose)
   const s=cos(d*Math.PI/8),c=sin(d*Math.PI/8)
   const v=rig.vertices,indices=rig.indices
-  if(depth.length!==data.length)depth=new Float32Array(data.length)
-  depth.fill(-Infinity)
+  if(depth.length<data.length)depth=new Float32Array(data.length)
+  depth.fill(-Infinity,0,data.length)
   let left=size,top=size,right=0,bottom=0
   // Correct the normal for nonuniform scaling once per bone. This matters
   // for compressing irises, opening armor and the rotating dynamo.

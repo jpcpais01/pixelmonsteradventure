@@ -26,11 +26,13 @@ try{
     const check=(ok,msg)=>{if(!ok)throw Error(msg)}
     const saved=()=>JSON.parse(localStorage[saveKey]).pos
     const action=name=>document.querySelector('#overlay [data-do="'+name+'"]').click()
-    const starter=makeMon(0,5),mount=makeMon(3,2)
+    const starter=makeMon(0,5)
     Object.assign(g.save,{created:true,party:[starter],quests:{index:6,progress:0}})
     g.trackQuest()
     check(!g.flight&&g.path.length,'no carrier should walk')
-    g.save.party.push(mount)
+    g.save.xp=80
+    const mount=g.mount
+    check(mount.name==='Skycrest'&&g.party.length===1,'flight should unlock independently at level 2')
     g.save.quests.index=0
     g.trackQuest()
     check(!g.flight&&g.path.length,'short trip should walk')
@@ -39,10 +41,10 @@ try{
     Object.assign(g.hero,{x:0,y:7})
     g.go({x:150,y:7})
     check(!g.flight&&g.path.length,'near map tap should walk')
-    const hp=mount.hp
-    mount.hp=0;g.go(pin)
-    check(!g.flight&&g.path.length,'fainted carrier should walk')
-    mount.hp=hp
+    const bird=makeMon(3,2)
+    bird.hp=0;g.save.party.push(bird)
+    check(g.mount===mount,'creature HP must not affect a mount')
+    bird.hp=1
     const mapTap=point=>{
       g.paneTo('map')
       const canvas=document.querySelector('.atlas canvas'),rect=canvas.getBoundingClientRect()
@@ -81,7 +83,7 @@ try{
         g.followSignal()
       }else if(!flights){
         g.paneTo('quests')
-        check(document.querySelector('#overlay [data-do=trackQuest]').textContent.includes('Fly with Gale'),'quest CTA')
+        check(document.querySelector('#overlay [data-do=trackQuest]').textContent.includes('Fly with Skycrest'),'quest CTA')
         action('trackQuest')
       }else g.trackQuest()
       const f=g.flight
@@ -133,7 +135,7 @@ try{
       flights++
     }
     travel(-400,130,6,60,true)
-    g.save.party.reverse();mount.level=5;g.save.time=310
+    g.save.party.reverse();g.save.adventure.rides[3]=900000;g.save.time=310
     travel(1560,-420,7,90,true)
     g.save.close=true;g.save.low=true
     for(const [x,y,q] of [[-750,380,15],[0,0,-1],[1512,-60,2],[850,-543,10],[-450,-495,3],[40,566,15],[1300,500,8]])

@@ -45,7 +45,7 @@ try{
       })
     },[x,y])
     console.log(w,x,y,signs)
-    if(x===0)assert.deepEqual(signs.filter(s=>s[1]).map(s=>s[0]),['Willow Market','Magic Market','Pet Market','Willow Inn'])
+    if(x===0)assert.deepEqual(signs.filter(s=>s[1]).map(s=>s[0]),['Willow Market','Magic Market','Creature Market','Willow Inn'])
     await shot('Town' +w+'_'+x+'_'+y)
   }
   const visited=await page.evaluate(()=>{

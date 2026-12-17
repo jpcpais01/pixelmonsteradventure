@@ -1,3 +1,4 @@
+import {ascend} from './ascend'
 import type {Bone,Motion,Rig,V} from './rig'
 
 const {sin,cos,PI,max,min,hypot,atan2,acos}=Math
@@ -52,6 +53,7 @@ export function hart(r:Rig,evo:boolean,link?:(seat:Bone)=>void){
   neck.loft(coat,'y',[[0,-7,2,1.1,1.1],[0,-2,1,6.1,5.9],[0,4,1.6,5.41,5.2],
     [0,9,3.6,3.71,4.36,copper],[0,14,4.6,3.3,3.42]],10)
   const head=neck.joint(0,12,5)
+  ascend(r,9,body,head)
   head.loft(copper,'z',[[0,.3,-5,0,0],[0,.65,-2,4.55,5.12],[0,0,2.5,5.02,4.76],
     [0,-.81,5.45,3.4,3.33,snow],[0,-2.61,8.82,2.44,2.22],[0,-2.87,10,1.52,1.35]],10)
   head.ball('ink',0,-2.39,9.42,2.2,1.33,1.34)
@@ -92,8 +94,28 @@ export function hart(r:Rig,evo:boolean,link?:(seat:Bone)=>void){
   neck.gem(brass,0,-1.4,7.79,2.6,3.53,1.05)
   neck.gem(jade,0,-1.6,8.5,1.58,2.18,.89)
   if(link){
+    // Ivory winter coat, violet mane and quilted cloth under the stirrups.
+    const ivory='473353 8f6e8d ccb4b6 f1dabe fff3dd fffff9'
+    const royal='1b1434 392563 534398 8361c7 c6aaff f7ebff'
+    const night='191832 292049 3d3666 585494 9d94c1 dcdced'
+    r.colors=r.colors.map(c=>c===copper?ivory:c===coat?night:c===pine?royal:c===jade?amber:c)
+    for(const s of sides){
+      head.tube('leather',[s*4,2,-1],[s*2.9,-1.74,7],.78,.53,6)
+      head.tube(brass,[0,.6,6.57],[s*2.94,-1.71,7],.61,.71,6)
+      head.ball(brass,s*3.23,-1.61,6.48,.96,1.23,1.08,7)
+      head.tube(brass,[s*4.3,1,.1],[s*5.4,-3.11,-2.14],.65,.42,6)
+      head.gem(royal,s*5.41,-3.34,-2.14,1.11,1.87,1.36)
+      body.loft(royal,'y',[[s*4.1,6.72,-1,2.13,7.85],[s*6.2,3,-1,1.92,8.52],
+        [s*6.4,-1.74,-2.2,1.38,7.4,brass],[s*6.46,-2.66,-3.27,1.16,6.12,royal],
+        [s*6.56,-6.67,-4.34,.38,.82]],8,true)
+      body.gem(brass,s*7.9,.13,-4.75,.9,3.41,2.33)
+      body.gem(amber,s*8.46,.13,-4.75,.54,2.17,1.31)
+      body.tube('leather',[s*6,5,-2],[s*8.51,-3,1],.58,.63,6)
+      body.tube(brass,[s*8.51,-3,1],[s*7.4,-4.41,3],.53,.61,6)
+      body.tube(brass,[s*7.4,-4.41,3],[s*7.56,-4,1],.61,.71,6)
+    }
     body.ball(brass,0,4,0,7.99,3.43,7.58)
-    body.ball(pine,0,4.61,0,7.74,3.39,7.37)
+    body.ball(royal,0,4.61,0,7.74,3.39,7.37)
     body.ball('leather',0,6.7,0,5.36,2.23,5.6)
     for(const s of sides){
       body.tube('leather',[s*5.6,7,1],[s*6.6,-4,1],1.21,.95)
@@ -124,6 +146,7 @@ export function ray(r:Rig,evo:boolean){
   const root=r.root
   root.sx=root.sy=root.sz=evo?1.1:1
   const b=root.joint(0,21,0)
+  ascend(r,10,b)
   b.loft(abyss,'z',[[0,0,-14,0,0],[0,0,-7,5.6,3.8],[0,0,3,9.1,5.3],[0,-.36,8,7.58,4.54],[0,-.72,12,2,1]],12)
   b.ball('ivory',0,-2.27,5.4,7.78,2.74,6.6)
   const fins=sides.map(s=>{

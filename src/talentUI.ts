@@ -1,5 +1,5 @@
 import {branches,tree,nextTalent,type Talent} from './talents'
-import {jobs,keeperStats,progressOf} from './progression'
+import {jobs,progressOf} from './progression'
 import {spellInfo} from './keeper'
 import {gearPower} from './gear'
 import type {Game} from './game'
@@ -12,7 +12,7 @@ const iconForStat:Record<string,string>={power:'sword',stamina:'leaf',agility:'r
 
 function keeper(g:Game,scene:number){
   const s=g.save,{job,name}=s.character,power=gearPower(s.gear)
-  const xp=progressOf(s.xp),stats=keeperStats(job,s.xp,power,s.talents)
+  const xp=progressOf(s.xp),stats=g.keeperStats(power)
   return `<aside class="keeperSheet">
     <div class="scenic" data-land="${scene}"><canvas width="240" height="168" data-actor="-1" aria-hidden="true"></canvas></div>
     <div class="keeperIdentity"><h2>${name}</h2><small>${jobs[job]} · Lv. ${xp.level}</small></div>
@@ -23,6 +23,7 @@ function keeper(g:Game,scene:number){
     <dl>${Object.entries(stats).map(([k,v])=>`<div><dt>${pic(iconForStat[k])}${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
     <nav>
       <button data-do="equipment">${pic('equipment')}Equipment <small>+${power}</small></button>
+      <button data-do="auras">Auras</button>
       <button data-do="spells">${pic('link')}Auto spells</button>
     </nav>
   </aside>`

@@ -1,6 +1,6 @@
 {
   "name": "wildlands",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -14,6 +14,10 @@
     "test:town": "node tests/town.mjs",
     "test:volcanic": "node tests/volcanic.mjs",
     "test:guardians": "node tests/guardians.mjs",
+    "test:collection": "node tests/collection.mjs",
+    "test:ascension": "node tests/ascension.mjs",
+    "test:pets": "node tests/pets.mjs",
+    "test:backpack": "node tests/backpack.mjs",
     "test:actors": "node tests/actors.mjs",
     "test:software-sprites": "node tests/software-sprites.mjs",
     "test:art": "node tests/art.mjs",

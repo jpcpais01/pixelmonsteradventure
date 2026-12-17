@@ -1,3 +1,10 @@
+import {CollectionMenu,mountPreview} from './collection'
+import {petIcon} from './pets'
+import './collection.css'
+import {mountAuras} from './auraUI'
+import {showLevels} from './levelUp'
+import {rarityOf,rarityNames,rarityColors} from './auras'
+import {stable} from './mounts'
 import {storefronts} from './town'
 import {isNight,restDuration,restHours,timeLabel} from './clock'
 import {AppUpdates} from './updates'
@@ -28,7 +35,7 @@ import {paintMenu} from './gallery'
 import {Minimap} from './minimap'
 import {Game,starters,places} from './game'
 import {Renderer,portrait} from './render'
-import {specialAttacks,makeMon,stats,nameOf,travelSkill,species,evolved,xpNeeded,movesFor,type Mon,type Fighter} from './combat'
+import {specialAttacks,makeMon,stats,nameOf,pathOf,species,evolved,xpNeeded,movesFor,type Mon,type Fighter} from './combat'
 import {icon} from './icons'
 import {mountAtlas} from './atlas'
 import './menus.css'
@@ -41,7 +48,7 @@ const tool=(id:string,name:string,label:string)=>`<button data-do="${id}" class=
 const meter=(n:number,total:number,cl='')=>`<span class="meter ${cl}"><span style="width:${100*n/total}%"></span></span>`
 const type=(m:Mon)=>`<span class="type t${m.id}">${pic('type'+m.id)}${species[m.id].type}</span>`
 const title=(m:Mon)=>`<span class="row"><strong>${nameOf(m)}</strong><small>Lv. ${m.level}</small></span>`
-const actor=(m?:Mon,boss=false)=>`<canvas width="240" height="168" data-actor="${m?.id??-1}" ${boss||m&&evolved(m)?'data-evo':''} aria-hidden="true"></canvas>`
+const actor=(m?:Mon,boss=false)=>`<canvas width="240" height="168" data-actor="${m?.id??-1}" data-path="${m&&pathOf(m)||''}" data-skin="${m?.skin||0}" ${boss||m&&evolved(m)?'data-evo':''} aria-hidden="true"></canvas>`
 const scenic=(i:number,content:string)=>`<div class="scenic" data-land="${i}">${content}</div>`
 const regionScene=[0,7,11,4,2,16]
 const actions=(buttons:string)=>`<footer class="actions">${buttons}</footer>`
@@ -50,7 +57,7 @@ const fieldNotes=[
   ['map','Exploration',0,'Tap the ground to travel or drag to steer. On a keyboard, use WASD and hold Shift for finer turns. Open the map with M, then pinch or scroll to zoom.'],
   ['celestial','Talents',11,'Tap your portrait to open the talent tree. A gold plus means you have points to spend. Follow a branch or mix paths. Reset your talents for free between battles.'],
   ['scroll','Story quests',4,'Tap the quest tracker to travel to your next objective. Open the quest log with Q to read past chapters and claim rewards.'],
-  ['paw','Travel mounts',16,'Choose Gale for flight or Rillhart for ground travel on the world map. Both can ride from reserve. Your mount earns 40 XP per minute and a bonus of 600 XP every 30 minutes.'],
+  ['paw','Travel mounts',16,'Skycrest unlocks at keeper Lv. 2 and Briarhorn at Lv. 10 or after a daily boss win. Riding trains your mount. Choose one on the map, or open Pets & mounts in the backpack.'],
   ['sword','Battle team',7,'Open Battle team with C to choose your companions. They fight automatically. Tap a portrait during combat to follow its target, or tap 1× to slow down.'],
   ['link','Recruitment',2,'Equip Link before a battle. Tap a creature to target it or approach the closest one. Link catches it at 30% HP. A repeat catch earns 25 coins.'],
   ['leaf','Adventures',11,'Open Adventures with G to find side quests, guilds and markets. The arena and daily boss unlock at keeper level 5.'],
@@ -65,7 +72,7 @@ function guide(index:number){
     <article aria-live="polite">${scenic(scene,'')}<h3>${title}</h3><p>${copy}</p></article>
   </div>`
 }
-const headingIcon:Record<string,string>={party:'paw',journal:'book',companion:'paw',guide:'book',bag:'bag',spells:'link',settings:'gear',inn:'moon',updates:'gear'}
+const headingIcon:Record<string,string>={party:'paw',journal:'book',companion:'paw',guide:'book',spells:'link',settings:'gear',inn:'moon',updates:'gear'}
 
 function outcomePanel(g:Game){
   const win=g.pane==='win',heading=win?'Victory':'Defeat'
@@ -84,10 +91,12 @@ function outcomePanel(g:Game){
   </section>`
 }
 function mountPicker(g:Game){
-  if(!g.mounts.length)return 'Recruit Gale or Rillhart for long trips.'
   const selected=g.mount
-  const options=g.mounts.map(m=>`<button data-do="mount${m.id}" aria-pressed="${selected===m}" ${m.hp?'':'disabled'}>
-    ${face(m)}<span>${nameOf(m)}<small>${m.hp?travelSkill(m)+' · '+Math.floor(g.save.adventure.rides[m.id]/1000)%60+'/60s':'Needs healing'}</small></span></button>`).join('')
+  const options=stable.map(m=>{
+    const locked=!g.mounts.includes(m)
+    return `<button data-do="mount${m.id}" aria-pressed="${selected===m}" ${locked?'disabled':''}>
+      ${pic(m.id===3?'air':'leaf')}<span>${m.name}<small>${locked?'Lv. '+m.level:m.skill+' · '+Math.floor(g.save.adventure.rides[m.id]/1000)%60+'/60s'}</small></span></button>`
+  }).join('')
   return `<div class="mountPicker" role="group" aria-label="Travel mount"><b>Travel mount</b>${options}</div>`
 }
 function teamPanel(g:Game,scene:number,swap:boolean){
@@ -110,7 +119,7 @@ function teamPanel(g:Game,scene:number,swap:boolean){
   const buttons=swap?
     btn('cancelSwap','Cancel')+lineup.slice(1).map((idx,n)=>
       `<button class="swapTarget" title="Swap out ${nameOf(party[idx])}" data-do="swap${n}">${face(party[idx])}</button>`).join(''):
-    btn('companion','Details')+(who===0?btn('spells','Auto spells')+btn('close','Done','primary'):
+    btn('companion','Details')+(who===0?btn('enhance','Enhance')+btn('close','Done','primary'):
       btn('lead','Set leader','',!m.hp)+btn(active?'remove':full?'swap':'add',
         active?'Remove':full?'Swap in':'Add to team',active?'':'primary',!active&&!m.hp))
   return `<div class="teamLayout">
@@ -118,7 +127,7 @@ function teamPanel(g:Game,scene:number,swap:boolean){
     <div class="teamPicker">
       ${rowTitle('Companions',lineup.length+' / '+g.teamSize+' active')}
       <div class="teamChoices">${choices}</div>
-      ${party.length>g.teamSize?'':`<p>${party.length===1?'Use Link to recruit your first support.':travelSkill(m)?'Choose your travel mount on the map.':'Your team joins battles automatically.'}</p>`}
+      ${party.length>g.teamSize?'':`<p>${party.length===1?'Use Link to recruit your first support.':'Your team joins battles automatically.'}</p>`}
     </div>
     </div><div class="teamControls">
       <div class="teamSelection" aria-live="polite">${pic('type'+m.id)}<div>
@@ -140,14 +149,15 @@ function creaturePanel(g:Game,page:number){
     `<button data-do="album${i}" aria-pressed="${page===i}">${title}</button>`).join('')
   const habitat=['SW of Willowbrook','Reedwater','Ashfall Reach','Ashfall Reach','Ashfall Reach','Crown Isles','Ashfall Reach','Ashfall Reach','Crown Isles','Amberwood','Amberwood','Amberwood','Sunspire beach'][m.id-9]
   const scene=[9,4,2,0,11,7,16,16,16,7,2,17,17,17,17,17,17,17,7,7,7,16][m.id]
+  const rank=rarityOf(m.id)
   const portrait=scenic(scene,actor(m)+`<div class="name">${nameOf(m)} ${type(m)}</div>`)
   const collection=journal?`<div class="albumCount">${list.filter(q=>seen(q.id)).length} / ${list.length} seen</div>`:''
-  const controls=journal?(seen(m.id)&&!have(m.id)?btn('adv:bond:'+m.id,'Win to recruit','primary'):''):
-    btn('potion',pic('potion')+'Potion × '+s.potions,'',!s.potions||m.hp===vals.hp||!!g.fight)+btn('backTeam','Battle team','primary')
+  const controls=journal?(have(m.id)?btn('enhance','Enhance','primary',!!g.fight):seen(m.id)?btn('adv:bond:'+m.id,'Win to recruit','primary'):''):
+    btn('potion',pic('potion')+'Potion × '+s.potions,'',!s.potions||m.hp===vals.hp||!!g.fight)+btn('enhance','Enhance','primary',!!g.fight)+btn('backTeam','Team')
   const note=have(m.id)?`Lv. ${m.level} · ${m.xp} / ${xpNeeded(m)} XP`:habitat||'Find in the wild'
   const detail=page===0?`<p>${a.description}</p>
     <dl class="albumStats">${Object.entries(vals).map(([k,v])=>`<div><dt>${k==='hp'?'HP':k}</dt><dd>${k==='hp'?m.hp+'/':''}${v}${['critical','dodge'].includes(k)?'%':''}</dd></div>`).join('')}</dl>
-    <small>${evolved(m)?'Evolved from '+a.name:'Evolves into '+a.evolution+' at Lv. 4'}${travelSkill(m)?' · '+travelSkill(m):''}</small>
+    <small>${evolved(m)?'Evolved from '+a.name:'Evolves into '+a.evolution+' at Lv. 4'}${pathOf(m)?' · '+pathOf(m)+' ascension':evolved(m)?' · Ascend at Lv. 12':''}</small>
     ${m.crowned?'<small>Event crown · +5% attack</small>':''}`:
     page===1?`<div class="albumMoves">${movesFor(m.id).map((move,i)=>`<div>
       ${pic('skill'+m.id+'-'+i)}<strong>${move.name}</strong><small>${i?move.cooldown+'s cooldown':'Basic attack'}</small>
@@ -156,7 +166,7 @@ function creaturePanel(g:Game,page:number){
       <small>Lv. ${a.level}${m.level>=a.level?' ✓':''}</small><span>${a.description}</span></div>`).join('')}</div>
       <small>Every third attack · Strongest first</small>`
   return `${collection}<div class="albumStrip">${choices}</div><div class="albumPage">
-    <div class="albumPortrait">${portrait}<div class="albumMeta">${journal?'<b>'+state(m.id)+'</b>':''}${note}</div>
+    <div class="albumPortrait">${portrait}<div class="albumMeta">${journal?'<b>'+state(m.id)+'</b>':'<b style="color:'+rarityColors[rank]+'">'+rarityNames[rank]+'</b>'}${note}</div>
       ${controls?actions(controls):''}</div>
     <div class="albumInfo"><div class="albumTabs">${tabs}</div>${detail}</div>
   </div>`
@@ -190,7 +200,13 @@ function drawIcons(el:HTMLElement,g:Game){
   for(const node of el.querySelectorAll<HTMLElement>('[data-pic]')){
     const name=node.dataset.pic!
     let a:HTMLCanvasElement
-    if(name.startsWith('npc'))a=portrait(-1,false,keepers[+name.slice(3)].character)
+    if(name.startsWith('buddy')){
+      const art=petIcon(Number(name.slice(5)))
+      a=document.createElement('canvas');a.width=art.width;a.height=art.height
+      a.getContext('2d')!.drawImage(art,0,0)
+    }
+    else if(name.startsWith('steed'))a=mountPreview(Number(name.slice(5)))
+    else if(name.startsWith('npc'))a=portrait(-1,false,keepers[+name.slice(3)].character)
     else if(name.startsWith('talent'))a=talentArt(+name.slice(6),g.save.character.job)
     else if(name.startsWith('magic')){
       const [slot,tier]=name.slice(5).split('-').map(Number)
@@ -296,12 +312,14 @@ export class UI{
   private swapping=false
   private albumPage=0
   private talents=new TalentMenu()
+  private collection=new CollectionMenu()
   private mini:Minimap
   private showing:Game['fight']=null
   private updates:((game:Game)=>void)[]=[]
   constructor(public g:Game,public r:Renderer){
     this.mini=new Minimap(g)
     g.render=()=>this.draw()
+    g.onLevels=gains=>queueMicrotask(()=>showLevels(g,gains))
     g.notify=text=>{
       clearTimeout(this.timer);this.toast.textContent=text;this.toast.classList.add('visible')
       this.timer=window.setTimeout(()=>this.toast.classList.remove('visible'),2800)
@@ -347,6 +365,7 @@ export class UI{
     const previous=this.modal.dataset.pane
     if(g.pane!=='party')this.swapping=false
     if(g.pane!==previous)this.albumPage=0
+    if((g.pane==='enhance'||g.pane==='retinue')&&g.pane!==previous)this.collection.open(g)
     if(g.pane==='profile'&&previous!=='profile')this.talents.open(g)
     this.modal.dataset.pane=g.pane
     this.hud.inert=!!g.pane
@@ -360,12 +379,13 @@ export class UI{
     if(g.pane){
       if(!this.modal.childElementCount)this.toast.classList.remove('visible')
       this.modal.className='show'
-      if(g.pane==='equipment'||g.pane==='shop'){
-        mountGear(this.modal,g,g.pane)
+      if(g.pane==='auras'){mountAuras(this.modal,g);return}
+      if(g.pane==='equipment'||g.pane==='shop'||g.pane==='bag'){
+        mountGear(this.modal,g,g.pane==='bag'?'equipment':g.pane)
         return
       }
       const stripOffset=previous===g.pane?this.modal.querySelector('.albumStrip')?.scrollLeft:undefined
-      const offers=this.modal.querySelector('.petOffers')?.scrollTop
+      const offers=this.modal.querySelector('.petOffers,.donors')?.scrollTop
       const scroll=previous===g.pane?this.modal.firstElementChild?.scrollTop:0
       this.modal.innerHTML=g.pane==='coast'?coastPanel(g):['archive','quests','chapter'].includes(g.pane)?
         questPanel(g,g.pane==='archive',g.pane==='chapter'?this.chapter:undefined):this.panel()
@@ -383,7 +403,7 @@ export class UI{
             strip.scrollLeft=x+(selected.offsetWidth-strip.clientWidth)/2
         }
       }
-      const pets=this.modal.querySelector('.petOffers')
+      const pets=this.modal.querySelector('.petOffers,.donors')
       if(pets&&offers)pets.scrollTop=offers
       if(scroll)this.modal.firstElementChild!.scrollTop=scroll
       if(g.pane==='map')this.map()
@@ -436,7 +456,7 @@ export class UI{
     if(g.flight){
       this.hud.className='airborne'
       this.hud.innerHTML=`<div role="status" class="passage">
-        <small>${nameOf(g.flight.mount)} &nbsp;·&nbsp; ${travelSkill(g.flight.mount)}</small>
+        <small>${g.flight.mount.name} &nbsp;·&nbsp; ${g.flight.mount.skill}</small>
         <strong>${g.flight.destination}</strong><div><i></i></div></div>`
       return
     }
@@ -526,9 +546,10 @@ export class UI{
     if(journey)return journey
     let heading='',body=''
     const close='<button type="button" class="close" aria-label="Close" data-do="close">×</button>'
-    const coins=pic('coin')+s.coins
     const here=g.hero.y>1215?17:regionScene[g.area]
     switch(g.pane){
+      case 'enhance':return this.collection.growth(g,here??11)
+      case 'retinue':return this.collection.retinue(g)
       case 'profile':return this.talents.panel(g,here??11)
       case 'guide':
         heading='Field notes'
@@ -537,14 +558,6 @@ export class UI{
       case 'spells':heading='Keeper spells';body=`${loadout(g)}
         <p>Tap a spell to equip or remove it. Your keeper casts automatically. Link catches your target at 30% HP.</p>
         ${actions(btn('guide','Field notes')+btn('close','Done','primary'))}`;break
-      case 'bag':{
-        heading='Backpack'
-        body=`<div class="item">${pic('potion')}<div><strong>Berry potion × ${s.potions}</strong><p>Fully heals one companion.</p></div>
-          ${g.starter?'':btn('party','Use','primary',!s.potions)}</div>
-          <div class="bagMenu">${btn('equipment',pic('equipment')+'Equipment')+btn('spells',pic('link')+'Auto spells')+
-          (g.starter?'':btn('quests',pic('scroll')+'Quest log')+btn('walkMarket',pic('market')+'Go to market'))}</div>`
-        break
-      }
       case 'inn':
         heading='Rest by the fire'
         body=scenic(g.area===5?16:0,'')+
@@ -586,12 +599,13 @@ export class UI{
       case 'win':case 'lose':return outcomePanel(g)
     }
     const art=headingIcon[g.pane]
-    const balance=g.pane==='bag'?`<span class="bagCoins">${coins}</span>`:''
-    return `<section class="panel frame ${g.pane==='companion'||g.pane==='journal'?'bestiary':''}" role="dialog" aria-modal="true" aria-label="${heading}">${close}<h2${art?' class="fieldTitle"':''}>${art?pic(art):''}${heading}${balance}</h2>${body}</section>`
+    return `<section class="panel frame ${g.pane==='companion'||g.pane==='journal'?'bestiary':''}" role="dialog" aria-modal="true" aria-label="${heading}">${close}<h2${art?' class="fieldTitle"':''}>${art?pic(art):''}${heading}</h2>${body}</section>`
   }
   close(){
     if(this.g.pane==='creation')return
     if(this.g.pane==='updates')return this.g.paneTo('settings')
+    if(this.g.pane==='enhance')return this.g.paneTo('companion')
+    if(this.g.pane==='retinue')return this.g.paneTo('bag')
     if(this.g.pane==='companion')return this.g.paneTo('party')
     if(this.swapping){this.swapping=false;return this.draw()}
     this.g.sound.play('tap')
@@ -614,6 +628,7 @@ export class UI{
       return
     }
     if(action==='close')return this.close()
+    if(action.startsWith('collect:'))return this.collection.action(g,action.slice(8))
     if(g.pane==='profile'&&this.talents.action(g,action))return
     if(action.startsWith('adv:'))return journeyAction(g,action)
     if(action==='arena'&&g.starter)return
@@ -652,6 +667,14 @@ export class UI{
       return g.paneTo('party')
     }
     if(/^album[0-2]$/.test(action)){this.albumPage=i;return this.draw()}
+    if(action==='enhance'&&!g.fight&&!g.starter){
+      if(g.pane==='journal'){
+        const index=g.party.findIndex(m=>m.id===g.detail)
+        if(index<0)return
+        g.detail=index
+      }
+      return g.paneTo('enhance')
+    }
     if(action==='backTeam')return g.paneTo('party')
     if(g.pane==='party'){
       if(action==='companion')return g.paneTo('companion')

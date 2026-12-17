@@ -1,7 +1,9 @@
-import {Rig,motion,maxBones,type State,type Motion,type Transition} from './rig'
+import {Rig,motion,maxBones,type Ascension,type State,type Motion,type Transition} from './rig'
 import {palette,meshVertex,meshFragment,screenVertex,resolveFragment} from './ink'
 
 export interface Look {
+  ascension?:Ascension
+  skin?:number
   travel?:Motion['travel']
   grounded?:boolean
   pitch?:number

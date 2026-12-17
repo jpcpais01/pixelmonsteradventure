@@ -1,4 +1,4 @@
-import type {Mon} from './combat'
+import type {Mount} from './mounts'
 import type {Point,World} from './world'
 
 const {sin,cos,hypot,PI}=Math
@@ -62,7 +62,7 @@ export class Flight{
   readonly depart:number
   readonly settle:number
   readonly trail?:Trail
-  constructor(from:Point,readonly end:Point,readonly target:Point,readonly mount:Mon,readonly destination:string,readonly waypoint=false,path?:Point[]){
+  constructor(from:Point,readonly end:Point,readonly target:Point,readonly mount:Mount,readonly destination:string,readonly waypoint=false,path?:Point[]){
     this.start={x:from.x,y:from.y}
     if(path)this.trail=new Trail([this.start,...path])
     this.dx=end.x-from.x;this.dy=end.y-from.y

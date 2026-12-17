@@ -1,3 +1,4 @@
+import {dye} from './ascend'
 import {forgeheart,ashveil,mosshelm} from './guardians'
 import {relics} from './relics'
 import {kilnox,flitash,glasscoil,brinicle,sootling} from './volcanic'
@@ -6,7 +7,7 @@ import type {Character} from '../progression'
 import type {Gear} from '../gear'
 import {outfitKey} from '../wornGear'
 import {appearanceKey} from '../characterArt'
-import {Rig,Transition,type Motion} from './rig'
+import {Rig,Transition,type Ascension,type Motion} from './rig'
 import {Studio,upload,type Look,type Model,type Instance} from './studio'
 import {keeper} from './keeper'
 import {gale,aster,mount} from './birds'
@@ -20,8 +21,9 @@ const creatures=[
   ...[19,20,21].map(id=>(r:Rig,evo:boolean)=>relics(r,id,evo))
 ]
 
-export function buildModel(id:number,evo:boolean,wings=false,c?:Character,gear?:Gear){
-  const rig=new Rig()
+export function buildModel(id:number,evo:boolean,wings=false,c?:Character,gear?:Gear,ascension?:Ascension,skin=0){
+  const rig=new Rig(wings||id<0?undefined:ascension)
+  if(rig.ascension)evo=true
   const carrier=id===9?hart:mount
   if(id<0)rig.pose=keeper(rig,c,gear)
   else if(wings&&c){
@@ -41,7 +43,8 @@ export function buildModel(id:number,evo:boolean,wings=false,c?:Character,gear?:
       }
     })
     rig.pose=m=>{flap(m);ride({...m,state:'ride'})}
-  }else rig.pose=wings?carrier(rig,evo):creatures[id](rig,evo)
+  }else rig.pose=wings?carrier(rig,evo,()=>{}):creatures[id](rig,evo)
+  if(!wings&&id>=0&&(skin||ascension))dye(rig,skin)
   return rig
 }
 export class Cast {
@@ -50,12 +53,12 @@ export class Cast {
   batch:Instance[]=[]
   private transitions=new WeakMap<object,{rig:Rig,blend:Transition}>()
   instance(look:Look,c?:Character,gear?:Gear){
-    const {id,evo,state}=look
+    const {id,evo,state,ascension,skin=0}=look
     const wings=state==='wings'
-    const key=[id,+evo,+wings,c?appearanceKey(c):0,gear?outfitKey(gear):0].join('/')
+    const key=[id,+evo,+wings,ascension,skin,c?appearanceKey(c):0,gear?outfitKey(gear):0].join('/')
     let model=this.models.get(key)
     if(!model){
-      model=upload(this.studio.gl,buildModel(id,evo,wings,c?{...c}:undefined,gear))
+      model=upload(this.studio.gl,buildModel(id,evo,wings,c?{...c}:undefined,gear,ascension,skin))
       if(this.models.size>=creatures.length*2+4){
         const [old,asset]=this.models.entries().next().value!
         asset.dispose()

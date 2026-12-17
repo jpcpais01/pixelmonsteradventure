@@ -1,3 +1,4 @@
+import {ascend} from './ascend'
 import type {Bone,Motion,Rig,V} from './rig'
 
 const {sin,cos,PI,max,min,acos,atan2,hypot}=Math
@@ -24,6 +25,7 @@ function star(b:Bone,x:number,y:number,z:number,r:number){
 // the same swing one joint at a time, then stream back during travel.
 function bellume(r:Rig,evo:boolean){
   const b=r.root.joint(0,23,0)
+  ascend(r,19,b)
   b.loft(china,'y',[
     [0,-8,0,12,12,brass],[0,-6.8,0,12.1,12.1,iris],[0,-5,0,10.6,10.6,brass],
     [0,-4,0,10.1,10.1],[0,-1,0,8.9,8.9],[0,4,0,8.2,8.2],
@@ -102,6 +104,7 @@ function bellume(r:Rig,evo:boolean){
 // Copper spokes always cross the gap between the hub and the rim.
 function voltgear(r:Rig,evo:boolean){
   const b=r.root.joint(0,22,0),wheel=b.joint(0,0,0),core=b.joint(0,0,0)
+  ascend(r,20,b,wheel)
   wheel.hoop(steel,0,0,0,13.55,3.04,16)
   wheel.hoop(brass,0,0,2.61,13.72,.92,16)
   wheel.hoop(brass,0,0,-2.61,13.72,.92,16)
@@ -181,6 +184,7 @@ function tideglass(r:Rig,evo:boolean){
   b.gem(mirror,0,6,6.25,4.78,5,2.1)
   b.gem(pearl,0,6,7.99,2.36,3.54,1.08)
   const head=b.joint(0,14,2)
+  ascend(r,21,b,head)
   head.loft(mirror,'y',[[0,-4,1,6,5],[0,1.6,1,7.33,6.5,aqua],[0,6,0,6.87,6,mirror],
     [0,10,-2,4.75,4.58],[0,13,-3,0,0]],6,true)
   head.loft(navy,'z',[[0,2,3,6.6,4.8],[0,2.34,6,5.64,4.31],[0,2.5,7.42,4,2.86]],6,true)

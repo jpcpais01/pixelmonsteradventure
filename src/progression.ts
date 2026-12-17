@@ -127,8 +127,7 @@ export type KeeperBonuses = {
 // damage or allowing an attack interval shorter than its animation.
 const curve = (value: number) => value / (value + 180)
 
-export function bonuses(job: number, xp: number, gearPower: number, talents:readonly number[]=[]): KeeperBonuses {
-  const s = keeperStats(job, xp, gearPower, talents)
+export function bonuses(job: number, xp: number, gearPower: number, talents:readonly number[]=[], s=keeperStats(job,xp,gearPower,talents)): KeeperBonuses {
   const level = levelOf(xp)
   const totals: KeeperBonuses = {
     damage: 1 + .38 * curve(s.power),

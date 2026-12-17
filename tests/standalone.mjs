@@ -45,7 +45,7 @@ try{
     window.victory=(long=false)=>{
       g.team=long?[0,1,2]:[0]
       g.battleRewards={fighterXP:50,keeperXP:100,coins:10}
-      g.recruit=1;g.captureLog=['Gale recruited · Travel unlocked']
+      g.recruit=1;g.captureLog=['Gale recruited']
       g.result='Keeper Lv. 2\nQuest complete · The Silent Bell'
       if(long)g.result+='\nLevel up!'.repeat(12)
       g.paneTo('win')

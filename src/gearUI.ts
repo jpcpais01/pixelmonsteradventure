@@ -2,9 +2,10 @@ import {localPoint} from './display'
 import type {Game} from './game'
 import {icon} from './icons'
 import {sprite} from './sprites'
-import {gearIcon,marketIcon} from './gearArt'
-import {jobs,keeperStats,type KeeperStats} from './progression'
-import {type GearItem,buyPotion,dailyStock,equipBest,gearPower,itemName,itemPower,marketDay,maxRank,owned,potionCost,purchase,qualities,slots,upgrade,upgradeCost} from './gear'
+import {gearIcon,marketIcon,scrollIcon} from './gearArt'
+import type {KeeperStats} from './progression'
+import {backpack} from './backpack'
+import {type GearItem,buyPotion,dailyStock,gearPower,itemName,itemPower,marketDay,owned,potionCost,purchase,qualities,slots} from './gear'
 import './gear.css'
 import {canvas,random,rect,line,oval,glow} from './pixels'
 
@@ -89,10 +90,8 @@ const filigree=`<svg aria-hidden="true" class="g-corner" viewBox="0 0 42 42" fil
 const image=(name:string|number,tier=0)=>`<i aria-hidden="true" data-art="${name}" data-tier="${tier}"></i>`
 const money=(n:number)=>`<span class="g-cost">${image('coin')}${n}</span>`
 const action=(key:string,label:string,cl='',off=false)=>`<button data-gear="${key}" class="${cl}" ${off?'disabled':''}>${label}</button>`
-const options=(id:number,items:GearItem[])=>items.map((item,k)=>({item,k})).filter(({item})=>item.slot===id).sort((a,b)=>a.item.tier-b.item.tier)
 const grades=(tier?:number)=>tier===undefined?'':`g-tier${tier}`
 const quality=(i:GearItem)=>qualities[i.tier]+(i.rank?' +'+i.rank:'')
-const bestFor=(items:GearItem[],slot:number)=>options(slot,items).sort((a,b)=>itemPower(b.item)-itemPower(a.item))[0]?.k??-1
 const labels: (keyof KeeperStats)[]=['power','stamina','agility','defense']
 
 const hanger=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
@@ -102,12 +101,12 @@ const itemView=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
 
 /** Previewing a market offer must never buy it, and trying on an owned
  * piece must never modify the live outfit. Only the slot shown changes. */
-function tryOn(root:HTMLElement,display:HTMLElement,g:Game,piece:GearItem){
+function tryOn(root:HTMLElement,display:HTMLElement,g:Game,piece?:GearItem){
   const {gear,character}=g.save
-  const outfit={items:[...gear.items,piece],equipped:gear.equipped.slice()}
-  outfit.equipped[piece.slot]=gear.items.length
+  const outfit=piece?{items:[...gear.items,piece],equipped:gear.equipped.slice()}:gear
+  if(piece)outfit.equipped[piece.slot]=gear.items.length
   // Start a little off axis to show depth. Capes are best seen from behind.
-  let step=Number(root.dataset.turn??(piece.slot===6||piece.slot===0?10:3))
+  let step=Number(root.dataset.turn??(piece?.slot===6||piece?.slot===0?10:3))
   const p=canvas(208,158)
   const model=p.canvas
   model.className='g-model'
@@ -174,6 +173,19 @@ function tryOn(root:HTMLElement,display:HTMLElement,g:Game,piece:GearItem){
     turn(start-(localPoint(e).x-origin)/14)
   }
 }
+function paintGear(root:HTMLElement,job:number){
+  for(const node of root.querySelectorAll<HTMLElement>('.g-display,.packScene')){
+    const art=canvas(208,104)
+    art.canvas.setAttribute('aria-hidden','true')
+    art.drawImage(stage(),0,0)
+    node.prepend(art.canvas)
+  }
+  for(const node of root.querySelectorAll<HTMLElement>('[data-art]')){
+    const name=node.dataset.art!
+    node.append(name==='market'?marketIcon():name==='scroll'?scrollIcon():Number.isNaN(+name)?icon(name):gearIcon(job,+name,+node.dataset.tier!))
+  }
+}
+
 function refreshAtMidnight(modal:HTMLElement,g:Game,root:HTMLElement){
   let timer:number
   const schedule=()=>{
@@ -196,8 +208,6 @@ function refreshAtMidnight(modal:HTMLElement,g:Game,root:HTMLElement){
 // reopening a market starts on an affordable upgrade when one is available.
 export function mountGear(modal:HTMLElement,g:Game,mode:'equipment'|'shop'){
   const shop=mode==='shop',s=g.save,{job}=s.character,{gear}=s,{items,equipped}=gear
-  const day=marketDay(),stock=dailyStock(day)
-  const power=gearPower(gear),current=keeperStats(job,s.xp,power,s.talents)
   const existing=modal.querySelector<HTMLElement>('.gear-window[data-mode="'+mode+'"]')
   const root=existing??document.createElement('section')
   if(!existing){
@@ -209,25 +219,31 @@ export function mountGear(modal:HTMLElement,g:Game,mode:'equipment'|'shop'){
     modal.replaceChildren(root)
     if(shop)refreshAtMidnight(modal,g,root)
   }
+  if(!shop){
+    root.classList.add('backpack')
+    const preview=backpack(root,g,()=>mountGear(modal,g,mode))
+    paintGear(root,job)
+    tryOn(root,root.querySelector<HTMLElement>('.packScene')!,g,preview)
+    return
+  }
+  const day=marketDay(),stock=dailyStock(day)
+  const power=gearPower(gear),current=g.keeperStats(power)
   const equippedPower=(slot:number)=>itemPower(items[equipped[slot]])
   const isOwned=(i:GearItem)=>owned(gear,i.slot,i.tier)>=0
   const suggested=stock.filter(i=>!isOwned(i)&&i.price<=s.coins&&itemPower(i)>equippedPower(i.slot)).sort((a,b)=>b.price-a.price)[0]
-  const slot=Number(root.dataset.slot??(shop?suggested?.slot??0:0))
-  const preview=shop&&root.dataset.preview==='1'
+  const slot=Number(root.dataset.slot??suggested?.slot??0)
+  const preview=root.dataset.preview==='1'
   const fitting=root.dataset.fitting==='1'
-  const potion=shop&&slot===8
+  const potion=slot===8
   const offer=stock[slot]
-  const variants=options(slot,items)
   const worn=equipped[slot]
-  const pick=Number(root.dataset.pick??(worn>=0?worn:bestFor(items,slot)))
-  const selected=shop?owned(gear,slot,offer?.tier):pick
+  const selected=owned(gear,slot,offer?.tier)
   const piece=items[selected]??offer
   const hasItem=selected>=0&&!!items[selected]
   const active=hasItem&&selected===worn
   const equipDelta=itemPower(piece)-equippedPower(slot)
-  const canImprove=items.some(i=>itemPower(i)>equippedPower(i.slot))
   const details=(delta:number)=>{
-    const after=keeperStats(job,s.xp,power+delta,s.talents)
+    const after=g.keeperStats(power+delta)
     return `<div class="g-stats">${labels.map(k=>{
       const n=after[k]-current[k]
       return `<div>${k}<b>${current[k]}${n?`<em class="${n<0?'minus':''}">${n>0?'+':''}${n}</em>`:''}</b></div>`
@@ -239,50 +255,32 @@ export function mountGear(modal:HTMLElement,g:Game,mode:'equipment'|'shop'){
       <div class="g-display">${image('potion')}</div><small>Consumable · ${s.potions} held</small><h3>Berry potion</h3>
       <p>Fully restores one companion’s health. Use it outside battle from your backpack.</p>
       ${action('potion','Buy potion '+money(potionCost),'primary',s.coins<potionCost)}</aside>`
-    if(!shop&&!hasItem)return `<aside class="g-inspect">
-      <div class="g-display g-empty">${image(slot)}</div><small>Empty slot</small><h3>${slots[slot]}</h3>
-      <p>Complete quests or visit Willow Market in town to find equipment for this slot.</p>
-      ${details(0)}</aside>`
-    const next=active&&piece.rank<maxRank&&!shop
-    const caption=next?'After upgrade':active?'Equipped':equipDelta?'When equipped':'Same stats'
-    const cost=upgradeCost(piece)
-    const costHint=shop&&!hasItem?offer.price:!shop&&piece.rank<maxRank?cost:0
+    const caption=active?'Equipped':equipDelta?'When equipped':'Same stats'
+    const costHint=hasItem?0:offer.price
     return `<aside class="g-inspect g-wearable ${grades(piece.tier)} ${fitting?'g-fitting':''}">
       <div class="g-display">${fitting?'':image(slot,piece.tier)}</div>
       <small>${quality(piece)} · ${itemPower(piece)} gear power</small>
       <h3>${itemName(job,slot,piece.tier)}</h3>
       ${action('tryOn',fitting?itemView+'Item view':hanger+'Try on','g-toggle')}
       <div class="g-predict">${caption}</div>
-      ${details(next?3:active?0:equipDelta)}
+      ${details(equipDelta)}
       <div class="g-actions">
-      ${shop&&!hasItem?action('buy','Buy '+money(offer.price),'primary',s.coins<offer.price):
-        shop&&active?'<span class="g-owned">Equipped</span>':action(active?'remove':'equip',active?'Unequip':'Equip',active?'g-sub':'primary')}
-      ${shop?'':piece.rank<maxRank?action('upgrade','Upgrade +3 '+money(cost),active?'primary':'g-sub',s.coins<cost):'<span class="g-owned">Fully upgraded</span>'}
+      ${!hasItem?action('buy','Buy '+money(offer.price),'primary',s.coins<offer.price):
+        active?'<span class="g-owned">Equipped</span>':action('equip','Equip','primary')}
       </div>
       ${s.coins<costHint?`<div class="g-short">Need ${costHint-s.coins} more coins</div>`:''}
     </aside>`
   }
   function card(name:string,id:number){
-    const equippedItem=items[equipped[id]],candidate=items[bestFor(items,id)]
-    const item=shop?stock[id]:equippedItem??candidate
-    const empty=!shop&&!equippedItem
-    const gain=!shop&&itemPower(candidate)>equippedPower(id)
-    const text=shop?(isOwned(stock[id])?'Owned':money(stock[id].price)):empty?(candidate?'In bag':'Empty'):quality(item)
-    return `<button class="g-card ${grades(item?.tier)} ${empty?'g-empty':''}" data-gear="slot${id}" aria-pressed="${slot===id}">
-      <span>${name}</span>${image(id,item?.tier)}<small>${text}</small>
-      ${gain?'<b aria-label="Upgrade available"></b>':''}</button>`
+    const item=stock[id]
+    return `<button class="g-card ${grades(item.tier)}" data-gear="slot${id}" aria-pressed="${slot===id}">
+      <span>${name}</span>${image(id,item.tier)}<small>${isOwned(item)?'Owned':money(item.price)}</small></button>`
   }
   function selection(){
     return `<div class="g-pick">
-      <div class="g-headline">${shop?'Daily selection':jobs[job]+' · Lv. '+g.level}
-        ${shop?'<small>Refreshes at 00:00 UTC</small>':'<small>'+power+' gear power</small>'}</div>
+      <div class="g-headline">Daily selection<small>Refreshes at 00:00 UTC</small></div>
       <div class="g-grid">${slots.map(card).join('')}</div>
-      ${shop?`<button class="g-potion" data-gear="slot8" aria-pressed="${potion}">${image('potion')} Berry potion <small>${s.potions} held</small> ${money(potionCost)}</button>`:
-        `<div class="g-headline">${slots[slot]} in bag ${action('best','Equip best','g-sub',!canImprove)}</div>
-        <div class="g-variants">${variants.map(({item,k})=>
-          `<button class="${grades(item.tier)}" data-gear="pick${k}" aria-pressed="${k===selected}" aria-label="${itemName(job,slot,item.tier)}">
-            ${image(slot,item.tier)}<span>${quality(item)}<small>${k===worn?'Worn':itemPower(item)+' power'}</small></span></button>`
-        ).join('')||'<span>No items in this slot yet.</span>'}</div>`}
+      <button class="g-potion" data-gear="slot8" aria-pressed="${potion}">${image('potion')} Berry potion <small>${s.potions} held</small> ${money(potionCost)}</button>
     </div>`
   }
   function showcase(){
@@ -293,20 +291,11 @@ export function mountGear(modal:HTMLElement,g:Game,mode:'equipment'|'shop'){
       <small>USD ${['3.99','2.99','1.99'][i]}</small></div>`).join('')}</div>
       <p>Real-money previews only. These items are unavailable for purchase and have no effect on stats.</p></div>`
   }
-  root.innerHTML=`<div class="g-edges" aria-hidden="true">${filigree.repeat(4)}</div><header>${image(shop?'market':'bag')}<h2 id="gear-title">${shop?'Willow Market':'Equipment'}</h2>${money(s.coins)}
+  root.innerHTML=`<div class="g-edges" aria-hidden="true">${filigree.repeat(4)}</div><header>${image('market')}<h2 id="gear-title">Willow Market</h2>${money(s.coins)}
     <button class="g-close" aria-label="Close" data-gear="close">×</button></header>
-    ${shop?`<nav>${action('stock','Daily',preview?'':'on')}${g.starter?'':action('magic','Magic')+action('pets','Pets')}${action('preview','Preview',preview?'on':'')}</nav>`:''}
+    <nav>${action('stock','Daily',preview?'':'on')}${g.starter?'':action('magic','Magic')+action('pets','Creatures')}${action('preview','Preview',preview?'on':'')}</nav>
     ${preview?showcase():`<div class="g-body">${selection()}${detail()}</div>`}`
-  for(const node of root.querySelectorAll<HTMLElement>('.g-display')){
-    const art=canvas(208,104)
-    art.canvas.setAttribute('aria-hidden','true')
-    art.drawImage(stage(),0,0)
-    node.prepend(art.canvas)
-  }
-  for(const node of root.querySelectorAll<HTMLElement>('[data-art]')){
-    const name=node.dataset.art!
-    node.append(name==='market'?marketIcon():Number.isNaN(+name)?icon(name):gearIcon(job,+name,+node.dataset.tier!))
-  }
+  paintGear(root,job)
   root.onkeydown=null
   const modelStage=root.querySelector<HTMLElement>('.g-fitting .g-display')
   if(modelStage)tryOn(root,modelStage,g,piece)
@@ -324,31 +313,22 @@ export function mountGear(modal:HTMLElement,g:Game,mode:'equipment'|'shop'){
     }else if(key==='stock'||key==='preview')root.dataset.preview=key==='preview'?'1':'0'
     else if(key.startsWith('slot')){
       root.dataset.slot=key.slice(4)
-      delete root.dataset.pick
-    }else if(key.startsWith('pick'))root.dataset.pick=key.slice(4)
-    else if(key==='best'){
-      equipBest(gear)
-      delete root.dataset.pick
-      changed=true
-      notice='Best equipment applied'
     }else if(key==='potion'&&potion)changed=buyPotion(s)
-    else if(key==='buy'&&offer&&shop){
+    else if(key==='buy'&&offer){
       if(day!==marketDay())notice='The market has refreshed'
       else if(purchase(s,offer)){
         root.dataset.slot=String(slot)
         changed=true
         notice=itemName(job,slot,offer.tier)+' added to your bag'
       }
-    }else if(key==='upgrade'&&hasItem)changed=upgrade(s,selected)
-    else if((key==='equip'||key==='remove')&&hasItem){
-      equipped[slot]=key==='equip'?selected:-1
+    }else if(key==='equip'&&hasItem){
+      equipped[slot]=selected
       root.dataset.slot=String(slot)
-      root.dataset.pick=String(selected)
       changed=true
     }
     const focus=e.detail===0||key==='tryOn'
     if(changed){
-      g.sound.play(key==='upgrade'?'xp':'pickup')
+      g.sound.play('pickup')
       g.persist()
       g.render()
     }else{

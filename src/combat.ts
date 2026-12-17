@@ -1,6 +1,10 @@
 import type {KeeperBonuses} from './progression'
 /** A save contains only this data. Battle positions and temporary effects never persist. */
-export type Mon = { id: number; level: number; xp: number; hp: number; crowned?: boolean }
+export type Mon = {
+  id: number; level: number; xp: number; hp: number; crowned?: boolean
+  baseLevel?: number; path?: Path; skin?: number
+}
+export type Path = 'Sun' | 'Moon'
 export type Stats = {
   hp: number
   attack: number
@@ -30,7 +34,7 @@ export const species = [
     reach: 138, strafe: 0.5, power: 1.38,
   },
   {
-    name: 'Gale', evolution: 'Zephyr', type: 'Air', move: 'Wind Shear', travel: 'Flight',
+    name: 'Gale', evolution: 'Zephyr', type: 'Air', move: 'Wind Shear',
     description: 'Keeps to the edge of a fight and drives enemies back with a gust.',
     base: { hp: 100, attack: 15, speed: 111, critical: 10, dodge: 9, defense: 14 },
     reach: 155, strafe: 0.4, power: 1.28,
@@ -66,8 +70,8 @@ export const species = [
     reach: 154, strafe: .4, power: 1.25,
   },
   {
-    name: 'Rillhart', evolution: 'Crownstride', type: 'Nature', move: 'Crown Rush', travel: 'Gallop',
-    description: 'A swift copper stag from the southern meadows. Carries a keeper along trails and over bridges.',
+    name: 'Rillhart', evolution: 'Crownstride', type: 'Nature', move: 'Crown Rush',
+    description: 'A swift copper stag from the southern meadows. Charges across the battlefield to drive enemies away from wounded allies.',
     base: { hp: 123, attack: 17, speed: 122, critical: 10, dodge: 8, defense: 19 },
     reach: 73, strafe: .28, power: 1.47,
   },
@@ -268,12 +272,15 @@ const kits = [
 ]
 export const movesFor = (id: number) => kits[id]
 
-export function travelSkill(m:Mon){
-  const kind=species[m.id]
-  return 'travel' in kind?kind.travel:undefined
-}
 export const evolved = (m: Mon) => m.level >= 4
-export const nameOf = (m: Mon) => (m.crowned?'✦ ':'')+(evolved(m) ? species[m.id].evolution : species[m.id].name)
+export const ascended = (m: Mon) => m.level >= 12
+// Existing saves and wild encounters get the same default without mutating
+// the stored party or requiring a bulk migration.
+export function pathOf(m:Mon):Path|undefined{
+  return ascended(m)?m.path==='Moon'?'Moon':'Sun':undefined
+}
+export const nameOf = (m: Mon) => (m.crowned?'✦ ':'')+(ascended(m)?'✧ ':'')+
+  (evolved(m) ? species[m.id].evolution : species[m.id].name)
 export const specialAttacks=[
   {level:20,name:'Pierce',description:'Strike one foe and expose it for 3s.',power:1.75,count:1,move:0},
   {level:40,name:'Twin arc',description:'Hit two foes and restore 8% HP.',power:1.6,count:2,move:1},
@@ -287,13 +294,14 @@ export function stats(m: Mon): Stats {
   const b = species[m.id].base
   const n = m.level - 1
   const form = evolved(m) ? 1 : 0
+  const path = pathOf(m)
   return {
-    hp: Math.round(b.hp * (1 + n * .12 + form * .18)),
-    attack: Math.round(b.attack * (1 + n * .135 + form * .2) * (m.crowned?1.05:1)),
-    speed: b.speed + Math.min(n, 20) + form * 6,
-    critical: b.critical + Math.min(Math.floor(n / 2), 10) + form * 2,
-    dodge: b.dodge + Math.min(Math.floor(n / 3), 8) + form,
-    defense: Math.round(b.defense * (1 + n * .06 + form * .13)),
+    hp: Math.round(b.hp * (1 + n * .12 + form * .18 + (path ? .18 : 0))),
+    attack: Math.round(b.attack * (1 + n * .135 + form * .2) * (m.crowned?1.05:1) * (path==='Sun'?1.08:1)),
+    speed: b.speed + Math.min(n, 20) + form * 6 + (path?4:0),
+    critical: b.critical + Math.min(Math.floor(n / 2), 10) + form * 2 + (path==='Sun'?4:0),
+    dodge: b.dodge + Math.min(Math.floor(n / 3), 8) + form + (path==='Moon'?4:0),
+    defense: Math.round(b.defense * (1 + n * .06 + form * .13) * (path==='Moon'?1.12:1)),
   }
 }
 
@@ -303,14 +311,27 @@ export function makeMon(id: number, level = 1): Mon {
   return m
 }
 
+// Sum of 90, 100, … through the previous level. Invert that same
+// progression for fusion so transferring a long campaign takes constant time.
+export const xpAtLevel = (level:number) => (level-1)*(80+5*level)
+export const totalXP = (m:Mon) => xpAtLevel(m.level)+m.xp
+
 export function awardXP(m: Mon, amount: number) {
-  m.xp += amount
-  while (m.xp >= xpNeeded(m)) {
-    const before = stats(m).hp
-    m.xp -= xpNeeded(m)
-    m.level++
-    if (m.hp > 0) m.hp += stats(m).hp - before
+  const total=totalXP(m)+amount
+  if(!Number.isSafeInteger(amount)||amount<=0||!Number.isSafeInteger(total))return
+  if(m.xp+amount<xpNeeded(m)){
+    m.xp+=amount
+    return
   }
+  const before=stats(m).hp
+  // n = completed levels. XP = 5n² + 85n. Check the boundary as the
+  // square root may round up by one ULP on very large valid save values.
+  let level=1+Math.floor(Math.sqrt(72.25+total/5)-8.5)
+  if(xpAtLevel(level)>total)level--
+  else if(xpAtLevel(level+1)<=total)level++
+  m.level=level
+  m.xp=total-xpAtLevel(level)
+  if(m.hp>0)m.hp+=stats(m).hp-before
 }
 
 type Point = { x: number; y: number }
@@ -368,6 +389,7 @@ type Unit = Fighter & {
   blocked: number
   lastStand?: boolean
   secondWind?: boolean
+  pathUsed?: boolean
   reserved: number
   lock: number
   rush?: { target: Unit; start: Point; launch: number; landing: number }
@@ -581,6 +603,17 @@ export class Battle {
         if (u.mon.hp > 0) this.act(u)
       }
     }
+  }
+
+  // The pet has already completed its windup and projectile flight. Reuse
+  // normal hit, guard, capture floor and knockout handling on contact.
+  petStrike(target:Fighter,factor:number){
+    if(this.result||!Number.isFinite(factor)||factor<=0)return 0
+    const source=this.units.find(u=>!u.side&&u.mon.hp)
+    const foe=this.units.find(u=>u===target&&u.side&&u.mon.hp)
+    if(!source||!foe)return 0
+    const power=source.attributes.attack*factor
+    return this.damage({source,target:foe,move:0,delay:0,bolt:false,power},foe,power)
   }
 
   spellCooldown(spell:string,base:number){
@@ -1132,7 +1165,7 @@ export class Battle {
       if (damage && move === 1) {
         target.rootTime = Math.max(1, target.rootTime)
         target.markTime = Math.max(3, target.markTime)
-      } else if (damage) target.markTime = 0
+      }
       return
     }
     if (id === 15) {
@@ -1301,6 +1334,18 @@ export class Battle {
     if(limit<=0)return 0
     const amount = Math.min(limit, Math.max(1, Math.round(reduced)))
     target.mon.hp -= amount
+    // Fracture consumes the prior mark, not a new one earned on this hit.
+    if(native&&source.mon.id===13&&move===2)target.markTime=0
+    // First successful ability only. The latch is on the combatant, so a
+    // split shot, splash or follow-up cannot pay the same bonus twice.
+    if(move&&!source.pathUsed&&ascended(source.mon)){
+      source.pathUsed=true
+      if(pathOf(source.mon)==='Sun')target.markTime=Math.max(target.markTime,3)
+      else{
+        const ally=this.supportTarget(source,false)
+        this.restore(source,ally,ally.maxHP*.12,move)
+      }
+    }
     if(passives){
       if(bolt)target.rootTime=Math.max(target.rootTime,passives.boltRoot)
       if(bolt||critical)target.markTime=Math.max(target.markTime,bolt?passives.boltMark:passives.critMark)

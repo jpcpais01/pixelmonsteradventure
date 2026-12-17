@@ -27,7 +27,7 @@ const defaultView=()=>({zoom:1,left:0,top:0,wild:false,survey:true})
 const views=new WeakMap<Minimap,ReturnType<typeof defaultView>>()
 const unit=(p:Point)=>({x:(p.x+W)/mapWidth,y:(p.y+H)/mapHeight})
 const delta=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y)
-const shortNames:Record<string,string>={shop:'Market',magic:'Magic',pets:'Pets',inn:'Inn',guild:'Guild',journal:'Library'}
+const shortNames:Record<string,string>={shop:'Market',magic:'Magic',pets:'Creatures',inn:'Inn',guild:'Guild',journal:'Library'}
 const shops=storefronts.map(place=>({place,art:place.icon==='market'?marketIcon():icon(place.icon)}))
 
 export function mountAtlas(root:HTMLElement,mini:Minimap,g:Game){

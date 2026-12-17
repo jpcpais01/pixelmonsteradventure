@@ -1,3 +1,4 @@
+import type {Ascension} from './actors/rig'
 import {rasterPose} from './actors/software'
 import {ankle,runningBody,runningLeg,solveLeg,stride} from './runner'
 import {actorCast} from './actors/cast'
@@ -15,8 +16,8 @@ import {outfitKey,wornGear} from './wornGear'
  * steps. Reflect the seven oblique views for their western counterparts. */
 type Pose = 'ride' | 'wings' | 'crest' | 'idle' | 'walk' | 'attack' | 'hit'
 type Ramp = number[]
-const size = 224
-const originX = 112, originY = 144
+const size = 256
+const originX = 128, originY = 164
 interface Frame {
   canvas:HTMLCanvasElement
   left:number
@@ -115,10 +116,14 @@ function outline(data:Uint32Array,left:number,top:number,right:number,bottom:num
   for(let i=0;i<count;i++)data[outlinePixels[i]]=ink
 }
 
-function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:0|1|2|3=0,character?:Character,gear?:Gear):Frame {
+function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:0|1|2|3=0,character?:Character,gear?:Gear,ascension?:Ascension,skin=0,mounted=false):Frame {
   // putImageData copies the pixels into the frame, so all poses can reuse one buffer.
   const {image,data} = scratch ??= rasterBuffer()
   data.fill(0)
+  if(id>=11||ascension||skin||mounted){
+    const bounds=rasterPose(id,evo,d,pose,frame,skill,data,size,originX,originY,ascension,skin,mounted)
+    return cropFrame(image,bounds,pose==='hit',frame)
+  }
   let ox = originX, oy = originY
   function move(x:number,y:number) {ox=originX+Math.round(x*2); oy=originY+Math.round(y*2)}
   let left=size, top=size, right=0, bottom=0
@@ -2036,15 +2041,15 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
     arm(-1)
   }
 
-  if(id>=11){
-    const bounds=rasterPose(id,evo,d,pose,frame,skill,data,size,originX,originY)
-    left=bounds.left;right=bounds.right;top=bounds.top;bottom=bounds.bottom
-  }else if(id>=6){
+  if(id>=6){
     eastCreature(id,{x,y,d,dx,dy,evo,phase,frame,walking,idle,blink,hit,attack},
       {line,poly,oval,box,move,gem},{white,ink,black,cream,gold,crystal,plum,blue,tide,fur,red})
   }
 
-  if(id<11)outline(data,left,top,right,bottom)
+  outline(data,left,top,right,bottom)
+  return cropFrame(image,{left,top,right,bottom},hit,frame)
+}
+function cropFrame(image:ImageData,{left,top,right,bottom}:{left:number,top:number,right:number,bottom:number},hit:boolean,frame:number):Frame{
   const canvas=document.createElement('canvas')
   canvas.width=right-left+1
   canvas.height=bottom-top+1
@@ -2091,23 +2096,24 @@ function illuminated(image:Frame,tint:Tint){
   return c
 }
 
-export function sprite(ctx:CanvasRenderingContext2D,id:number,x:number,y:number,scale:number,angle:number,time:number,state:Pose,evolved=false,shadow=false,skill:0|1|2|3=0,character?:Character,gear?:Gear,tint?:Tint) {
+export function sprite(ctx:CanvasRenderingContext2D,id:number,x:number,y:number,scale:number,angle:number,time:number,state:Pose,evolved=false,shadow=false,skill:0|1|2|3=0,character?:Character,gear?:Gear,tint?:Tint,ascension?:Ascension,skin=0,mounted=false) {
   const cast=state==='crest'?null:actorCast()
-  if(!cast)return flatSprite(ctx,id,x,y,scale,angle,time,state,evolved,shadow,skill,character,gear,tint)
-  const actor=cast.instance({id,angle,time,state,evo:evolved,skill,tint},character,gear)
+  if(!cast)return flatSprite(ctx,id,x,y,scale,angle,time,state,evolved,shadow,skill,character,gear,tint,ascension,skin,mounted)
+  const actor=cast.instance({id,angle,time,state:mounted?'wings':state,evo:evolved,skill,tint,ascension,skin},character,gear)
   cast.studio.render([actor],shadow)
   cast.studio.draw(ctx,0,x,y,scale,shadow)
 }
 
 // Keep the original direction sheets available on WebGL 1 and on loss
 // of the GPU context. Articulated meshes use cached CPU frames on the same grid.
-export function flatSprite(ctx:CanvasRenderingContext2D,id:number,x:number,y:number,scale:number,angle:number,time:number,state:Pose,evolved=false,shadow=false,skill:0|1|2|3=0,character?:Character,gear?:Gear,tint?:Tint) {
+export function flatSprite(ctx:CanvasRenderingContext2D,id:number,x:number,y:number,scale:number,angle:number,time:number,state:Pose,evolved=false,shadow=false,skill:0|1|2|3=0,character?:Character,gear?:Gear,tint?:Tint,ascension?:Ascension,skin=0,mounted=false) {
   const turn=Math.round(angle*8/Math.PI)&15
   const side=((4-turn+24)&15)-8
   // A reflected mesh would reverse its handedness, highlights and gait
   // half way through a turn. Only the original hand-drawn sheets mirror.
-  const mirror=side<0&&id<11
-  const d=id<11?Math.abs(side):side&15
+  const mesh=id>=11||!!ascension||!!skin||mounted
+  const mirror=side<0&&!mesh
+  const d=!mesh?Math.abs(side):side&15
   let frame:number
   if(state==='wings')frame=Math.round(time*32)&31
   else if(state==='crest')frame=0
@@ -2119,7 +2125,7 @@ export function flatSprite(ctx:CanvasRenderingContext2D,id:number,x:number,y:num
   } else if(state==='walk'){
     // Mirroring swaps the left and right limbs. Offset a half-stride so a
     // planted foot stays planted as a walker turns through north or south.
-    frame=(Math.floor(time*16)+(side<0&&(id===-1||id===5)?8:0))&15
+    frame=(Math.floor(time*16)+(mirror&&(id===-1||id===5)?8:0))&15
   } else {
     // Match the battle wind-up and impact, then settle back before unlocking.
     const count=state==='attack'?16:8
@@ -2131,11 +2137,11 @@ export function flatSprite(ctx:CanvasRenderingContext2D,id:number,x:number,y:num
   const base=(variant*16+d)*512+codes[state]*32+frame+(state==='attack'?skill*64:0)
   // Equipment has 17 choices per slot including rank. Keep its exact code
   // separate from the body key to stay below JS integer precision limits.
-  const key=id===-1&&gear?base+':'+outfitKey(gear):base
+  const key=id===-1&&gear?base+':'+outfitKey(gear):ascension||skin||mounted?[base,ascension,skin,+mounted].join(':'):base
   let image=frames.get(key)
   if(!image){
     if(frames.size>=448)frames.delete(frames.keys().next().value!)
-    image=paint(id,d,frame,state,evolved,skill,character,gear)
+    image=paint(id,d,frame,state,evolved,skill,character,gear,ascension,skin,mounted)
   } else frames.delete(key)
   frames.set(key,image)
   let canvas=image.canvas

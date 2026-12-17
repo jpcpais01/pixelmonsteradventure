@@ -57,7 +57,7 @@ export function resolveTrial(g:Game,t:Trial,win:boolean,fighters:Fighter[]){
   const notes:string[]=[]
   let coins=0,xp=0,keeperXP=0
   const recruit=(m:Mon)=>{
-    g.recruit=g.party.length;g.party.push(m)
+    g.recruit=g.party.length;g.party.push({...m,baseLevel:m.level})
     a.seen|=1<<id
     g.captureLog.push(nameOf(m)+' recruited')
   }
@@ -72,6 +72,10 @@ export function resolveTrial(g:Game,t:Trial,win:boolean,fighters:Fighter[]){
     notes.push(boss.boss+' · '+score+' points · #'+reward.rank+' of 121',
       coins?'+'+coins+' coins · +'+reward.sigils+' sigils':'No change to daily prizes')
     if(win){
+      if(!g.mounts.some(m=>m.id===9)){
+        s.stable.push(9)
+        notes.push('Briarhorn unlocked · Ground mount')
+      }
       const m=g.party.find(m=>m.id===id)
       if(!m)recruit({...makeMon(id,4),crowned:true})
       else if(!m.crowned){m.crowned=true;notes.push(nameOf(m)+' earned the event crown!')}

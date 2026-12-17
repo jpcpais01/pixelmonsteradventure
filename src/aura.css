@@ -1,0 +1,54 @@
+#overlay .panel.auraWindow{width:min(866px,100%);text-align:left}
+.auraWindow .bagCoins canvas{width:24px}
+.auraSplit{display:grid;grid-template-columns:1fr 1.03fr;gap:24px}
+.auraLeft,.auraShelf{display:flex;flex-direction:column;min-width:0}
+.auraPreview{flex:1;position:relative;overflow:hidden;border-radius:8px;aspect-ratio:224/150}
+.auraPreview canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;image-rendering:pixelated}
+.auraIdentity h3{display:flex;align-items:center;justify-content:space-between;font:600 26px/1.1 var(--font);margin:14px 0 5px}
+.auraIdentity h3 small{font:700 14px 'Nunito Sans',sans-serif}
+.auraIdentity span{color:var(--jade)}
+.auraGrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+#overlay .auraGrid button{
+  position:relative;min-width:0;min-height:0;padding:0;aspect-ratio:1;
+  background:var(--card);border:1px solid #ffffff0f
+}
+#overlay .auraGrid button:hover{border-color:var(--tone)}
+#overlay .auraGrid button[aria-pressed=true]{
+  background:radial-gradient(ellipse at bottom,color-mix(in srgb,var(--tone) 30%,transparent),#07121d70);
+  border-color:var(--tone);box-shadow:0 0 0 1px var(--tone)
+}
+.auraGrid canvas{width:88%;image-rendering:pixelated}
+.auraGrid button:is([data-badge=Equipped],[data-badge=Owned],[data-badge=Claim]):after{
+  position:absolute;bottom:-2px;right:-2px;color:var(--mist);background:#10232f;
+  border-radius:50%;width:18px;height:18px;font:900 12px/18px sans-serif;content:'✓'
+}
+.auraGrid button[data-badge=Equipped]:after{color:#10232f;background:var(--jade)}
+.auraGrid button[data-badge=Claim]:after{color:#10232f;background:var(--gold);content:'!'}
+.auraNotice{display:flex;flex:1;flex-direction:column;justify-content:center;align-items:start;gap:4px;padding-block:12px}
+.auraNotice strong{font:600 21px/1.15 var(--font)}
+.auraNotice span{color:var(--mist);line-height:1.35}
+#overlay .auraApply{font-size:18px;min-height:46px}
+@container game (orientation:landscape) and (max-height:590px){
+ #overlay .panel.auraWindow{width:min(752px,100%);padding:13px 18px;font-size:14px}
+ .auraSplit{gap:16px}
+ .auraGrid{gap:6px}
+ #overlay .auraGrid button{aspect-ratio:1.18}
+ .auraGrid canvas{height:94%;width:auto;max-width:100%;object-fit:contain}
+ .auraIdentity h3{margin:9px 0 3px;font-size:21px}
+ .auraNotice{padding-block:7px;gap:2px}
+ .auraNotice strong{font-size:18px}
+ #overlay .auraApply{min-height:40px;padding-block:6px;font-size:16px}
+}
+@container game (orientation:landscape) and (max-height:355px){
+ #overlay .panel.auraWindow{padding:10px 15px;font-size:13px}
+ #overlay .auraGrid button{aspect-ratio:1.25}
+ .auraPreview{aspect-ratio:1.8}
+ .auraIdentity h3{margin:8px 0 2px;font-size:20px}
+ .auraNotice{padding-block:5px}
+}
+@container game (orientation:portrait) and (max-width:650px){
+ .auraSplit{grid-template-columns:auto;gap:16px}
+ .auraLeft,.auraShelf{max-width:385px;width:100%;margin:auto}
+ .auraGrid{gap:6px}
+ .auraWindow .fieldTitle{flex-wrap:wrap}
+}

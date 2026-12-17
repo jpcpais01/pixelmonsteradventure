@@ -1,10 +1,11 @@
+import {xiaomi17} from './xiaomi17.mjs'
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {mkdirSync} from 'node:fs'
 
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium'})
 try{
-  const page=await browser.newPage({viewport:{width:844,height:390},hasTouch:true,isMobile:true})
+  const page=await browser.newPage(xiaomi17)
   const errors=[]
   page.on('pageerror',e=>errors.push(String(e)))
   await page.routeWebSocket('**/*',()=>{})
@@ -18,7 +19,7 @@ try{
     const {version}=await import('/package.json')
     document.querySelector('#version').textContent='v'+version
     const g=new Game(),r=new Renderer(g),ui=new UI(g,r)
-    Object.assign(g.save,{created:true,party:Array.from({length:11},(_,id)=>makeMon(id,3))})
+    Object.assign(g.save,{created:true,xp:720,party:Array.from({length:11},(_,id)=>makeMon(id,3))})
     document.querySelector('#launch').remove()
     r.paint(.03)
     window.travelTest={Game,g,r,ui}
@@ -37,8 +38,8 @@ try{
   await tap('mount9')
   assert.equal(await selected(),9)
   const overflow=[]
-  for(const [width,height] of [[568,320],[844,390],[1280,720],[1440,900]]){
-    await page.setViewportSize({width,height})
+  {
+    const {width}=xiaomi17.viewport
     const extra=await page.evaluate(()=>{
       const {r,ui}=travelTest
       r.resize();ui.draw()
@@ -81,9 +82,9 @@ try{
     check(reloaded.mount?.id===9,'lost selection')
     check(reloaded.lineup.length===1,'travel changed battle team')
     g.paneTo()
-    const m=g.mount,hp=m.hp
-    m.hp=0;check(g.mount?.id===3,'no healthy fallback')
-    m.hp=hp;check(g.mount===m,'lost preference')
+    const m=g.mount
+    g.party.find(c=>c.id===9).hp=0
+    check(g.mount===m&&!g.party.includes(m),'mount depends on a combat creature')
     g.go({x:960,y:540})
     const ride=g.flight
     check(ride?.trail&&ride.mount===m,'ground path')

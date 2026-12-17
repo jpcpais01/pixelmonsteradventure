@@ -69,12 +69,11 @@ export function tend(a:Adventure,index:number,crop:number,wallet:Wallet,team:Mon
   return gain
 }
 // Count completed trips, never wall time spent in a menu or on an abandoned ride.
-export function rideXP(a:Adventure,m:Mon,seconds:number){
+export function rideXP(a:Adventure,m:{id:number},seconds:number){
   const before=a.rides[m.id],after=before+Math.round(seconds*1000)
   a.rides[m.id]=after
   const ticks=(interval:number)=>Math.floor(after/interval)-Math.floor(before/interval)
   const xp=40*ticks(60000)+600*ticks(1800000)
-  if(xp)awardXP(m,xp)
   return xp
 }
 export function magicOffers(day:number){

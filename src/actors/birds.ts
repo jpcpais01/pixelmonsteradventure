@@ -1,3 +1,4 @@
+import {ascend} from './ascend'
 import type {Bone, Motion, Rig, Ring, V} from './rig'
 import {wingJoints} from '../flightArt'
 
@@ -367,6 +368,7 @@ function bird(r:Rig,evo:boolean,aster:boolean,travel:boolean,link?:(seat:Bone)=>
   const body=root.joint(0,travel?21:aster?23:21.5,0)
   const neck=body.joint(0,2.64,travel?7:2.99)
   const head=neck.joint(0,travel?6.31:aster?9:5.21,travel?9:aster?7.34:3.72)
+  ascend(r,aster?8:3,body,head)
   if(aster){head.sx=.81;head.sy=head.sz=.89}
   if(travel)head.sx=head.sy=head.sz=1.09
   const face=visage(head,aster,evo)
@@ -407,6 +409,25 @@ function bird(r:Rig,evo:boolean,aster:boolean,travel:boolean,link?:(seat:Bone)=>
     neck.gem('shine',-.44,-2.58,9.19,.47,.86,.54)
   }
   if(travel){
+    // A trained Gale has kingfisher plumage and a lacquered courier saddle.
+    // Tint only the bird, before the seat rig receives its keeper and gear.
+    const jade='13254a 174866 117582 16a49d 5be4c0 d7fff4'
+    const marine='101b3c 122c5a 195384 277eb2 69bde4 bcffff'
+    r.colors=r.colors.map(c=>c===cloud?jade:c===ochre?marine:c===snow?pearl:
+      c==='88392b'?indigo:c===goldLight?sky:c)
+    for(const s of sides){
+      for(let i=0;i<3;i++){
+        plume(head,[s*(3+i),4-i,-1],[s*(6+i*3),10-i*3,-12+i*2],1.89,marine,jade,brass)
+      }
+      head.tube(brass,[s*.3,4.7,5.51],[s*7,4.4,1],.68,.64,6)
+      neck.tube('6c383b',[s*5,2,2],[s*2,-4.5,6.91],.89,1.03,7)
+      neck.gem(brass,s*4.41,-1.7,6.68,1.63,2.52,1.13)
+      body.loft('6c383b','y',[[s*6,7,-5,2.1,3.8,brass],[s*7,5,-5,2.43,4.09,'6c383b'],
+        [s*7,1,-5,2.49,4.07],[s*7,0,-5,1.61,3.33]],8,true)
+      body.gem(brass,s*9.23,3.81,-5,1.44,2.4,1.81)
+    }
+    head.gem(brass,0,5.22,5.39,2.26,3.2,1.33)
+    head.gem(sky,0,5.2,6.16,1.34,2.3,.97)
     saddle(body,evo)
     link?.(body.joint(0,9,0))
   }

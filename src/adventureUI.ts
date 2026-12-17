@@ -8,7 +8,7 @@ import './adventure.css'
 
 const tabs=[
   ['arena','Arena','sword'],['event','Daily boss','moon'],['errands','Side quests','scroll'],
-  ['guild','Guild farm','leaf'],['magic','Magic Market','bolt'],['pets','Pet Market','paw']
+  ['guild','Guild farm','leaf'],['magic','Magic Market','bolt'],['pets','Creature Market','paw']
 ]
 const pic=(name:string)=>`<i data-pic="${name}"></i>`
 const button=(action:string,label:string,disabled=false,style='')=>
@@ -83,8 +83,8 @@ function shop(g:Game,day:number){
       return line(pic('magic'+slot+'-'+tier),itemName(w.character.job,slot,tier),(tier===3?'Epic':'Rare')+(item?' · Rank '+item.rank:''),
         button('adv:gear:'+day+':'+i,full?'Max':(item?'Rank up ':'Buy ')+cost+'✦',full||a.sigils<cost))
     }).join(''))
-  return two(hero(2,w.coins+' coins','Pet Market')+
-    `<p>Discover a species in the wild to adopt it here at Lv. 1. You can also win its bond trial in the album for free.</p>${button('journal','Creature album')}`,
+  return two(hero(2,w.coins+' coins','Creature Market')+
+    `<p>Adopt discovered creatures at Lv. 1, or win a free bond trial in the album.</p>${button('journal','Creature album')}${button('retinue','Pets & mounts')}`,
     '<div class="petOffers">'+species.map((m,i)=>{
       const have=w.party.some(q=>q.id===i),seen=!!(a.seen&1<<i)
       return line(pic('face'+i),m.name,m.type,button('adv:adopt:'+i,have?'Owned':!seen?'Unseen':pic('coin')+petCost(i),have||!seen||w.coins<petCost(i)))

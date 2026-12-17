@@ -1,3 +1,4 @@
+import {ascend} from './ascend'
 import type {Bone,Motion,Rig,V} from './rig'
 
 const {PI,sin,cos,max,min,asin,hypot,atan2,acos}=Math
@@ -23,6 +24,7 @@ function core(r:Rig,evo:boolean,y:number){
 
 export function forgeheart(r:Rig,evo:boolean){
   const b=core(r,evo,22)
+  ascend(r,16,b)
   b.loft(iron,'y',[[0,-11,0,3.8,4,brass],[0,-9,0,6.6,6.8],[0,-5,0,9.3,8],
     [0,2,0,10.1,8.5,copper],[0,6,0,9.6,7.9],[0,9.1,0,7.2,6.3,brass],
     [0,10.3,0,7.3,6.34],[0,12,0,4.6,4.2]],12,true)
@@ -113,6 +115,7 @@ export function ashveil(r:Rig,evo:boolean){
   b.loft(ash,'y',[[0,-15,-6,0,0],[0,-10,-3,6.51,4.7],[0,-5,0,5.1,4.4],
     [0,0,0,4.5,4.3],[0,5,0,8.4,5.1],[0,8,0,5.4,4]],10)
   const head=b.joint(0,10.5,1.2)
+  ascend(r,17,b,head)
   head.loft(ash,'y',[[0,-5,0,6,6],[0,-1,0,8.38,7],[0,4,-1,7.7,7],
     [0,8,-2,5.7,5.7,silk],[0,10,-4,3.8,4],[0,12,-10,0,0]],12)
   // Smooth porcelain over the folded cowl. The short red tears sit on the
@@ -186,6 +189,7 @@ export function mosshelm(r:Rig,evo:boolean){
   b.gem(brass,0,7,6,3.4,4.6,1.24)
   b.gem(sap,0,7,6.88,1.74,2.7,.74)
   const h=b.joint(0,16,2)
+  ascend(r,18,b,h)
   h.loft(oak,'y',[[0,-5,0,4.5,4.1],[0,-3.3,0,6.5,6.4],[0,1.8,0,7.7,7.6,brass],
     [0,3,0,7.83,7.8,forest],[0,6,0,6.6,6.3],[0,7.81,-.6,4.5,4.66]],10,true)
   h.ball('ink',0,-.7,5.4,6.2,3.63,3.16,12)

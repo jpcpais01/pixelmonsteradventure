@@ -5,7 +5,7 @@ import {canvas,line,oval,random,rect,round,type Ctx} from './pixels'
 export const storefronts=[
   {x:11,y:-125,panel:'shop',name:'Willow Market',icon:'market',color:'#94d9ff'},
   {x:-80,y:-86,panel:'magic',name:'Magic Market',icon:'bolt',color:'#ddb1ff'},
-  {x:100,y:-77,panel:'pets',name:'Pet Market',icon:'paw',color:'#86efc2'},
+  {x:100,y:-77,panel:'pets',name:'Creature Market',icon:'paw',color:'#86efc2'},
   {x:-198,y:-124,panel:'inn',name:'Willow Inn',icon:'moon',color:'#ffcb7a'},
   townGate,
   {x:-354,y:-130,panel:'guild',name:'Guild Farm',icon:'leaf',color:'#9aec89'},

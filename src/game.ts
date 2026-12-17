@@ -1,3 +1,6 @@
+import {pets,updatePet} from './pets'
+import {loadAuras,auraStats,rarityOf,type AuraState} from './auras'
+import {stable,legacyMounts,mountStats,type Mount} from './mounts'
 import {ashPacks,ashLoot} from './volcanic'
 import {storefronts} from './town'
 import {saveKey,previousPreferences} from './save'
@@ -12,11 +15,11 @@ import {cs,sn,tilt,spans} from './depth'
 import {Follow,wander,type Roamer} from './motion'
 import {Keeper,loadSpells,moves,slots,type Spell} from './keeper'
 import {talentBudget,canLearn,loadTalents} from './talents'
-import {defaultCharacter,loadCharacter,levelOf,bonuses,type Character} from './progression'
+import {defaultCharacter,loadCharacter,levelOf,bonuses,keeperStats,type KeeperStats,type Character} from './progression'
 import {marketDay,newGear,gearPower,loadGear,awardGear,type Gear} from './gear'
 import {newQuests,loadQuests,active,ready,needed,bossReady,onVictory,claim,type QuestState} from './quests'
 import {keyboardHeading} from './direction'
-import { Battle,species,keeperBolt,travelSkill,makeMon,stats,nameOf,awardXP,evolved,type Mon,type Spawn,type CombatEvent,type Fighter } from './combat'
+import { Battle,species,keeperBolt,makeMon,stats,nameOf,awardXP,evolved,type Mon,type Spawn,type CombatEvent,type Fighter } from './combat'
 import {dropTime,riftLife} from './rift'
 import { Sound } from './audio'
 import { World,dist,zone,zones,river,width,type Point } from './world'
@@ -50,6 +53,7 @@ export type Wild=Roamer&{mon:Mon,group:number,away:number}
 type Save={
   adventure:Adventure,
   survey:number,lights:number,created:boolean,character:Character,xp:number,talents:number[],gear:Gear,quests:QuestState,spells:Spell[],
+  xpBank:number,auras:AuraState,stable:number[],pets:number[],petId:number,
   slowBattle?:boolean,mountId?:number,support:number[],party:Mon[],pos:Point,coins:number,potions:number,wins:number,music:boolean,ambience:boolean,sfx:boolean,time:number,close:boolean,low:boolean,loot:number[],defeated:number[]}
 export type Effect={kind:string,caster?:Point,victim?:Fighter,scale?:number,targetScale?:number,source:Point,target:Point,age:number,life:number,id:number,label?:string,special?:boolean,move?:0|1|2}
 export {saveKey}
@@ -64,6 +68,7 @@ export class Game{
   save:Save={
     adventure:loadAdventure(),
     survey:0,lights:0,created:false,character:defaultCharacter(),xp:0,talents:[],gear:newGear(),quests:newQuests(),spells:loadSpells(null),
+    xpBank:0,auras:loadAuras(),stable:[],pets:[0],petId:0,
     support:[],party:[],pos:{x:0,y:0},coins:60,potions:3,wins:0,music:true,ambience:true,sfx:true,time:0,close:false,low:false,loot:[],defeated:[]}
   keys=new Set<string>()
   path:Point[]=[]
@@ -102,12 +107,19 @@ export class Game{
           lights:(Number.isInteger(data.lights)&&data.lights>=0&&data.lights<=7)||data.lights===15?data.lights:0,
           character:loadCharacter(data.character),created:!!data.created,
           adventure:loadAdventure(data.adventure,data.party),
+          auras:loadAuras(data.auras),
+          xpBank:Number.isSafeInteger(data.xpBank)&&data.xpBank>0?data.xpBank:0,
+          stable:legacyMounts(data),
+          pets:[0,...[1,2].filter(id=>Array.isArray(data.pets)&&data.pets.includes(id))],
           support:Array.isArray(data.support)?data.support:[],
           xp:Number.isSafeInteger(data.xp)&&data.xp>=0?data.xp:(data.wins??0)*100,spells:loadSpells(data.spells),
           gear:loadGear(data.gear),quests:loadQuests(data.quests)}
       }else if(!data)Object.assign(this.save,previousPreferences())
     }catch{}
     this.save.talents=loadTalents(this.save.character.job,this.level,this.save.talents)
+    if(this.save.petId!==-1&&!this.save.pets.includes(this.save.petId))this.save.petId=0
+    for(const m of this.party)if(rarityOf(m.id)<3||![1,2].includes(m.skin??0))delete m.skin
+    this.recordLevels()
     // A previous save can include the current leader in a support slot.
     this.save.support=[...new Set(this.save.support)].filter(id=>this.party.findIndex(m=>m.id===id)>0).slice(0,this.teamSize-1)
     Object.assign(this.hero,nearby(this.world,this.save.pos))
@@ -196,21 +208,39 @@ export class Game{
     const node=signals[nextSignal(this.save.lights)]
     return node?this.wild.find(w=>w.group===node.group)!:lighthouseDoor
   }
-  get mounts(){return this.party.filter(m=>travelSkill(m))}
+  selectPet(id:number){
+    const s=this.save,pet=pets[id]
+    if(this.fight||this.flight||this.starter||!pet)return
+    if(!s.pets.includes(id)){
+      if(s.coins<pet.price)return
+      s.coins-=pet.price
+      s.pets.push(id)
+    }
+    s.petId=s.petId===id?-1:id
+    this.persist();this.sound.play(s.petId<0?'tap':'summon');this.render()
+  }
+  get mounts(){return stable.filter(m=>this.level>=m.level||this.save.stable.includes(m.id))}
   get mount(){
-    const available=this.mounts.filter(m=>m.hp>0)
-    return available.find(m=>m.id===this.save.mountId)??available.find(m=>travelSkill(m)==='Flight')??available[0]
+    const available=this.mounts
+    return available.find(m=>m.id===this.save.mountId)??available[0]
+  }
+  keeperStats(power=gearPower(this.save.gear)){
+    const s=this.save
+    const values=keeperStats(s.character.job,s.xp,power,s.talents)
+    for(const patch of [auraStats(s.auras),mountStats(s.adventure,this.mount)])
+      for(const key of Object.keys(patch) as (keyof KeeperStats)[])values[key]+=patch[key]??0
+    return values
   }
   selectMount(id:number){
-    if(this.fight||this.flight||!this.mounts.some(m=>m.id===id&&m.hp))return
+    if(this.fight||this.flight||!this.mounts.some(m=>m.id===id))return
     this.save.mountId=id
     this.persist();this.sound.play('tap');this.render()
   }
   carrier(target?:Point){
     if(target&&dist(this.hero,target)>=flightRange)return this.mount
   }
-  private ride(mount:Mon,end:Point,target:Point,label:string,waypoint=false){
-    const path=travelSkill(mount)==='Gallop'?route(this.world,this.hero,end,clearTrail):undefined
+  private ride(mount:Mount,end:Point,target:Point,label:string,waypoint=false){
+    const path=mount.skill==='Gallop'?route(this.world,this.hero,end,clearTrail):undefined
     if(path&&(!path.length||dist(path.at(-1)!,end)>.1))return false
     this.depart(new Flight(this.hero,end,target,mount,label,waypoint,path))
     return true
@@ -242,10 +272,11 @@ export class Game{
   }
   private grantXP(xp:number){
     const old=this.level
+    const unlock=stable.filter(m=>old<m.level&&!this.save.stable.includes(m.id))
     this.save.xp+=xp
     const slots=capacity(old)<this.teamSize?this.teamSize+' companions can now fight together':''
     const points=talentBudget(this.level)-talentBudget(old)
-    return [old<this.level?'Keeper Lv. '+this.level:'',slots,points?'+'+points+' talent point'+(points>1?'s':''):''].filter(Boolean).join(' · ')
+    return [...unlock.filter(m=>this.level>=m.level).map(m=>m.name+' unlocked'),old<this.level?'Keeper Lv. '+this.level:'',slots,points?'+'+points+' talent point'+(points>1?'s':''):''].filter(Boolean).join(' · ')
   }
   claimQuest(){
     if(this.starter||this.fight)return
@@ -277,8 +308,25 @@ export class Game{
   get areaName(){return district(this.hero.x,this.hero.y)||zones[this.area]}
   get surveyCount(){return circles.filter((_,i)=>this.save.survey&(1<<i)).length}
   get area(){return zone(this.hero.x,this.hero.y)}
+  // Compare committed levels by object identity so changing leader or
+  // removing a reserve can never produce a spurious level-up.
+  onLevels=(gains:{mon?:Mon,from:number,to:number}[])=>{}
+  private priorLevel=0
+  private priorLevels=new WeakMap<Mon,number>()
+  private recordLevels(){
+    const gains:{mon?:Mon,from:number,to:number}[]=[]
+    if(this.priorLevel&&this.level>this.priorLevel)gains.push({from:this.priorLevel,to:this.level})
+    this.priorLevel=this.level
+    for(const mon of this.party){
+      const from=this.priorLevels.get(mon)
+      if(from&&mon.level>from)gains.push({mon,from,to:mon.level})
+      this.priorLevels.set(mon,mon.level)
+    }
+    if(gains.length)this.onLevels(gains)
+  }
   persist(){
     if(this.flight||this.fight||!this.save.created)return
+    this.recordLevels()
     this.save.pos={x:this.hero.x,y:this.hero.y}
     this.save.defeated=[...new Set(this.wild.filter(w=>w.away>0).map(w=>w.group))]
     try{localStorage.setItem(saveKey,JSON.stringify(this.save))}catch{this.notify('Storage unavailable · progress is temporary')}
@@ -522,7 +570,7 @@ export class Game{
     const spells=this.save.spells.filter(spell=>!this.trial||spell!=='link')
     this.keeper=new Keeper(spells,target,this.hero,this.runSpeed)
     this.clearRoute()
-    const bonus=bonuses(this.save.character.job,this.save.xp,gearPower(this.save.gear),this.save.talents)
+    const bonus=bonuses(this.save.character.job,this.save.xp,gearPower(this.save.gear),this.save.talents,this.keeperStats())
     this.fight.prepareKeeper(bonus,target,spells.includes('link'))
     this.sound.battle(true);this.sound.play('call',target.mon.id,0,.16)
     // The keeper and field actors carry on moving. Keep the first strike
@@ -547,8 +595,8 @@ export class Game{
         this.captureLog.push(nameOf(m)+' · +25 coins for a repeat link')
       }else{
         this.recruit=this.party.length
-        this.party.push({...m,hp:stats(m).hp})
-        this.captureLog.push(nameOf(m)+' recruited'+(travelSkill(m)?' · Travel unlocked':''))
+        this.party.push({...m,baseLevel:m.level,hp:stats(m).hp})
+        this.captureLog.push(nameOf(m)+' recruited')
       }
       m.hp=0;this.notify(this.captureLog.at(-1)!);this.sound.play('capture',0,0,.29)
     }else if(this.fight.cast(spell,target)){
@@ -713,7 +761,7 @@ export class Game{
     }
     if(f.age<f.duration)return
     const xp=rideXP(this.save.adventure,f.mount,f.duration)
-    if(xp)this.notify(nameOf(f.mount)+' · +'+xp+' riding XP')
+    if(xp)this.notify(f.mount.name+' · +'+xp+' riding XP')
     this.flight=undefined
     Object.assign(this.hero,f.end,{angle:f.waypoint?angle:Math.atan2(f.target.y-y,f.target.x-x)})
     this.grace=this.time+2
@@ -740,6 +788,7 @@ export class Game{
       if(e.age>e.life)this.effects.splice(i,1)
     }
     if(this.starter)return
+    updatePet(this,dt)
     if(this.flight)return this.fly(this.flight,dt)
     if(this.fight){
       this.keeper?.update(dt,this.hero,this.world,this.fight,this.release)

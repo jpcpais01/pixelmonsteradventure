@@ -1,3 +1,4 @@
+import {ascend} from './ascend'
 import type {Rig, Bone, Motion, V} from './rig'
 
 const {sin,cos,PI,max}=Math
@@ -124,6 +125,7 @@ export function ripple(r:Rig,evo:boolean) {
   neck.gem(evo?'*gold':crest,0,-.58,7.57,2.06,3.1,1.18)
   neck.gem(evo?'+fff0a4':'+b5fff8',0,.23,8.42,.84,1.41,.52)
   const head=neck.joint(0,8.47,5.15)
+  ascend(r,2,body,head)
   const animateFace=face(head,evo)
   const shoulders=sides.map(s=>flipper(body,s,evo))
   for(const s of sides){
@@ -336,6 +338,7 @@ export function reefling(r:Rig,evo:boolean){
     body.ball(i===1?'ivory':'flame',0,-2.69+i*1.21,8.75+i*.84,4.97-i*.49,1.33,2.22,8)
   }
   const shell=body.joint(0,10.54,-7.21)
+  ascend(r,7,body,shell)
   shell.sx=shell.sy=shell.sz=evo?1.1:1
   nautilus(shell,evo)
   const legs=sides.flatMap(s=>[-1,0,1].map(i=>leg(body,s,i)))

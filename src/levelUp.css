@@ -1,0 +1,109 @@
+/* Reward notices share the game's rotated coordinate system, independent
+   of both the modal and the HUD, which can redraw during the animation. */
+#levelUp {
+  position:absolute;inset:max(12px,var(--safe-top)) max(12px,var(--safe-right)) max(12px,var(--safe-bottom)) max(12px,var(--safe-left));
+  pointer-events:none;z-index:11;color:#fff4d8;line-height:1;text-shadow:0 2px 2px #06141c;
+}
+.levelRow {
+  display:flex;align-items:center;justify-content:center;height:max-content;gap:12px;
+  animation:levelFade .38s ease-in var(--hold) forwards;
+}
+#levelUp.flank .levelRow {
+  display:grid;height:100%;grid-template-columns:1fr 1fr;align-content:center;
+  gap:clamp(10px,2.1cqh,20px) clamp(380px,40cqw,500px);
+}
+.flank .levelCard:nth-child(odd){justify-self:end}
+#levelUp:not(.flank) .levelRow {padding-inline:min(8cqw,60px)}
+.levelCard {
+  --glint:color-mix(in srgb,var(--gem),white 33%);
+  container:medal / inline-size;
+  position:relative;isolation:isolate;width:min(100%,284px);min-width:0;
+  border:1px solid #e6bb77;border-radius:12px;
+  background:radial-gradient(ellipse at 10% 12%,color-mix(in srgb,var(--gem) 34%,transparent),transparent 82%),
+    linear-gradient(167deg,#173b46fa,#071727fa 80%,#102535);
+  box-shadow:0 0 0 2px #14141c,0 6px 13px #050f1ba6,inset 0 0 0 3px #0e1621,inset 0 0 0 4px #f4ce792e;
+}
+.levelCard::before,.levelCard::after{
+  position:absolute;content:"";left:12px;right:12px;height:1px;background:linear-gradient(90deg,transparent 4%,#fff5b7 17%,transparent 60%);top:-1px
+}
+.levelCard::after{top:auto;bottom:-1px;transform:scaleX(-1)}
+.levelMedal {
+  position:absolute;width:72px;aspect-ratio:1;left:10px;top:50%;translate:0 -50%;
+}
+.levelFace {
+  position:absolute;inset:0;overflow:hidden;border-radius:50%;border:2px solid #f7d27b;
+  box-shadow:0 0 0 2px #101625,0 0 14px color-mix(in srgb,var(--gem) 40%,transparent),inset 0 0 0 2px #281f2e;
+  background:radial-gradient(circle at 50% 70%,var(--gem),#243145 77%);
+}
+.levelFace canvas {position:absolute;width:100%;height:100%;object-fit:contain}
+.levelMedal>canvas:nth-child(2){position:absolute;width:123%;left:-11.5%;bottom:-10%}
+.levelMedal>canvas:nth-child(3):not(.levelStars){position:absolute;width:35%;bottom:-10%;left:32.5%;background:#15182e;border:1px solid var(--glint);border-radius:50%;box-shadow:0 1px 2px #171731}
+.levelText{margin:11px 16px 11px 96px;white-space:nowrap;overflow:hidden}
+.levelTitle{color:var(--glint);text-transform:uppercase;letter-spacing:.13em;font-size:12px}
+.levelName {font:600 25px/1.1 var(--font);overflow:hidden;text-overflow:ellipsis;margin-block:1px 5px}
+.levelTrack {height:6px;padding:1px;background:#050e19;box-shadow:0 1px 0 #ffffff36;border-radius:2px}
+.levelTrack>div {height:100%;background:linear-gradient(var(--glint),var(--gem));transform-origin:left;transform:scaleX(var(--xp));box-shadow:0 0 6px var(--gem)}
+.levelPerk {margin-top:7px;color:var(--glint);font-size:13px;text-overflow:ellipsis;overflow:hidden}
+.levelNumber{position:absolute;right:16px;top:7px;font-size:13px;color:#e3ddbd;font-variant-numeric:tabular-nums;white-space:nowrap}
+.highLevel .levelNumber span+span{display:none}
+.levelNumber b{display:inline-block;font:600 22px/1 var(--font);color:var(--gold)}
+.levelCard:is([data-kind=Moon],[data-kind=Sun]) {border-color:var(--glint);background:
+   radial-gradient(ellipse at left top,color-mix(in srgb,var(--gem) 38%,transparent),transparent 82%),
+   linear-gradient(160deg,#292139,#101629)}
+@container medal (max-width:276px){
+  .levelMedal {width:52px;left:9px}
+  .levelText{margin:9px 11px 9px 73px}
+  .levelTitle{font-size:10px;letter-spacing:.08em}
+  .levelNumber {font-size:11px;top:6px;right:11px}
+  .levelNumber b{font-size:17px}
+  .levelNumber span{font-size:11px}
+  .levelName{font-size:20px;margin-block:1px 4px}
+  .levelPerk{font-size:11px;margin-top:5px}
+}
+@container medal (max-width:215px){
+  .levelMedal{width:min(26cqi,45px);top:9px;translate:none;left:7px}
+  .levelText{margin:9px 8px 9px min(36cqi,62px)}
+  .levelNumber{top:auto;bottom:9px;left:4px;right:auto;width:min(34cqi,54px);text-align:center;font-size:10px}
+  .levelNumber span:first-child{display:none}
+  .highLevel .levelNumber span:first-child{display:inline}
+  .longName .levelName{font-size:min(10.2cqi,18px)}
+  .levelNumber b{font-size:15px}
+  .levelName{font-size:clamp(15px,11.9cqi,20px);margin-block:3px 4px}
+  .levelPerk{font-size:clamp(9px,7.3cqi,11px);margin-top:6px}
+}
+@container game (max-height:430px){
+  #levelUp{inset:max(6px,var(--safe-top)) max(8px,var(--safe-right)) max(6px,var(--safe-bottom)) max(8px,var(--safe-left))}
+  #levelUp.flank .levelRow{column-gap:370px}
+  .levelCard{width:min(100%,250px)}
+}
+/* XP reaches the threshold, the new portrait emerges, then the meter
+   settles at the actual progress toward the next level. */
+@keyframes levelFade{to{opacity:0}}
+.celebrate .levelCard{animation:levelEnter .35s ease-out var(--delay) backwards}
+.celebrate .levelTrack>div{animation:levelFill 1.25s ease-out var(--delay) backwards}
+.celebrate .levelNumber b{animation:levelPop .42s ease-out calc(.48s + var(--delay)) backwards}
+.celebrate .levelFace>canvas+canvas{animation:levelFade .14s linear calc(.53s + var(--delay)) forwards}
+.celebrate .levelFace::after,.celebrate .levelMedal::before {
+  content:"";position:absolute;inset:0;background:radial-gradient(#fffde6 10%,var(--glint) 62%,transparent);
+  animation:levelFlash .65s ease-out calc(.40s + var(--delay)) both
+}
+.celebrate .levelMedal::before{
+  inset:-60%;z-index:-1;
+  background:repeating-conic-gradient(transparent 0deg 7deg,var(--gem) 8deg 11deg,transparent 12deg 26deg);
+  mask-image:radial-gradient(black 25%,transparent 68%);
+  animation-duration:.85s;
+}
+.levelStars{
+  position:absolute;width:220%;top:-60%;left:-60%;
+  animation:levelBurst 1.26s ease-out calc(.43s + var(--delay)) both;
+}
+@keyframes levelEnter{from{opacity:0;transform:translateY(12px) scale(.93)}}
+@keyframes levelFill{
+  from{transform:scaleX(0)}
+  44%,57%{transform:scaleX(1)}
+  63%{transform:scaleX(0)}
+  to{transform:scaleX(var(--xp))}
+}
+@keyframes levelPop{from{opacity:0;transform:scale(.6)}40%{transform:scale(1.35);text-shadow:0 0 8px var(--gem)}}
+@keyframes levelFlash{from,to{opacity:0}24%{opacity:1}}
+@keyframes levelBurst{from{opacity:0;transform:scale(.44)}20%{opacity:1}to{opacity:0;transform:scale(1.23)}}

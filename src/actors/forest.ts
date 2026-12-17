@@ -1,3 +1,4 @@
+import {ascend} from './ascend'
 import type {Bone, Rig, Motion} from './rig'
 
 const {sin,cos,atan2,acos,hypot,max,min,PI} = Math
@@ -352,6 +353,7 @@ function woodland(r:Rig,evo:boolean,stag:boolean){
     [0,-1.85,-1.31,4.13,2.23],[0,-2.38,4,4.56,2.83],[0,-2.54,8.52,4.1,2.66]
   ],10)
   const neck=spine.joint(0,1.07,8.19)
+  ascend(r,stag?1:0,spine,neck)
   neck.loft(coat,'y',[
     [0,-5,1.41,3.68,3.04],[0,.86,1.24,5.95,5.35],[0,4.28,2.08,5.24,5.58],
     [0,7.91,3.5,4.36,4.76],[0,11.08,5.4,4.19,3.27]

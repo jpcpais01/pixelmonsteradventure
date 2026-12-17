@@ -1,0 +1,90 @@
+#overlay .panel.collection{
+  width:min(856px,100%);height:min(440px,100%);display:flex;flex-direction:column;
+  padding:20px 24px 24px;--cg:16px;text-align:left;gap:var(--cg);font-size:16px;color:var(--paper)
+}
+.collection header,.collection .namebar,.collection .collectFoot,.collection header span{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.collection header{padding-right:44px;min-height:36px}
+.collection header h2{font-size:29px;line-height:1;margin:0}
+.collection header span{font-weight:bold;color:var(--jade)}
+.collection i{display:inline-flex;width:24px;aspect-ratio:1}
+.collection i canvas{image-rendering:pixelated;width:100%;height:100%;object-fit:contain}
+.collectionBody{display:grid;grid-template-columns:42% 1fr;gap:calc(var(--cg)*1.5);flex:1;min-height:0}
+.collectionBody>*{min-width:0;display:flex;flex-direction:column;gap:calc(var(--cg)*.66)}
+.collection aside .scenic{flex:1;min-height:120px;align-items:center}
+.collection .artTag{position:absolute;top:10px;left:10px;padding:3px 9px;background:#06131ddb;font-size:.85em;border:1px solid #fc9d;border-radius:4px}
+.collection .scenic [data-actor]{position:absolute;width:100%;height:90%;max-width:none;object-fit:contain;bottom:0}
+.collection .scenic .showpiece{position:absolute;inset:23% 10% 12%;display:grid;place-items:center;filter:drop-shadow(0 6px 6px #00131d9e)}
+.collection .scenic .showpiece.riding{inset:6% 0 0}
+.collection .showpiece i{position:absolute;width:100%;height:100%}
+#overlay .collection :is(p,h3,dl){margin:0;line-height:1.35}
+#overlay .collection h3{font-size:1.34em}
+.collection .namebar b,.collection strong{color:var(--gold)}
+.collection .namebar span,.collection small{color:var(--mist);font-size:.92em}
+.collection .collectXP{height:6px;border-radius:4px;overflow:hidden;background:#050d19}
+.collectXP span{display:block;height:100%;background:linear-gradient(90deg,#2cbaa6,#a8ffcb)}
+.collectionSheet{overflow:auto;scrollbar-width:thin}
+.collection :is(nav,.showcase,.sunMoon,.swatches,.evoLine){display:flex;gap:7px;align-items:stretch}
+#overlay .collection button:not(.close){display:flex;align-items:center;justify-content:center;min-height:40px;padding:5px 10px;gap:6px;flex:1;font-size:inherit;line-height:1.2}
+#overlay .collection nav button{border:none;background:none;border-radius:0;border-bottom:1px solid var(--line);color:var(--mist)}
+#overlay .collection nav [aria-pressed=true]{color:var(--gold);border-bottom:2px solid currentColor}
+#overlay .collection .showcase button{flex-direction:column;background:#05182370}
+#overlay .collection .showcase button.chosen{background:#356e665c}
+.collection .showcase i{width:53px;height:53px}
+.collection .showcase i[data-pic^=steed]{width:90px}
+.collection .benefit{display:grid;gap:4px;background:var(--card);border-radius:8px;padding:12px;line-height:1.35}
+.collection .benefit strong{font:600 1.2em var(--font)}
+.collection .collectFoot{margin-top:auto;padding-bottom:4px}
+#overlay .collection .collectFoot :last-child{flex:1.3}
+.collection .evoLine{justify-content:space-between;padding:14px 0}
+.collection .evoLine span{position:relative;flex:1;text-align:center;color:#8fabb5;font-size:.85em}
+.collection .evoLine span:after{content:'›';position:absolute;right:-6px;color:var(--mist);top:20%;font-size:1.4em}
+.collection .evoLine span:last-child:after{display:none}
+.collection .evoLine .reached{color:var(--jade)}
+.collection .evoLine b{display:block;font:600 1.2em var(--font)}
+.collection .swatches{margin-top:auto}
+.collection em{width:1em;height:1em;border-radius:50%;box-shadow:0 0 0 1px #fff8}
+.collection .tint0{background:linear-gradient(125deg,#ffc867 50%,#436477 50%)}
+.collection .tint1{background:linear-gradient(125deg,#8afbec 50%,#685897 50%)}
+.collection .tint2{background:linear-gradient(125deg,#ffc794 50%,#c6436a 50%)}
+.collection .growthStats,.collection .donors{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}
+.collection .growthStats div{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:3px 0}
+.collection dt{text-transform:capitalize;color:var(--mist)}
+.collection dd{margin:0;color:var(--jade)}
+.collection .donors{min-height:64px;overflow-y:auto;scrollbar-width:thin;padding:2px;touch-action:pan-y}
+#overlay .collection .donors button{justify-content:start;text-align:left;padding:8px}
+.collection .donors i{width:36px}
+.collection .donors small{display:block;color:var(--jade)}
+.collection .lostList{display:grid;grid-template-columns:1fr 1fr;color:var(--gold);max-height:70px;overflow:auto;scrollbar-width:thin}
+#overlay .collection .risk{border-color:#ffae8b88;background:#923e39;color:#fff4e2}
+@container (height <= 520px) or (width <= 760px){
+  #overlay .panel.collection{--cg:9px;padding:9px 13px 10px;height:min(348px,100%);font-size:13px}
+  #overlay .collection header{min-height:27px}
+  #overlay .collection header h2{font-size:20px}
+  #overlay .collection .close{top:6px;right:9px;width:29px;height:29px}
+  #overlay .collection button:not(.close){font-size:inherit;padding:4px;min-height:32px;gap:4px}
+  .collection i{width:18px}
+  #overlay .collection .showcase i{height:36px;width:36px}
+  #overlay .collection .showcase i[data-pic^=steed]{width:60px}
+  .collection .benefit{padding:7px;gap:3px}
+  .collection .evoLine{padding:4px 0}
+  .collection .donors{gap:4px}
+  #overlay .collection .donors button{padding:5px}
+  .collection .donors i{width:26px}
+  .collection .artTag{top:5px;left:5px;font-size:11px;padding:1px 5px}
+}
+@container (height <= 335px){
+  #overlay .panel.collection{--cg:7px;font-size:12px}
+  .collection .showcase{gap:5px}
+  .collection .benefit{padding:5px 7px;gap:2px}
+  #overlay .collection .showcase i{height:29px}
+  .collection .growthStats{gap:2px 8px}
+  .collection .lostList{max-height:30px}
+  .collection .collectFoot{padding-bottom:2px}
+  .collection .collectXP{height:4px}
+}
+
+.collection .showcase i[data-pic^=steed] canvas{transform:scale(1.34)}
+.collection .showcase i[data-pic=steed9] canvas{transform:scale(1.45)}
+.collection .artTag{border-color:#e7c59282}
+#overlay .collection .collectFoot>span{min-width:32%}
+.collection .donors{padding-bottom:6px;mask-image:linear-gradient(to bottom,#000 calc(100% - 6px),transparent)}

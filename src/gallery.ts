@@ -69,11 +69,12 @@ export function paintMenu(root:HTMLElement,g:Game){
     const p=node.getContext('2d')!
     p.imageSmoothingEnabled=false
     const id=Number(node.dataset.actor),evo=node.hasAttribute('data-evo')
+    const path=node.dataset.path==='Sun'||node.dataset.path==='Moon'?node.dataset.path:undefined
     return (t:number)=>{
       p.clearRect(0,0,240,168)
       oval(p,'#08101b60',120,146,43,9)
       oval(p,'#04121a68',120,144,31,6)
-      sprite(p,id,120,145,id===-1?2.45:id===4&&evo?2.12:evo?2.38:2.65,Math.PI*.32,t,'idle',evo,false,0,id===-1?g.save.character:undefined,id===-1?g.save.gear:undefined)
+      sprite(p,id,120,145,id===-1?2.45:id===4&&evo?2.12:evo?2.38:2.65,Math.PI*.32,t,'idle',evo,false,0,id===-1?g.save.character:undefined,id===-1?g.save.gear:undefined,undefined,path,Number(node.dataset.skin)||0)
     }
   })
   const paint=()=>cast.forEach((draw,i)=>draw(performance.now()/1000+i*.6))

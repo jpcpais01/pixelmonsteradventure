@@ -3,7 +3,7 @@ import type {Flight,FlightPose} from './flight'
 import {wingJoints} from './flightArt'
 import {sprite} from './sprites'
 import {actorCast} from './actors/cast'
-import {evolved} from './combat'
+import {ridingRank} from './mounts'
 import {floor,cs,sn,tilt,type Lens} from './depth'
 import {sun} from './lighting'
 import {glow,rect,type Ctx} from './pixels'
@@ -39,7 +39,7 @@ function gust(p:Ctx,t:number,scale:number,blue:boolean){
 
 export function paintFlight(p:Ctx,g:Game,f:Flight,a:FlightPose,lens:Lens|undefined,
   x:number,y:number,dark:number,amber:number,low:boolean){
-  const evo=evolved(f.mount),alt=flightAltitude(f,a)
+  const evo=ridingRank(g.save.adventure,f.mount)>=4,alt=flightAltitude(f,a)
   const dx=cos(a.angle),dy=sin(a.angle)
   const bearing=lens?Math.atan2(tilt*(sn*dx+cs*dy),cs*dx-sn*dy):a.angle
   const model=actorCast()

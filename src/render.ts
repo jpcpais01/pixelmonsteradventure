@@ -1,3 +1,6 @@
+import {drawPet} from './pets'
+import {ridingRank} from './mounts'
+import {drawAura} from './auras'
 import {volcanicAir} from './southernFX'
 import {fountainWater} from './fountain'
 import {keepers,townGate} from './adventure'
@@ -32,7 +35,7 @@ import {flatSprite,strideLength} from './sprites'
 import {actorCast} from './actors/cast'
 import {moves,spellInfo} from './keeper'
 import {bossAura} from './bossArt'
-import {evolved,keeperBolt,species,moveTimings,type Fighter} from './combat'
+import {pathOf,evolved,keeperBolt,species,moveTimings,type Fighter} from './combat'
 import {canvas,rect,round,oval,line,glow,sin,cos,type Ctx} from './pixels'
 import {icon} from './icons'
 const hovering=(id:number)=>id===3||id===4||id===8||id===10||id===12||id===16||id===17||id===19||id===20
@@ -554,7 +557,9 @@ export class Renderer{
       const npc=id===-1?keepers.find(k=>k===origin):undefined
       const character=npc?.character??(keeper?g.save.character:undefined)
       const gear=keeper&&!npc?g.save.gear:undefined
-      const crown=origin===g.pet?g.party[0]?.crowned:'mon' in origin&&(origin as Fighter).mon.crowned
+      const mon=origin===g.pet?g.party[0]:'mon' in origin?(origin as Fighter).mon:undefined
+      const crown=mon?.crowned
+      const ascension=mon&&pathOf(mon),skin=mon?.skin
       const mute=watched&&'side' in origin&&origin!==watched&&origin!==opponent
       const tint=starter||!this.scene?undefined:{night:dark*(id===0?.48:id===-1?.74:.88),shade:mute?Math.min(1,shade+.48):shade*(a===g.hero||a===g.pet||g.fight?.fighters.some(f=>a===f&&f.side===0)?.58:1),warmth:Math.min(1,amber*.52+warm*dark)}
       // Follow the terrain tangent on slopes and over the bridge crown.
@@ -565,7 +570,7 @@ export class Renderer{
       const dx=this.scene?cs*sun.x-sn*sun.y:sun.x
       const dy=this.scene?this.lens.pitchSin*(sn*sun.x+cs*sun.y)-this.lens.pitchCos*slope:sun.y
       const length=1.13/(1+slope)
-      const slot=actors?.add({id,angle,time,state:stag?'wings':state,travel:stag,evo,skill:move,tint,bank,pitch:this.scene?(id===-1?this.lens.pitchSin:.4539905+.10*this.battleMix):undefined,site:alpha>.98&&grounded===1?{x,y,scale}:undefined},actor,dt,character,gear)??0
+      const slot=actors?.add({id,ascension,skin,angle,time,state:stag?'wings':state,travel:stag,evo,skill:move,tint,bank,pitch:this.scene?(id===-1?this.lens.pitchSin:.4539905+.10*this.battleMix):undefined,site:alpha>.98&&grounded===1?{x,y,scale}:undefined},actor,dt,character,gear)??0
       shadows.push(()=>{
         p.save()
         p.translate(x,foot)
@@ -578,7 +583,7 @@ export class Renderer{
           actors.studio.draw(p,slot,0,0,scale,true)
         }else{
           p.transform(.92,0,-dx*length,-dy*length,0,0)
-          flatSprite(p,id,0,0,scale,angle,time,state,evo,true,move,character,gear)
+          flatSprite(p,id,0,0,scale,angle,time,state,evo,true,move,character,gear,undefined,ascension,skin,!!stag)
         }
         p.restore()
         p.scale(radius,radius*(airborne?.43:.37))
@@ -601,11 +606,14 @@ export class Renderer{
           const offset=(back?side*22:Math.sign(side)*(14+8*Math.abs(side)))*scale
           glow(x+(flame?flame.x*scale:-offset),y+(flame?.y??(back?-12:-18))*scale,19*scale,p,'#ff7024',.24)
         }
+        if(!starter&&!reveal&&!stag&&!npc&&!ride){
+          drawAura(p,x,foot,scale,t,id,g.save.auras.equipped,low,!!g.fight)
+        }
         if(boss||crown)bossAura(p,x,y,scale,id,t,false,boss)
         if(id===-1&&state==='attack')conjure(p,x,y,scale,angle,time,move,false)
         if(actors)actors.studio.draw(p,slot,x,y,scale)
         else{
-          flatSprite(p,id,x,y,scale,angle,time,state,evo,false,move,character,gear,tint)
+          flatSprite(p,id,x,y,scale,angle,time,state,evo,false,move,character,gear,tint,ascension,skin,!!stag)
           if(stag?.mount)flatSprite(p,-1,x,y-stag.mount*13*scale,scale*.81,angle,time,'ride',false,false,0,character,gear,tint)
         }
         if(id===-1&&state==='attack')conjure(p,x,y,scale,angle,time,move,true)
@@ -626,7 +634,7 @@ export class Renderer{
       poseTime=.2*(casting.age<=windup?casting.age/windup:1+(casting.age-windup)/recovery)
     }
     if(ride?.land&&ride.spread&&g.flight){
-      entity(h,9,ride.angle,'walk',ride.cycle,evolved(g.flight.mount),1.42,false,0,ride.spread)
+      entity(h,9,ride.angle,'walk',ride.cycle,ridingRank(g.save.adventure,g.flight.mount)>=4,1.42,false,0,ride.spread)
     }
     if(!ride||ride.mount===0)entity(h,-1,g.starter?Math.PI*.38:h.angle,casting?'attack':h.moving?'walk':'idle',poseTime,false,keeperScale,false,
       casting?moves.indexOf(casting.spell) as 0|1|2|3:0)
@@ -773,6 +781,7 @@ export class Renderer{
       glow(u,v,10*q.scale,p,'#ffe490',light*.8)
     }
     while(k<cast.length)cast[k++].draw()
+    drawPet(g,p,a=>this.at(a),dark)
     if(ride&&!ride.land&&g.flight)paintFlight(p,g,g.flight,ride,this.scene?this.lens:undefined,x,y,dark,amber,low)
     const labels:{x:number,y:number,half:number,e:Effect}[]=[]
     for(const e of g.effects){

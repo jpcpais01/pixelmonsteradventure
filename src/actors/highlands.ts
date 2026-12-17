@@ -1,3 +1,4 @@
+import {ascend} from './ascend'
 import type {Bone, Motion, Rig} from './rig'
 
 const {sin,cos,PI,max,min,atan2,acos,hypot}=Math
@@ -59,6 +60,7 @@ export function crag(r:Rig,evo:boolean){
   const root=r.root,E=+evo
   root.sx=root.sy=root.sz=1+.14*E
   const chest=root.joint(0,16,0), head=chest.joint(0,8,4)
+  ascend(r,5,chest,head)
   slab(chest,0,-5,0,8,5.7,6,basalt)
   slab(chest,0,-1,-1,12,5,7.8,basalt)
   slab(chest,0,3,-.4,13.3,5.5,8)
@@ -274,6 +276,7 @@ export function gloam(r:Rig,evo:boolean){
     [0,-7,-3,1.74,2.13,scale],[0,-9,-4.2,1.13,1.62],[0,-12,-6.1,0,0]
   ],10)
   const head=body.joint(0,6.41,2.95)
+  ascend(r,4,body,head)
   head.sx=head.sy=head.sz=1.09
   head.ball(scale,0,0,0,5.97,5.12,5.33,14)
   head.ball(umbra,0,-.8,2.65,5.65,3.86,3.44,14)
@@ -408,6 +411,7 @@ export function sparkfoot(r:Rig,evo:boolean){
     [0,2.73,-6.32,2.33,2.16],[0,5.22,-8.13,0,0]
   ])
   const head=spine.joint(0,10.23,7.59)
+  ascend(r,6,spine,head)
   head.loft(saffron,'y',[
     [0,-5.8,1.37,2.35,3.77,silk],[0,-4.61,.71,6,5.81,silk],[0,-1.94,.13,7.74,7.23],
     [0,1.63,.02,7.48,6.84],[0,4.81,-.14,5.83,5.36,sunlit],

@@ -1,4 +1,5 @@
 import test from 'node:test'
+import {stable,ridingXP,ridingRank} from '../src/mounts.ts'
 import assert from 'node:assert/strict'
 import {capacity,loadAdventure,tend,rideXP,buyMagic,buyPet,magicOffers,rankFor,prizeFor,rivals,settle,eventScore} from '../src/adventure.ts'
 import {Battle,makeMon,stats} from '../src/combat.ts'
@@ -13,14 +14,16 @@ test('older collections start in the album and extra support slots follow keeper
 })
 
 test('rides carry partial time over saves independently for each species',()=>{
-  const gale=makeMon(3),hart=makeMon(9),a=loadAdventure()
+  const [gale,hart]=stable,a=loadAdventure()
   assert.equal(rideXP(a,gale,59.5),0)
   assert.equal(rideXP(a,hart,5),0)
   const saved=loadAdventure(JSON.parse(JSON.stringify(a)))
   assert.equal(rideXP(saved,gale,.5),40)
   assert.equal(rideXP(saved,gale,1740),29*40+600)
   assert.equal(rideXP(saved,gale,1),0)
-  assert.equal(hart.xp,0)
+  assert.equal(ridingXP(saved,hart),0)
+  assert.equal(ridingXP(saved,gale),1800)
+  assert.equal(ridingRank(saved,gale),10)
 })
 
 test('planting spends coins once, requires victories and grants each harvest once',()=>{

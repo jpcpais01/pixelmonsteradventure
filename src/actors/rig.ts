@@ -3,6 +3,7 @@ import {choreography} from '../poses'
 
 export type V=[number,number,number]
 export type Ring=[number,number,number,number,number,string?]
+export type Ascension='Sun'|'Moon'
 export type State='idle'|'walk'|'attack'|'hit'|'ride'|'wings'|'crest'
 export interface Motion {
   travel?:FlightPose
@@ -72,11 +73,14 @@ export class Rig {
   indices:number[]=[]
   colors:string[]=[]
   root=new Bone(this,null,0,0,0)
+  constructor(readonly ascension?:Ascension){}
+  ornament?:(m:Motion)=>void
   pose!:(m:Motion,transition?:Transition,t?:number)=>void
   matrices=new Float32Array(16*maxBones)
   update(m:Motion,out:Float32Array=this.matrices,transition?:Transition){
     const t=transition?.begin(m.state)??1
     this.pose(m,transition,t)
+    this.ornament?.(m)
     for(const bone of this.bones)bone.update(out,bone.solved?undefined:transition,t)
     return out
   }

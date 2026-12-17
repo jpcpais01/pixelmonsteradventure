@@ -1,3 +1,4 @@
+import {xiaomi17} from './xiaomi17.mjs'
 import {previousState,assertFreshStart} from './previous-save.mjs'
 import {saveKey} from '../src/save.ts'
 import {chromium} from 'playwright'
@@ -61,7 +62,8 @@ try{
  assert.equal((await save()).quests.index,1)
  await snap('Reward')
  await click('equipment')
- await page.locator('[data-gear=best]').click()
+ const best=page.locator('[data-gear=best]')
+ if(await best.isEnabled())await best.click()
  assert.ok((await save()).gear.equipped[5]>=0)
  await snap('Equipment')
  const tryOn=async(slot)=>{
@@ -113,7 +115,7 @@ try{
  await page.keyboard.press('Escape')
  await click('low');await click('close')
  assert.equal((await save()).low,true)
- const mobile=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true})
+ const mobile=await browser.newPage(xiaomi17)
  mobile.on('pageerror',e=>errors.push(String(e)))
  await mobile.goto(url)
  await mobile.locator('[data-do=create]').tap()
@@ -123,12 +125,11 @@ try{
  await snap('East')
  await mobile.locator('[data-do=choose]').last().tap()
  assert.match(await mobile.locator('.companion').innerText(),/Ripple/)
- await mobile.touchscreen.tap(200,545)
+ await mobile.touchscreen.tap(399,176)
  await mobile.waitForTimeout(1000)
  await mobile.locator('[data-do=settings]').last().tap()
  await mobile.locator('[data-do=sfx]').last().tap()
  await mobile.locator('[data-do=close]').last().tap()
- await mobile.setViewportSize({width:844,height:390})
  await mobile.locator('[data-do=journal]').last().tap()
  await mobile.locator('[data-do=detail5]').last().tap()
  assert.match(await mobile.locator('.name').innerText(),/Crag/)

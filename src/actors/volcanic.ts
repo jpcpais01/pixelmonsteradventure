@@ -1,3 +1,4 @@
+import {ascend} from './ascend'
 import type {Bone,Motion,Rig,V} from './rig'
 
 const {sin,cos,PI,max,min,hypot,atan2,acos}=Math
@@ -71,6 +72,7 @@ export function kilnox(r:Rig,evo:boolean){
   tail.tube(coal,[0,0,0],[0,-7,-4],1.22,.84)
   tail.loft(scarlet,'y',[[0,-5,-3,.65,.65],[0,-8,-4,2,2,magma],[0,-11,-6,0,0]],7)
   const h=b.joint(0,5.25,12.8)
+  ascend(r,11,b,h)
   h.ball(coal,0,.2,0,8.5,9.3,7.83)
   h.loft(obsidian,'z',[[0,0,0,7,8],[0,0,5,6.85,6.54],[0,-1.7,8,4.35,4],
     [0,-3.3,11,4.62,3.22],[0,-3.62,12.3,3.5,2.1]],10)
@@ -120,6 +122,7 @@ export function flitash(r:Rig,evo:boolean){
   b.loft(scarlet,'z',[[0,1,-12,0,0],[0,0,-6,4.34,4.84],[0,0,2,5.81,6.82],[0,1,7,4.37,5.36],[0,3,11,0,0]],10)
   b.ball('flame',0,-1.5,4,4.9,5.38,4.45)
   const h=b.joint(0,5.8,7.2)
+  ascend(r,12,b,h)
   h.ball('gold',0,0,0,4.97,5.19,5.68)
   h.loft('ink','z',[[0,-.28,3.11,2.97,2.2],[0,-.45,6.74,2.15,1.8],[0,-2.61,8.75,0,0]],8)
   const blink=eyes(h,3.44,.15,3.56,1.49,'sky')
@@ -184,6 +187,7 @@ export function glasscoil(r:Rig,evo:boolean){
     [0,19,-2,4.23,4.52],[0,24,1,5,4.3]],10)
   neck.loft('ivory','y',[[0,0,3,3.63,2.52],[0,10,-.3,2.82,1.92],[0,19,1,3.42,2],[0,24,4,3.2,1.1]],9)
   const h=neck.joint(0,23,2)
+  ascend(r,13,neck,h)
   h.loft(sea,'z',[[0,0,-6,0,0],[0,1,-1,6.64,5.16],[0,0,4,6.2,4.42],
     [0,-1.03,8.48,3.84,2.44],[0,-1.66,10,2.61,1.55]],10)
   const jaw=h.joint(0,-2.14,1)
@@ -245,6 +249,7 @@ export function glasscoil(r:Rig,evo:boolean){
 export function brinicle(r:Rig,evo:boolean){
   scale(r,evo)
   const b=r.root.joint(0,10.4,0)
+  ascend(r,14,b)
   b.loft(shell,'y',[[0,-5,0,6.2,5.9],[0,-2,0,10.8,9.41],[0,2,0,12.1,10.8],
     [0,7,-.94,8.66,7.21],[0,8,-1,4.34,4.62]],12,true)
   b.ball('steel',0,-2.36,3.62,8.9,3.81,6.21)
@@ -303,6 +308,7 @@ export function sootling(r:Rig,evo:boolean){
   b.ball(smoke,0,2.62,-.52,8.21,9.31,12.13,11)
   const step=legs(b,false)
   const h=b.joint(0,3.02,9)
+  ascend(r,15,b,h)
   h.loft(smoke,'z',[[0,1,-4,3.74,3.62],[0,1,.62,6.08,6.44],[0,0,4.12,5.81,5],
     [0,-1.22,7,3.62,3.62,salt],[0,-2.33,11.27,2.05,1.92],[0,-2.62,12.21,0,0]],10)
   h.ball('ink',0,-1.88,11.4,1.86,1.52,1.37)
