@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Wildlands · Firebase setup</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#e3eff2;background:radial-gradient(ellipse at 30% 0%,#1d4149,transparent 58%),#081722;font:16px/1.6 system-ui,sans-serif}
+main{width:min(780px,94%);margin:40px auto 70px}
+header{display:flex;align-items:center;gap:20px;margin-block:24px}
+img{image-rendering:pixelated;width:76px;border-radius:20px}
+h1,h2{font:600 clamp(28px,5vw,41px)/1.1 Georgia,serif;color:#ffedc8;margin:0}
+h2{font-size:25px;margin-bottom:12px}
+a{color:#86ecd3;text-underline-offset:3px}
+section{margin:18px 0;background:#112833;border:1px solid #7ba3aa42;border-radius:12px;padding:clamp(16px,4vw,27px)}
+p{margin:10px 0}
+pre,code{overflow-wrap:anywhere;white-space:pre-wrap;color:#ffe09f}
+pre,textarea,input{padding:10px;background:#071722;border:1px solid #58818a;border-radius:5px;width:100%;margin:6px 0 14px;display:block;font:14px/1.5 monospace}
+textarea,input{color:white}
+label{display:block;color:#a9dfd9;font-weight:600;margin-top:12px}
+button{color:#11202b;background:#ffdd91;padding:10px 18px;font:inherit;font-weight:700;cursor:pointer;border:none;border-radius:6px;margin:6px 6px 6px 0}
+button:disabled{opacity:.42;cursor:default}
+strong{color:#fff3d4}
+summary{cursor:pointer;color:#abdad5}
+#status{color:#ffe09f}
+</style></head>
+<body><main>
+<header><img src="/icon-192.png" alt=""><h1>Wildlands<br>Firebase setup</h1></header>
+<p>One project for the web game and the signed Android app. You can start on the Spark plan. This page builds your public configuration locally in your browser. It sends nothing to a server and makes no changes to Firebase.</p>
+<section><h2>1. Create a Firebase project</h2>
+<p>Open the <a target="_blank" rel="noopener" href="https://console.firebase.google.com/">Firebase console</a>, create a project and give it a name. Analytics is optional. Use a new project so these rules won’t replace another app’s permissions.</p>
+<p>In <strong>Authentication → Sign-in method</strong>, enable Google, select a support email and save. Under <strong>Authentication → Settings → Authorized domains</strong>, add <code>pixelmonsteradventure.vercel.app</code> and any custom game domain you use. Add <code>localhost</code> only if testing the web version locally.</p>
+</section>
+<section><h2>2. Set up private cloud saves</h2>
+<p>In <strong>Firestore Database</strong>, create the <strong>(default)</strong> database in Standard edition, Native mode. Pick a region close to your players and start in production mode. Go to <strong>Rules</strong>, replace the editor contents with the rules below and press <strong>Publish</strong>.</p>
+<button data-copy="firestore">Copy Firestore rules</button>
+<details><summary>View rules</summary><pre id="firestore"></pre></details>
+</section>
+<section><h2>3. Open the shared world</h2>
+<p>In <strong>Realtime Database</strong>, create one database in locked mode. Paste these rules into its own <strong>Rules</strong> tab and press <strong>Publish</strong>. Copy the database URL from the Data tab for step 5.</p>
+<button data-copy="realtime">Copy Realtime Database rules</button>
+<details><summary>View rules</summary><pre id="realtime"></pre></details>
+</section>
+<section><h2>4. Register the Android app</h2>
+<p>Go to <strong>Project settings → General → Your apps → Add app → Android</strong>. Use the exact package and SHA-1 for the signed GitHub APK.</p>
+<pre>com.jpcpais.wildkin</pre>
+<pre>0A:CA:41:7A:BA:89:BE:93:25:3E:47:95:09:FA:0A:E6:62:91:F1:1E</pre>
+<p>Register the app. In its settings add this SHA-256 fingerprint too.</p>
+<pre>3B:48:70:A5:BA:CE:DC:93:FD:3E:BC:0B:67:24:30:1D:90:A9:04:ED:DB:D8:E9:F5:C8:DD:D1:EC:C5:06:CE:97</pre>
+<p>The APK already contains the SDK integration. Skip the Android code and build steps. Open <strong>Authentication → Sign-in method → Google → Web SDK configuration</strong> and copy the <strong>Web client ID</strong>. You can also find it in Google Cloud under Google Auth Platform → Clients, type Web application. Keep the client secret private.</p>
+</section>
+<section><h2>5. Generate your game configuration</h2>
+<p>In <strong>Project settings → General → Your apps</strong>, register a Web app using the <strong>&lt;/&gt;</strong> icon. Leave Firebase Hosting off. Copy the <code>firebaseConfig</code> object in SDK setup and configuration. Paste only the public web configuration below.</p>
+<label for="web">Web configuration</label>
+<textarea id="web" rows="6" placeholder="const firebaseConfig = { … }" spellcheck="false"></textarea>
+<label for="url">Realtime Database URL</label>
+<input id="url" autocomplete="off" placeholder="https://your-project-default-rtdb.firebaseio.com">
+<label for="client">Google Web client ID</label>
+<input id="client" autocomplete="off" placeholder="123456789-abc.apps.googleusercontent.com">
+<p id="status" role="status"></p><pre id="output" hidden></pre>
+<button id="copy" disabled data-copy="output">Copy game configuration</button>
+</section>
+<section><h2>6. Connect the game</h2>
+<p><a target="_blank" rel="noopener" href="https://github.com/jpcpais01/pixelmonsteradventure/edit/main/public/firebase-config.json">Edit public/firebase-config.json on GitHub</a>. Replace the whole file with the generated JSON and commit to <strong>main</strong>. This file will be public. Never put a private key, client secret, password or service account in it.</p>
+<p>After Vercel deploys and GitHub refreshes its cache, close all open copies of the game and reopen it. The published APK reads this same configuration without a rebuild.</p>
+<p>Open <strong>Settings → Account & multiplayer</strong>, sign in and link the save you want. Choose a companion, then press <strong>Join world</strong>. Use a second Google account to check movement and waves. For the same keeper on a second device, select <strong>Load cloud</strong> instead.</p>
+<a href="/">Return to Wildlands</a></section>
+</main>
+<script>
+const byId=id=>document.getElementById(id)
+byId('firestore').textContent=__FIRESTORE__
+byId('realtime').textContent=__DATABASE__
+function update(){
+ const raw=byId('web').value
+ const read=key=>raw.match(new RegExp('["\u0027]?'+key+'["\u0027]?\\s*:\\s*["\u0027]([^"\u0027]+)["\u0027]'))?.[1]||''
+ const config=Object.fromEntries(['projectId','apiKey','appId','authDomain'].map(key=>[key,read(key)]))
+ config.databaseURL=byId('url').value.trim()||read('databaseURL')
+ config.webClientId=byId('client').value.trim()
+ const problem=/private_key|client_secret|BEGIN PRIVATE|service_account/i.test(raw)?'Remove private credentials immediately. Use only a Firebase web app configuration.':
+ !/^[a-z0-9-]+$/.test(config.projectId)||!config.apiKey||!config.appId.includes(':web:')||config.authDomain!==config.projectId+'.firebaseapp.com'?'Paste the Firebase web configuration first.':
+ !/^https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)?\.(?:firebaseio\.com|firebasedatabase\.app)\/?$/.test(config.databaseURL)?'Check the database URL from the Realtime Database Data tab.':
+ !/^[0-9]+-[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/.test(config.webClientId)?'Enter the Web client ID from Google sign-in.':''
+ byId('status').textContent=problem||'Ready to copy. Check that the values all belong to the same project.'
+ byId('output').textContent=problem?'':JSON.stringify(config,null,2)
+ byId('output').hidden=!!problem
+ byId('copy').disabled=!!problem
+}
+document.addEventListener('input',update)
+document.querySelectorAll('button[data-copy]').forEach(button=>button.onclick=async()=>{
+ const initial=button.textContent
+ try{await navigator.clipboard.writeText(byId(button.dataset.copy).textContent);button.textContent='Copied'}
+ catch{button.textContent='Select the text and copy manually'}
+ setTimeout(()=>button.textContent=initial,2400)
+})
+</script></body></html>

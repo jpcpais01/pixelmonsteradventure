@@ -295,6 +295,10 @@ export class Minimap{
         p.restore()
       }
     }
+    for(const v of g.visitors.values()){
+      oval(p,'#042230',mx(v.tx)-left,my(v.ty)-top,6,6)
+      oval(p,'#65ffe2',mx(v.tx)-left,my(v.ty)-top,4,4)
+    }
     hero(p,mx(h.x)-left,my(h.y)-top,h.angle,small)
   }
 }

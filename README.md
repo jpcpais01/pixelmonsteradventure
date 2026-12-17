@@ -1,16 +1,39 @@
 # Wildlands · Willow Vale
 
-A single-player, offline-capable creature RPG in TypeScript. The roads from Willowbrook run west to Copperwood, through Cinder Pass and Rimepine Heights, south to Reedwater and Iris Fields, and east to Sunspire Coast. Continue south into Ashfall Reach and cross Ember Strait to the Crown Isles. All 22 species evolve at level 4 and ascend at level 12.
+An offline-capable creature RPG in TypeScript with optional Google cloud saves and a shared world for up to ten players. The roads from Willowbrook run west to Copperwood, through Cinder Pass and Rimepine Heights, south to Reedwater and Iris Fields, and east to Sunspire Coast. Continue south into Ashfall Reach and cross Ember Strait to the Crown Isles. All 22 species evolve at level 4 and ascend at level 12.
 
 Find Mosshelm, Bellume and Voltgear among the trees of Amberwood. Look for Tideglass on Sunspire Coast, Forgeheart in Ashfall Reach and Ashveil in the Crown Isles. Approach a wild creature to add it to your album. Travel to the Star Gate in Willowbrook and defeat its Astral guardian to recruit it.
+
+## One shared Willow Vale
+
+The Star Gate has a larger courtyard in Willowbrook. Its carved base, nested rings and crystals use the town's WebGL renderer. Guardian encounters take place on a floating 3D platform with a raised rim, crystal spires and a moving sky. The game retains a fallback for devices without WebGL.
+
+Use **Sign in** during creation or **Settings → Account & multiplayer** in town. Link your device save once, then use **Load cloud** on another device. Guest progress stays separate. Progress is written locally first, then synced periodically, on backgrounding when possible, and with **Save now**. Wait for save confirmation before switching devices. Two conflicting saves require a choice. Loading a cloud save replaces local account progress. Choosing the device save replaces cloud progress. Signing out leaves the account's cached local save on the device so use trusted devices only.
+
+Choose a companion and press **Join world** to share your keeper name, level, appearance, leader and position with other signed-in players. Tap the online count to wave, travel to another keeper’s last known location or leave. Battles, quests, creatures and rewards are individual. A disconnect releases your place. Stale slots can be reclaimed after 45 seconds. This is a social exploration mode with client-simulated progression. It does not provide authoritative combat, trading or cheat prevention.
+
+### Enable Firebase once
+
+Open the [guided setup page](https://pixelmonsteradventure.vercel.app/firebase-setup.html) alongside the [Firebase console](https://console.firebase.google.com/). The page bundles the rules and release certificate fingerprints and generates the JSON locally. It is also available at `/firebase-setup.html` after `npm run build` and `npm run preview`. The empty configuration ships with guest play enabled.
+
+1. Create a dedicated Firebase project. Enable Google under Authentication, select a support email and authorize `pixelmonsteradventure.vercel.app` and any other web domains you use.
+2. Create the default Standard Firestore database in production mode. Publish [firestore.rules](firestore.rules) in its Rules tab. Each Google user owns one private document at `players/{uid}`. Each write must advance its revision by one.
+3. Create one Realtime Database in locked mode. Publish [database.rules.json](database.rules.json) in its Rules tab and copy the database URL. Ten numbered slots under `world` store temporary public game state and Firebase user IDs. Monitor database downloads and Firestore usage in Firebase, especially on the free Spark plan.
+4. Register the Android package `com.jpcpais.wildkin` with both signed APK fingerprints from the guide. Copy the Google **Web client ID** under Authentication → Sign-in method → Google → Web SDK configuration. A build signed with a different key needs its own fingerprints.
+5. Register a Web app without Firebase Hosting. Enter its public SDK configuration, the database URL and the Web client ID in the guide. Commit the generated JSON to [public/firebase-config.json](public/firebase-config.json) on `main`. Keep client secrets, private keys and service accounts out of the repo. Access control comes from the published rules.
+6. After Vercel deploys and GitHub's raw cache refreshes, reopen the game. The signed APK reads the public configuration from this repo, so no rebuild or `google-services.json` is needed. Verify saving and loading with one account, then join with two different accounts to see movement and greetings.
+
+### Local online checks
+
+Use Node 24, Java 21, Chromium and the Firebase CLI. Run `firebase emulators:start --only auth,firestore,database --project demo-wildlands` from this directory. In a separate shell start `VITE_FIREBASE_EMULATORS=1 npm run dev -- --port 3033`. Run `node --experimental-strip-types tests/online.mjs` and then `node --experimental-strip-types tests/cloud.mjs` against the idle emulators. They check access control, conflicting writes, room capacity, disconnects, movement, guest isolation and restoration with simulated Google accounts. Run `PREVIEW_URL=http://localhost:4173 node tests/setup.mjs` against the production preview on port 4173 to verify the setup page.
 
 ## Android
 
 **[Download Wildlands.apk](https://raw.githubusercontent.com/jpcpais01/pixelmonsteradventure/android-downloads/Wildlands.apk)** · [Release notes](https://github.com/jpcpais01/pixelmonsteradventure/releases/latest)
 
-**Version 0.13.1 keeps your 0.11, 0.12 and 0.13.0 campaign, including recruited creatures, equipment, XP and discoveries.** Install over the previous APK. Open the APK on an Android phone with a current Android System WebView. Android may ask for permission to install from the browser or file manager. The app includes the game, artwork and audio for offline play. Rotate either way in landscape. Swipe from the edge to reveal system controls. Back closes a menu or backgrounds the game.
+**Version 0.14.0 keeps your 0.11 through 0.13.1 campaign, including recruited creatures, equipment, XP and discoveries.** Install over the previous APK. Open the APK on an Android phone with a current Android System WebView. Android may ask for permission to install from the browser or file manager. The app includes the game, artwork and audio for offline play. Rotate either way in landscape. Swipe from the edge to reveal system controls. Back closes a menu or backgrounds the game.
 
-Android saves are separate from browser saves. Versions older than 0.11 use the retired campaign slot. Updating directly from those versions starts a new campaign. Audio, camera, reduced effects and battle speed preferences carry over. Uninstalling or clearing app storage can remove saves.
+Guest saves on Android and the web are separate. Link a Google account to carry your campaign between them. Versions older than 0.11 use the retired campaign slot. Updating directly from those versions starts a new campaign. Audio, camera, reduced effects and battle speed preferences carry over. Uninstalling or clearing app storage can remove saves.
 
 Starting with 0.10.2, open **Settings → Check for updates** outside battle. A check contacts the public GitHub download branch. Choose **Download APK**, then **Install update**. On Android 8 or later, the first install may ask you to allow Wildlands to install apps. Return to Wildlands and confirm the system installer. Earlier builds need the direct download above once.
 

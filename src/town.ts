@@ -2,7 +2,7 @@ import {townGate} from './adventure'
 import {canvas,line,oval,random,rect,round,type Ctx} from './pixels'
 
 // Each door has its own approach point on the south side of the counter.
-export const starGate={x:100,y:-77,panel:'starGate',name:'Star Gate',icon:'celestial',color:'#b8d5ff'}
+export const starGate={x:135,y:-76,panel:'starGate',name:'Star Gate',icon:'celestial',color:'#b8d5ff'}
 export const storefronts=[
   {x:11,y:-125,panel:'shop',name:'Willow Market',icon:'market',color:'#94d9ff'},
   {x:-80,y:-86,panel:'magic',name:'Magic Market',icon:'bolt',color:'#ddb1ff'},
@@ -18,7 +18,7 @@ const {abs,min,max}=Math
 export function plaza(x:number,y:number){
   const u=abs(x-4),v=abs(y+9)
   const west=abs(x+368)
-  return min(max(u-134,v-130,u+v-217),
+  return min(max(abs(x-starGate.x)-74,abs(y+94)-91,abs(x-starGate.x)+abs(y+94)-135),max(u-134,v-130,u+v-217),
     max(west-183,abs(y+9)-94,west+abs(y+9)-237),
     max(abs(x+446)-26,48-y,y-245),
     max(abs(x+138)-28,45-y,y-279),max(abs(x+315)-27,68-y,y-281),
@@ -88,6 +88,20 @@ export function townSquare(p:Ctx){
       rect(p,'#754e36',x-n,y+j,2*n+1)
       if(n)rect(p,j<0?'#fff5b4':'#ffc45b',x-n+1,y+j,2*n-1)
     }
+  }
+  // The astrarium has its own moonstone court and a brass compass inlay.
+  for(let y=-81;y<=96;y++)for(let x=-67;x<=67;x++){
+    const u=abs(x),v=abs(y-8)
+    const edge=max(u,v*.74,(u+v*.74)*.708)
+    if(edge>65)continue
+    const radius=Math.hypot(x,y-49),a=Math.atan2(y-49,x)
+    const ray=Math.abs(Math.sin(a*4))*radius
+    const tile=(Math.floor((x+220+Math.floor(y/10)*7)/15)+Math.floor(y/10))%3
+    let color=edge>63?'#725149':edge>61?'#fad781':edge>57?'#36567a':edge>56?'#fce29b':
+      y%10===0||(x+Math.floor(y/10)*7)%15===0?'#697690':['#9fa9ba','#b1bbc6','#aab4c4'][Math.abs(tile)]
+    if(radius<38)color=radius>36?'#876044':radius>34?'#ffe398':radius>30?'#394f78':
+      radius>29?'#faf1be':radius<8?'#66c4ca':ray+radius<29?'#eed09b':'#6d88a3'
+    rect(p,color,starGate.x+x,starGate.y-30+y)
   }
   // Matched stone borders running along the south gardens.
   for(const [x,y,count] of [[-255,106,7],[-102,120,5],[-48,120,2],[49,120,4],[130,40,3],[-526,83,4],[-405,83,5]]){

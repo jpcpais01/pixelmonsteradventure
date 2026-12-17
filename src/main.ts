@@ -34,7 +34,8 @@ function point(x:number,y:number){
   if(g.fight)return
   const obj=g.wild.find(w=>!w.away&&score(w)<28)??places.find(a=>{
     if(score(a)<26)return true
-    const stall=a.panel==='starGate'||a.panel==='magic'
+    if(a.panel==='starGate')return Math.abs(pos.x-a.x)<55&&pos.y<a.y&&pos.y>a.y-122
+    const stall=a.panel==='magic'
     if(!stall&&!['shop','inn','coast','guild','arena','journal'].includes(a.panel))return false
     return Math.abs(pos.x-a.x)<(stall?32:55)&&pos.y<a.y&&pos.y>a.y-(stall?84:132)
   })

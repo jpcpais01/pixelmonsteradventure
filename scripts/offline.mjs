@@ -3,7 +3,7 @@
 import {readFileSync,writeFileSync,readdirSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 const files=readdirSync('dist',{recursive:true,withFileTypes:true})
- .filter(f=>f.isFile()&&f.name!=='sw.js')
+ .filter(f=>f.isFile()&&!['sw.js','firebase-config.json','firebase-setup.html'].includes(f.name))
  .map(f=>(f.parentPath+'/'+f.name).slice(4)).sort()
 const hash=createHash('sha256')
 for(const file of files)hash.update(file).update(readFileSync('dist'+file))
@@ -27,3 +27,9 @@ self.addEventListener('fetch',event=>{
 })
 `)
 console.log('Precached '+files.length+' local resources · '+version)
+
+// Setup runs locally in the owner’s browser. Keep it outside game precaching.
+const setup=readFileSync("scripts/firebase-setup.html","utf8")
+  .replace("__FIRESTORE__",()=>JSON.stringify(readFileSync("firestore.rules","utf8")))
+  .replace("__DATABASE__",()=>JSON.stringify(readFileSync("database.rules.json","utf8")))
+writeFileSync("dist/firebase-setup.html",setup)

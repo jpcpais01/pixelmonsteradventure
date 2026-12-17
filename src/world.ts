@@ -26,7 +26,9 @@ export function zone(x:number,y:number){
   return x>900?5:x < -420?1:y< -290?2:x>320?3:y>245?4:0
 }
 export function river(y:number){
-  return 246+sin(y/104)*40+sin(y/38)*9+sin(y/11)*3
+  // The river curves around the eastern court before the town bridge.
+  const bend=y< -18&&y> -242?74*sin(Math.PI*(-y-18)/224)**1.35:0
+  return 246+bend+sin(y/104)*40+sin(y/38)*9+sin(y/11)*3
 }
 export function width(y:number){return 48+sin(y/22)*4+max(0,1-abs(y-519)/115)*79}
 export function water(x:number,y:number){return x>1500?x>=shore(y):abs(x-river(y))<width(y)+4}
@@ -34,7 +36,7 @@ const pathX=(y:number)=>y>0?sin(y/60)*31: -79*(1-Math.exp(y/36))+min(0,y+170)*.2
 const pathY=(x:number)=>sin(x/62)*min(19,abs(x-246)*.13)+8
 export function road(x:number,y:number){
   const path=x>=840?coastRoad(x,y):min(oldRoad(x,y),coastRoad(x,y))
-  return x> -558&&x<190&&y> -176&&y<305?min(path,plaza(x,y)-6):path
+  return x> -558&&x<212&&y> -196&&y<305?min(path,plaza(x,y)-6):path
 }
 function oldRoad(x:number,y:number){
   if(x< -930||x>840||abs(y)>607)return 96
@@ -210,7 +212,10 @@ export class World{
     const shop=storefronts[1]
     add(market(shop.panel),shop.x,shop.y-13,52,26,'stall')
     this.props[this.props.length-1].shop=shop.panel
-    solid(starGate.x-26,starGate.y-34,52,22)
+    const gx=starGate.x,gy=starGate.y-30
+    solid(gx-48,gy-14,96,28)
+    this.props.push({img:canvas(108,105).canvas,x:gx,y:gy,w:108,h:105,kind:'astrarium'})
+    oval(p,'#1a1b364c',gx,gy+4,53,28)
     for(const door of storefronts.slice(4)){
       add(hallStamp(door.panel),door.x,door.y-19,door.panel==='arena'?130:106,60,'house')
       this.props[this.props.length-1].shop=door.panel
@@ -218,7 +223,7 @@ export class World{
     for(const [x,y,size] of [[-247,225,.64],[133,225,.58]]){
       add(building(2),x,y,168*size,79*size,'house',size)
     }
-    for(const [x,y] of [[-216,114],[-72,126],[71,126],[140,-32],[-144,-99],[-419,-100],[-502,90],[-377,90],[-269,-102]])
+    for(const [x,y] of [[-216,114],[-72,126],[71,126],[84,-20],[-144,-99],[-419,-100],[-502,90],[-377,90],[-269,-102]])
       add(flowerBox(x*x),x,y,46,10,'planter')
     add(fountain(),-129,31,76,71,'fountain')
     function rail(x:number,y:number,n:number){
@@ -227,7 +232,7 @@ export class World{
     rail(-248,132,3);rail(-371,128,2);rail(160,93,3);rail(-238,-102,1)
     rail(476,80,4);rail(-581,360,5);rail(-155,358,5);rail(-739,-22,3)
     add(sign(),-276,73,14,12,'sign');add(sign(),-17,376,13,12,'sign')
-    add(lamp(),161,-17,9,9,'lamp');add(lamp(),-106,121,9,9,'lamp');add(lamp(),106,104,9,9,'lamp');add(lamp(),333,40,9,9,'lamp');add(lamp(),-350,90,9,9,'lamp');add(lamp(),-532,-20,9,9,'lamp');add(lamp(),-269,-102,9,9,'lamp')
+    add(lamp(),182,-25,9,9,'lamp');add(lamp(),-106,121,9,9,'lamp');add(lamp(),106,104,9,9,'lamp');add(lamp(),333,40,9,9,'lamp');add(lamp(),-350,90,9,9,'lamp');add(lamp(),-532,-20,9,9,'lamp');add(lamp(),-269,-102,9,9,'lamp')
     for(const y of crossings){
       const x=y===7?161:round(river(y))-85
       this.props.push({x:x+85,y:y+37,w:171,h:26,img:fence(6,true),kind:'rail'})
@@ -249,7 +254,7 @@ export class World{
       if(family===2)return 2
       return blossom?1:0
     }
-    grow(127,-136,1,.92);grow(-563,182,0,.79);grow(-363,196,1,.56);grow(361,-68,0,1.27)
+    grow(111,-231,1,.92);grow(-563,182,0,.79);grow(-363,196,1,.56);grow(361,-68,0,1.27)
     grow(342,182,0,1);grow(207,315,1,.92);grow(-278,393,0,.97)
     for(let x=-394;x<192;x+=66){
       if(abs(x+89)<33)continue
@@ -263,7 +268,7 @@ export class World{
       const size=.72+s()*.46
       if(y<=1112||heat(x,y)<.32)add(bushes[tint][form],x,y,28,13,'bush',size)
     }
-    for(let [x,y] of [[-272,137],[-236,-109],[-287,137],[144,-83],[149,-62],[-350,135],[-362,173],[-358,128],[205,155]])bush(x,y)
+    for(let [x,y] of [[-272,137],[-236,-109],[-287,137],[171,-191],[186,-178],[-350,135],[-362,173],[-358,128],[205,155]])bush(x,y)
     for(let i=0;i<520;i++){
       const x=round(s()*2000-1000),y=round(s()*1440-720)
       if(x> -567&&x<386&&y> -271&&y<336||road(x,y)<34||abs(x-river(y))<width(y)+15)continue
@@ -378,6 +383,6 @@ export class World{
     lightMap(p)
     this.props.push(...fringe)
     this.props.sort((a,b)=>a.y-b.y)
-    this.blockers=this.props.filter(a=>['tree','cherry','house','ruin','stall','volcano','signal','lighthouse','windmill'].includes(a.kind))
+    this.blockers=this.props.filter(a=>['tree','cherry','house','ruin','astrarium','stall','volcano','signal','lighthouse','windmill'].includes(a.kind))
   }
 }

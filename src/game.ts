@@ -1,10 +1,11 @@
+import {walkVisitors,type Visitor} from './visitors'
 import {formations,loadFormation,moveSlot,station} from './formation'
 import {pets,updatePet} from './pets'
 import {loadAuras,auraStats,rarityOf,type AuraState} from './auras'
 import {stable,legacyMounts,mountStats,type Mount} from './mounts'
 import {ashPacks,ashLoot} from './volcanic'
 import {starGate,storefronts} from './town'
-import {saveKey,previousPreferences} from './save'
+import {saveKey,previousPreferences,currentProfile,slotKey} from './save'
 import {earnPatrol,capacity,loadAdventure,keepers,ringCenter,rideXP,type Adventure} from './adventure'
 import {planTrial,resolveTrial,type Trial,type TrialKind} from './trials'
 import {isNight,restDuration,timeLabel} from './clock'
@@ -59,6 +60,12 @@ type Save={
 export type Effect={kind:string,caster?:Point,victim?:Fighter,scale?:number,targetScale?:number,source:Point,target:Point,age:number,life:number,id:number,label?:string,special?:boolean,move?:0|1|2}
 export {saveKey}
 export class Game{
+  readonly profile=currentProfile()
+  readonly localKey=slotKey(this.profile)
+  visitors=new Map<number,Visitor>()
+  waveUntil=0
+  onSave=(_state:string)=>{}
+  switchingProfile=false
   sound=new Sound()
   world=new World()
   perspective=false
@@ -101,7 +108,7 @@ export class Game{
   recruit?:number
   constructor(){
     try{
-      const data=JSON.parse(localStorage.getItem(saveKey)||'null')
+      const data=JSON.parse(localStorage.getItem(this.localKey)||'null')
       if(data?.party?.length||data?.created){
         this.save={...this.save,...data,ambience:data.ambience??data.sfx??true,
           survey:Number.isInteger(data.survey)?data.survey&((1<<circles.length)-1):0,
@@ -331,11 +338,15 @@ export class Game{
     if(gains.length)this.onLevels(gains)
   }
   persist(){
-    if(this.flight||this.fight||!this.save.created)return
+    if(this.switchingProfile||this.flight||this.fight||!this.save.created)return
     this.recordLevels()
     this.save.pos={x:this.hero.x,y:this.hero.y}
     this.save.defeated=[...new Set(this.wild.filter(w=>w.away>0).map(w=>w.group))]
-    try{localStorage.setItem(saveKey,JSON.stringify(this.save))}catch{this.notify('Storage unavailable · progress is temporary')}
+    try{
+      const data=JSON.stringify(this.save)
+      localStorage.setItem(this.localKey,data)
+      this.onSave(data)
+    }catch{this.notify('Storage unavailable · progress is temporary')}
   }
   paneTo(name=''){
     if(this.flight&&name)return
@@ -812,6 +823,7 @@ export class Game{
   }
   update(dt:number){
     if(this.pane)return
+    walkVisitors(this.visitors,dt)
     this.time+=dt
     this.save.time+=dt
     if(this.time>=this.nextSoundscape)this.updateSoundscape()

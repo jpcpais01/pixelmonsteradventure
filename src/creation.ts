@@ -1,3 +1,4 @@
+import {currentProfile} from './save'
 import {localPoint} from './display'
 import type {Gear} from './gear'
 import './creation.css'
@@ -204,6 +205,7 @@ export function mountCreation(modal:HTMLElement,initial:Character,onDone:(c:Char
     <div class="cc-land">
       <canvas aria-label="Hero preview"></canvas>
       <div class="cc-banner"><span class="wordmark">Wildlands</span></div>
+      <button type="button" class="cc-account" data-do="account">${currentProfile()?"Account":"Sign in"}</button>
       ${turns(-1)}${turns(1)}
       <div class="cc-class" aria-live="polite"><strong></strong><p></p></div>
     </div>
@@ -288,8 +290,12 @@ export function mountCreation(modal:HTMLElement,initial:Character,onDone:(c:Char
     redraw()
   }
   form.onclick=e=>{
-    e.stopPropagation()
     const button=(e.target as HTMLElement).closest('button')
+    if(button?.dataset.do==='account'){
+      Object.assign(initial,character,{name:input.value})
+      return // Bubble to the account handler on the modal.
+    }
+    e.stopPropagation()
     if(!button||button.type==='submit')return
     const key=button.dataset.choice as 'hair'|'skin'|'job'|undefined
     if(key==='job')character.job=+button.value as Character['job']

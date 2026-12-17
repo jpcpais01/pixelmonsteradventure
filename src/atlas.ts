@@ -181,6 +181,12 @@ export function mountAtlas(root:HTMLElement,mini:Minimap,g:Game){
       }
       p.restore();block(a,11)
     }
+    for(const v of g.visitors.values()){
+      const a=project({x:v.tx,y:v.ty})
+      if(!inView(a))continue
+      pin(a,7,'#064e50','#65ffe2');block(a,8)
+      label(v.character.name,a,20,'#9bffec')
+    }
     for(const [name,x,y] of regions)label(name,project({x,y}))
     if(inView(here)){
       pin(here,11,'#145fc89c','#99e7ff')

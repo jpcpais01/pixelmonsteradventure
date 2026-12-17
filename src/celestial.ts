@@ -22,7 +22,7 @@ function gem(p:Ctx,x:number,y:number,r:number){
   polygon(p,'#7671ef',[x,y+r],[x+r*.51,y],[x,y+.12*r])
 }
 let heavens:HTMLCanvasElement|undefined
-function sky(){
+export function sky(){
   if(heavens)return heavens
   const w=896,h=544,p=canvas(w,h),rand=random(746)
   // Low-frequency turbulence shapes the nebula, fine bands break it
@@ -243,7 +243,7 @@ function pedestal(p:Ctx,x:number,y:number,h:number){
 export function firmament(p:Ctx,x:number,y:number,w:number,h:number,t:number,flat:boolean){
   p.save()
   const z=Math.max(w/896,h/544)
-  p.drawImage(sky(),x+(w-z*896)/2,y+(h-z*544)/2,896*z,544*z)
+  if(flat)p.drawImage(sky(),x+(w-z*896)/2,y+(h-z*544)/2,896*z,544*z)
   for(let i=0;i<42;i++){
     const v=(t*.017+i*.371)%1,u=(i*.618)%1
     p.globalAlpha=.45+.45*sin(i+t*2)
@@ -253,8 +253,7 @@ export function firmament(p:Ctx,x:number,y:number,w:number,h:number,t:number,fla
   }
   p.globalAlpha=1
   const u=x+w/2,v=y+h/2+17
-  glow(u,v,268,p,'#507cec',.75)
-  p.drawImage(platform(flat),u-236,v-202)
+  if(flat){glow(u,v,268,p,'#507cec',.75);p.drawImage(platform(true),u-236,v-202)}
   for(let i=0;i<10;i++){
     const a=i*tau/10+t*.085,dx=198*cos(a),dy=154*sin(a)
     if(Math.abs(dx)<165)continue
@@ -262,6 +261,28 @@ export function firmament(p:Ctx,x:number,y:number,w:number,h:number,t:number,fla
     glow(u+dx,v+dy,17,p,'#759bff',.73)
   }
   p.restore()
+}
+
+export function starlight(p:Ctx,t:number,project:(x:number,y:number,z:number)=>{x:number,y:number,scale:number}){
+  const center=project(0,-7,42)
+  glow(center.x,center.y,43*center.scale,p,'#527dff',.82)
+  for(let j=0;j<4;j++)for(let i=0;i<42;i++){
+    const v=i/42,r=22-v*21,a=j*tau/4+t*.81+v*4.4
+    const q=project(r*cos(a),-1-6*v,42+r*sin(a))
+    rect(p,['#a4eaff','#91a3ff','#61deff','#ad94ff'][j],q.x,q.y,(1+i%3)*q.scale,1.4*q.scale)
+  }
+  for(let i=0;i<31;i++){
+    const f=(t*.24+i*.48)%1
+    const q=project(37*cos(i*2.37+t*.4),11*sin(i*1.72),10+f*72)
+    p.globalAlpha=sin(f*Math.PI)
+    rect(p,'#fffae5',q.x,q.y,1,2)
+  }
+  p.globalAlpha=1
+  glint(p,center.x,center.y,4+round(2*sin(t*3)))
+  for(const [x,z] of [[-39,52],[39,52],[0,84]]){
+    const q=project(x,1,z)
+    glow(q.x,q.y,19*q.scale,p,'#79efff',.58+.18*sin(t*3))
+  }
 }
 
 export function portal(p:Ctx,x:number,y:number,scale:number,t:number){

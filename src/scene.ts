@@ -1,3 +1,5 @@
+import {gateMesh} from './astralMesh'
+import {makeStage} from './astralStage'
 import {lampMesh} from './lamp'
 import {basaltRims,causewayLights} from './volcanic'
 import {fountainMesh} from './fountain'
@@ -401,6 +403,7 @@ export class Scene{
       if(a.kind==='lighthouse'){lighthouse(quad);continue}
       if(a.kind==='signal'){signalTower(quad,a.img);continue}
       if(a.kind==='volcano'){volcano(quad,a.species!);continue}
+      if(a.kind==='astrarium'){gateMesh(quad);continue}
       if(a.kind==='fountain'){fountainMesh(quad);continue}
       if(a.kind==='lamp'){lampMesh(quad);continue}
       if(a.kind==='stall'){stall(quad,a.shop);continue}
@@ -507,6 +510,20 @@ export class Scene{
     return changed
   }
 
+  private deck?:ReturnType<typeof makeStage>
+  private stagePitch=0
+  drawStage(l:Lens,width:number,height:number){
+    const same=this.surface.width===width&&this.surface.height===height
+    if(same&&this.stagePitch===l.pitchSin&&this.drawn.x===Infinity)return
+    this.drawn.x=Infinity
+    this.stagePitch=l.pitchSin
+    if(!same){
+      this.surface.width=width;this.surface.height=height
+      this.gl.viewport(0,0,width,height)
+    }
+    this.deck??=makeStage(this.gl)
+    this.deck(l)
+  }
   draw(l:Lens,fade:Set<Prop>,width:number,height:number,time:number,low:boolean,actors:readonly Point[]=[],night=0,amber=0,guide:Point|null=actors[0]){
     const lightChanged=this.lighting.set(night,amber,guide??undefined)
     const changed=this.advanceFade(fade,time)||lightChanged

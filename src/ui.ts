@@ -1,3 +1,4 @@
+import {Account} from './account'
 import {formations} from './formation'
 import {gatePanel} from './gatePanel'
 import {CollectionMenu,mountPreview} from './collection'
@@ -334,7 +335,9 @@ export class UI{
   private mini:Minimap
   private showing:Game['fight']=null
   private updates:((game:Game)=>void)[]=[]
+  private account:Account
   constructor(public g:Game,public r:Renderer){
+    this.account=new Account(g)
     this.mini=new Minimap(g)
     g.render=()=>this.draw()
     g.onLevels=gains=>queueMicrotask(()=>showLevels(g,gains))
@@ -390,7 +393,7 @@ export class UI{
     this.hud.hidden=g.pane==='creation'
     if(this.hud.hidden){
       this.modal.className='show'
-      if(!this.modal.childElementCount)mountCreation(this.modal,g.save.character,c=>g.createCharacter(c),g.save.gear)
+      if(!this.modal.querySelector('.creation'))mountCreation(this.modal,g.save.character,c=>g.createCharacter(c),g.save.gear)
       return
     }
     if(!g.fight||this.showing!==g.fight)this.drawHud()
@@ -444,9 +447,13 @@ export class UI{
       const point=this.r.screen(door)
       const x=Math.round(point.x)
       const compact=screenBox.height<=520
-      const lift=i===0?(compact?61:65):i===1||i===2?63:74
+      const lift=i===0?(compact?61:65):i===2?104:i===1?63:74
       let y=Math.round(point.y-this.r.scale*lift)
-      if(compact&&point.y>84){
+      // Tuck the gate label between the clock and quest tracker when
+      // there is room above the arch on a landscape phone.
+      const gateGap=compact&&i===2&&x>screenBox.width/2+69&&x<screenBox.width-234
+      if(gateGap&&point.y>84)y=Math.max(36,y)
+      else if(compact&&point.y>84){
         const narrow=screenBox.width<700
         if(i===2&&x>screenBox.width-234)y=Math.max(108,y)
         else if(i===1&&narrow)y=Math.max(102,y)
@@ -457,7 +464,7 @@ export class UI{
       const font=Math.max(13,Math.min(20,.0156*screenBox.width))
       const r=screenBox.width<680?door.name.length*3.3+8:font*(1.28+door.name.length*.26)
       const gap=Math.ceil(font*1.6)+10
-      const top=compact?60:90
+      const top=gateGap?28:compact?60:90
       if(y>top&&d<332&&dy> -25){
         for(const a of placed)if(Math.abs(x-a.x)<r+a.r+4&&Math.abs(y-a.y)<gap)y=a.y+gap
       }
@@ -519,6 +526,7 @@ export class UI{
       }
     }
     this.hud.className=g.fight?'battle':g.starter?'opening':'roaming'
+    if(!g.starter&&!g.fight)html+=`<button class="worldBadge frame" data-do="account" ${this.account.online?'':'hidden'}>●  ${this.account.count} / 10</button>`
     this.hud.innerHTML=html;drawIcons(this.hud,g)
     this.signs=Array.from(this.hud.querySelectorAll<HTMLButtonElement>('.shopSign'))
     this.positionSigns()
@@ -597,13 +605,14 @@ export class UI{
         break
       case 'map':heading='World map';body=`<div class="atlas"></div><div class="legend">
         ${g.starter?'Choose a companion to start exploring.':g.fight?'':mountPicker(g)}${g.fight||g.starter?'':btn('coast','Sunspire Coast · '+(s.lights===15?'Restored':signalCount(s.lights)+'/3')+'  ›','coastLink')}</div>`;break
+      case 'account':heading='Account & multiplayer';body=this.account.panel();break
       case 'updates':heading='Game updates';body=this.appUpdates.panel();break
       case 'settings':
         heading='Settings'
         body=`<div class="settingsBody">
           <div class="mixer"><h3>Sound</h3>${channels.map(key=>volumeRow(g,key)).join('')}</div>
           <div class="prefs"><h3>Gameplay</h3>${[['footsteps','Footsteps',g.sound.footsteps],['closeView','Close camera (Z)',s.close],['low','Reduced effects',s.low]].map(([k,l,v])=>`<button data-do="${k}" role="switch" aria-checked="${v}">${l}<span>${v?'On':'Off'}</span></button>`).join('')}</div></div>
-          <p>Progress saves automatically on this device.</p>${actions(btn('guide','Field notes')+(nativeAndroid&&!g.fight?btn('updates','Check for updates'):'')+(canExpand?btn('fullscreen',expanded()?'Exit fullscreen':'Fullscreen'):'')+btn('close','Resume','primary'))}`;break
+          ${g.fight?'<p>Progress saves after battle.</p>':btn('account',g.profile?'Account & multiplayer · Cloud saves':'Account & multiplayer  ›','accountLink')}${actions(btn('guide','Field notes')+(nativeAndroid&&!g.fight?btn('updates','Check for updates'):'')+(canExpand?btn('fullscreen',expanded()?'Exit fullscreen':'Fullscreen'):'')+btn('close','Resume','primary'))}`;break
       case 'coastReward':{
         heading='The light returns'
         const [cape,...gains]=g.result.split('\n')
@@ -626,6 +635,7 @@ export class UI{
   }
   close(){
     if(this.g.pane==='creation')return
+    if(this.g.pane==='account')return this.account.close()
     if(this.g.pane==='updates')return this.g.paneTo('settings')
     if(this.g.pane==='enhance')return this.g.paneTo('companion')
     if(this.g.pane==='retinue')return this.g.paneTo('bag')
@@ -645,6 +655,8 @@ export class UI{
         if(action==='installUpdate')return void this.appUpdates.run('install',g)
       }
     }
+    if(action==='account')return this.account.open()
+    if(action.startsWith('cloud-')&&g.pane==='account')return void this.account.run(action.slice(6))
     if(action==='fullscreen'){
       void toggleDisplay().then(ok=>{if(!ok)g.notify('Fullscreen unavailable in this browser')})
       return

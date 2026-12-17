@@ -1,0 +1,20 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /players/{uid} {
+      function owner() {
+        return request.auth != null && request.auth.uid == uid
+          && request.auth.token.firebase.sign_in_provider == 'google.com';
+      }
+      function validSave() {
+        let s = request.resource.data;
+        return s.keys().hasOnly(['revision','state','updated'])
+          && s.state is string && s.state.size() > 0 && s.state.size() <= 150000
+          && s.revision is int && s.updated == request.time;
+      }
+      allow get: if owner();
+      allow create: if owner() && validSave() && request.resource.data.revision == 1;
+      allow update: if owner() && validSave() && request.resource.data.revision == resource.data.revision + 1;
+    }
+  }
+}

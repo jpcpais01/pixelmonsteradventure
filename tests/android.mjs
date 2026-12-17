@@ -116,5 +116,27 @@ try{
   assert.equal(await page.evaluate(saveKey=>JSON.parse(localStorage[saveKey]).party.length,saveKey),1)
   assert.equal(await page.evaluate(async()=>(await navigator.serviceWorker.getRegistrations()).length),0)
   assert.deepEqual(errors,[])
+  // Android uses the release configuration and the native Google picker.
+  // Simulate cancellation, without contacting any production provider.
+  const webClientId='123-test.apps.googleusercontent.com'
+  await page.route('https://raw.githubusercontent.com/**/public/firebase-config.json',route=>route.fulfill({
+    headers:{'Access-Control-Allow-Origin':'*'},json:{webClientId,apiKey:'demo',appId:'1:123:web:abcd',
+      databaseURL:'https://demo-valley-default-rtdb.firebaseio.com',authDomain:'demo-valley.firebaseapp.com',projectId:'demo-valley'}
+  }))
+  await page.evaluate(()=>{
+    Capacitor.PluginHeaders=[{name:'GoogleAccount',methods:[{name:'signIn',rtype:'promise'}]}]
+    Capacitor.nativePromise=async(plugin,method,options)=>{
+      window.picker={plugin,method,options}
+      throw Error('Cancelled')
+    }
+  })
+  await tap('settings')
+  await tap('account')
+  await tap('cloud-login')
+  await page.getByText(/Google sign-in failed or was cancelled/).waitFor()
+  assert.deepEqual(await page.evaluate(()=>window.picker),{plugin:'GoogleAccount',method:'signIn',options:{clientId:webClientId}})
+  assert.equal(await page.evaluate(()=>localStorage.getItem('wildkin/2/active')),null)
+  assert.deepEqual(errors,[])
+  console.log('Native Google sign-in bridge and cancellation passed.')
   console.log(`${files.length} packaged files verified. Offline start, companion choice, Back, simulated update flow, settings and save reload passed.`)
 }finally{await browser.close()}

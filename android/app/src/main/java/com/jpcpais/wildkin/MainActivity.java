@@ -14,6 +14,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle state) {
         registerPlugin(UpdatesPlugin.class);
+        registerPlugin(GoogleAccountPlugin.class);
         super.onCreate(state);
         if (bridge == null) return;
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);

@@ -1,5 +1,6 @@
+import type {Visitor} from './visitors'
 import {starGate} from './town'
-import {firmament,gatePitch,smooth,portal,rebirth} from './celestial'
+import {firmament,gatePitch,smooth,starlight,portal,rebirth} from './celestial'
 import {drawPet} from './pets'
 import {ridingRank} from './mounts'
 import {drawAura} from './auras'
@@ -180,8 +181,10 @@ export class Renderer{
     if(g.trial?.kind==='bond'){
       // Anchor the entire celestial deck in view. Tight tracking on the
       // last survivor would leave the guardian's transformation offscreen.
-      this.lens.pitch(gatePitch)
-      this.w=this.battleWidth;this.h=this.battleHeight
+      this.lens.pitch(gatePitch-(g.save.low||this.reduced.matches?0:11*(1-smooth((g.time-g.battleStart)/1.65))))
+      // Reserve space above the far rim for the guardian's crown and bar.
+      this.h=Math.max(398,this.battleHeight)
+      this.w=this.battleWidth*(this.h/this.battleHeight)
       this.scale=screenBox.width/this.w
       this.x=ringCenter.x-this.w/2;this.y=ringCenter.y-this.h/2-17
       this.lens.focus(ringCenter.x,ringCenter.y,this.w,this.h+34)
@@ -411,7 +414,13 @@ export class Renderer{
       p.translate(u+axis(u-focus.x,this.w),v+axis(v-focus.y+24,this.h))
       p.scale(zoom,zoom);p.translate(-u,-v)
     }
-    if(sky)firmament(p,x,y,this.w,this.h,low?0:t,!this.scene)
+    if(sky){
+      if(this.scene){
+        this.scene.drawStage(this.lens,low?this.battleWidth:this.width,low?this.battleHeight:this.height)
+        if(focus&&!low)p.drawImage(this.scene.surface,x,y,this.w,this.h)
+      }
+      firmament(p,x,y,this.w,this.h,low?0:t,!this.scene)
+    }
     else if(!this.scene)p.drawImage(g.world.p.canvas,-W,-H)
     if(x+this.w>830)coastalAir(p,g,this.scene?this.lens:undefined,x,y,t,dark,low)
     if(this.battleMix&&this.scene&&!sky){
@@ -601,8 +610,9 @@ export class Renderer{
       }
       const keeper=id===-1||!!stag?.mount
       const npc=id===-1?keepers.find(k=>k===origin):undefined
-      const character=npc?.character??(keeper?g.save.character:undefined)
-      const gear=keeper&&!npc?g.save.gear:undefined
+      const visitor=keeper&&'sid' in origin?origin as Visitor:undefined
+      const character=visitor?.character??npc?.character??(keeper?g.save.character:undefined)
+      const gear=visitor?.gear??(keeper&&!npc?g.save.gear:undefined)
       const mon=origin===g.pet?g.party[0]:'mon' in origin?(origin as Fighter).mon:undefined
       const crown=mon?.crowned
       const ascension=mon&&pathOf(mon),skin=mon?.skin
@@ -681,6 +691,16 @@ export class Renderer{
       }})
     }
     const h=g.hero
+    if(!g.fight&&!g.starter&&!ride){
+      for(const v of g.visitors.values()){
+        if(!inView(v,94)||v.status===2)continue
+        const opacity=visibility(v,obscured(this.at(v)))
+        if(opacity<.02)continue
+        entity(v,-1,v.angle,v.moving?'walk':'idle',t,false,keeperScale,false,0,opacity)
+        if(!v.status&&inView(v.pet,56)&&!obscured(this.at(v.pet)))
+          entity(v.pet,v.id,v.pet.angle,v.pet.moving?'walk':'idle',t,v.evo,1.04,false,0,opacity)
+      }
+    }
     const casting=g.keeper?.cast
     let poseTime=t
     if(casting){
@@ -709,8 +729,12 @@ export class Renderer{
       if(appear)entity(pet,g.party[0].id,pet.angle,pet.moving?'walk':'idle',t,evolved(g.party[0]),1.12*appear,false,0,appear)
     }
     if(!sky&&inView(starGate,110)){
-      const q=this.at({x:starGate.x,y:starGate.y-17})
-      cast.push({y:q.y,draw:()=>portal(p,q.x,q.y,q.scale,low?0:t)})
+      const gx=starGate.x,gy=starGate.y-30,q=this.at({x:gx,y:gy})
+      if(!this.scene)cast.push({y:q.y,draw:()=>portal(p,q.x,q.y,q.scale,low?0:t)})
+      else if(g.hero.y>=gy||Math.abs(g.hero.x-gx)>52)starlight(p,low?0:t,(dx,dy,z)=>{
+        const v=this.lens.project(gx+dx,gy+dy,floor(gx,gy)+z)
+        return {x:x+v.x,y:y+v.y,scale:v.scale}
+      })
     }
     if(!g.starter&&!g.fight&&!ride){
       if(inView(townGate)){
@@ -844,6 +868,26 @@ export class Renderer{
       glow(u,v,10*q.scale,p,'#ffe490',light*.8)
     }
     while(k<cast.length)cast[k++].draw()
+    if(!g.fight&&!g.starter&&!ride&&(g.visitors.size||g.waveUntil>Date.now())){
+      const now=Date.now()
+      const nameplate=(a:Point,text:string,waving:boolean)=>{
+        const q=this.at(a)
+        if(!inView(a,36,q)||obscured(q))return
+        p.save()
+        p.translate(q.x,q.y-68*q.scale);p.scale(q.scale,q.scale)
+        p.font='700 10px "Nunito Sans", sans-serif';p.textAlign='center'
+        const w=p.measureText(text).width+14
+        p.fillStyle='#061422dd';p.strokeStyle=waving?'#ffe9a6':'#6addc7'
+        p.beginPath();p.roundRect(-w/2,-11,w,15,4);p.fill();p.stroke()
+        p.fillStyle=waving?'#ffde84':'#c3fff4';p.fillText(text,0,0)
+        p.restore()
+      }
+      for(const v of g.visitors.values())if(v.status!==2){
+        const waving=now<v.waveUntil
+        nameplate(v,v.character.name+(waving?'  ·  Hello!':v.status?'  ·  In battle':'  ·  Lv. '+v.level),waving)
+      }
+      if(now<g.waveUntil)nameplate(g.hero,'Hello!',true)
+    }
     if(!change)drawPet(g,p,a=>this.at(a),dark)
     if(ride&&!ride.land&&g.flight)paintFlight(p,g,g.flight,ride,this.scene?this.lens:undefined,x,y,dark,amber,low)
     const labels:{x:number,y:number,half:number,e:Effect}[]=[]
