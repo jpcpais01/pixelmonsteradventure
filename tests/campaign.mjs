@@ -31,6 +31,10 @@ try{
         if(pane==='battle'?(!g.fight||g.pane):g.pane!==pane)fail('Travel to '+pane)
       }
       while(active(g.save.quests)){
+        // Specialize in each class's central branch. Shielded warriors
+        // can invest in attack, while lighter classes shore up survival.
+        const build=job===0?[1,4,0,3,7,6,10,9,13]:[1,4,2,5,7,8,10,11,13]
+        for(const id of build)if(g.canLearn(id))g.learnTalent(id)
         const q=active(g.save.quests)
         if(g.questReady){
           const prior=g.save.coins
@@ -41,7 +45,7 @@ try{
           continue
         }
         if(g.save.wins>=quests.reduce((n,q)=>n+q.target,0)||losses>5)fail('Campaign stalled')
-        if(g.save.wins===4&&g.save.spells.includes('bolt')){
+        if((g.save.wins===4||job===2&&q.boss&&bossReady(g.save.quests))&&g.save.spells.includes('bolt')){
           g.equipSpell('bolt')
           g.equipSpell('buff')
         }
@@ -53,6 +57,7 @@ try{
         for(const i of [1,2])if(g.party[i]&&!g.lineup.includes(i))g.setSupport(i)
         g.trackQuest()
         travel('battle')
+        if(g.resetTalents()||g.learnTalent(2))fail('Mid-fight talent change')
         if(!needed(g.save.quests,g.group[0].group))fail('Wrong group')
         if(g.team.length!==Math.min(3,g.party.length))fail('Saved lineup')
         if(bossReady(g.save.quests)){
@@ -82,6 +87,9 @@ try{
       travel('shop')
       g.persist()
       const save=JSON.parse(localStorage.getItem(saveKey))
+      if(!save.talents.includes(13)||save.talents.length!==9)fail('Talent progression')
+      if(!g.resetTalents()||g.talentPoints!==9||g.save.coins!==save.coins)fail('Free respec')
+      if(JSON.parse(localStorage.getItem(saveKey)).talents.length)fail('Persisted refund')
       return {job,quests:save.quests.index,total:quests.length,bosses:bosses.size,level:g.level,
         gear:save.gear.equipped.filter(n=>n>=0).length,wins:save.wins,losses,links,spells:[...spells],
         meanTime:+(times.reduce((a,b)=>a+b)/times.length).toFixed(2),sidePercent:Math.round(onSide/seconds*100)}

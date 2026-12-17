@@ -1,3 +1,4 @@
+import {saveKey} from '../src/save.ts'
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {mkdirSync} from 'node:fs'
@@ -82,8 +83,8 @@ try{
   await check('turned-map')
   // Hit a point on the east bridge. Local x increases towards screen bottom.
   const box=await page.locator('.atlas canvas').boundingBox()
-  await page.touchscreen.tap(box.x+box.width*.496,box.y+box.height*2450/3980)
-  await page.waitForFunction(()=>JSON.parse(localStorage['wildkin/1']).pos.x>50)
+  await page.touchscreen.tap(box.x+box.width*(1-1303/3552),box.y+box.height*2450/3980)
+  await page.waitForFunction(saveKey=>JSON.parse(localStorage[saveKey]).pos.x>50,saveKey)
   await tap('settings')
   await tap('fullscreen')
   assert.equal(await page.locator('[data-do=fullscreen]').textContent(),'Fullscreen')

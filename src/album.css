@@ -1,0 +1,133 @@
+/* Creature album and the party's detail view share a page. */
+#overlay .panel.bestiary{width:min(896px,100%);--album-gap:18px}
+.albumCount{position:absolute;right:74px;top:23px;color:var(--jade);font-size:14px}
+.albumStrip{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin-bottom:var(--album-gap)}
+#overlay .albumStrip button{
+  display:grid;place-items:center;min-height:0;min-width:0;flex:0 1 min(calc((100% - 91px)/16),54px);
+  aspect-ratio:1;padding:2px;border-radius:6px;background:var(--card);border:1px solid transparent
+}
+.albumStrip i,.swapTarget i{width:100%;height:100%;display:block}
+.albumStrip canvas,.swapTarget canvas,.albumMoves canvas,.albumPortrait canvas{display:block;image-rendering:pixelated}
+.albumStrip .unseen i{filter:grayscale(.85);opacity:.5}
+#overlay .albumStrip .discovered{border-color:#70afad88}
+#overlay .albumStrip button[aria-pressed=true]{border-color:var(--gold);background:#264847;box-shadow:0 0 0 1px #e3b9767d}
+.albumPage{display:grid;grid-template-columns:1fr 1.06fr;gap:calc(var(--album-gap) * 1.35);text-align:left}
+.albumPage>*{min-width:0}
+.albumPortrait{display:flex;flex-direction:column}
+.albumPortrait .scenic{flex:1;min-height:214px;align-items:center}
+.albumPortrait .scenic:before{background:linear-gradient(transparent 52%,#041720f7)}
+.albumPortrait [data-actor]{position:absolute;width:100%;height:87%;top:0;object-fit:contain;object-position:bottom}
+.albumPortrait .name{position:absolute;bottom:0;inset-inline:0;padding:16px;justify-content:space-between;margin:0;
+  background:linear-gradient(transparent,#051420cc);font:600 27px/1.1 var(--font);text-shadow:0 1px 3px #010811}
+.albumMeta{display:flex;gap:4px;flex-wrap:wrap;justify-content:space-between;color:var(--mist);font-size:15px;margin-top:15px}
+.albumMeta b{color:var(--jade)}
+#overlay .albumPortrait .actions{margin:12px 0 0;gap:8px}
+#overlay .albumPortrait .actions button{padding-inline:6px;max-width:none;white-space:nowrap}
+.albumTabs{display:flex;border-bottom:1px solid var(--line);margin-bottom:var(--album-gap)}
+#overlay .albumTabs button{color:var(--mist);flex:1;padding:0;min-height:42px;background:transparent;border:0;border-bottom:2px solid transparent;border-radius:0}
+#overlay .albumTabs [aria-pressed=true]{color:var(--gold);border-color:var(--gold)}
+.albumInfo>small{display:block;white-space:normal;color:var(--jade);font-size:15px;margin-top:15px}
+.albumStats{display:grid;grid-template-columns:1fr 1fr;gap:0 20px;margin:12px 0}
+.albumStats div{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)}
+.albumStats dt{text-transform:capitalize;color:var(--mist)}
+.albumStats dd{margin:0;font:600 19px var(--font)}
+.albumMoves>div{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:4px 10px;font-size:15px;color:#d5e0df;line-height:1.35}
+.albumMoves>div+div{margin-top:15px;padding-top:15px;border-top:1px solid var(--line)}
+.albumMoves i{width:42px;grid-row:1/3}
+.albumMoves strong{font:600 19px/1.15 var(--font);color:var(--paper)}
+.albumMoves small{font-size:13px;color:var(--jade)}
+.albumMoves span{grid-column:2/4}
+.albumMoves .locked i{filter:grayscale(.8);opacity:.6}
+.albumMoves .locked small{color:var(--mist)}
+
+@container game (orientation:landscape) and (max-height:590px){
+ #overlay .panel.bestiary{--album-gap:10px;width:min(832px,100%);padding:14px 18px}
+ #overlay .panel.bestiary h2{font-size:24px;margin-bottom:14px}
+ .albumCount{right:68px;top:20px;font-size:13px}
+ .albumPortrait .scenic{min-height:162px}
+ .albumPortrait .name{font-size:22px;padding:10px}
+ .albumMeta{font-size:13px;margin-top:7px}
+ #overlay .albumPortrait .actions{margin-top:8px}
+ #overlay .albumPortrait .actions button{font-size:15px}
+ .albumInfo{font-size:14px}
+ .albumInfo p{margin:8px 0}
+ .albumInfo>small{font-size:13px;margin-top:8px}
+ #overlay .albumTabs button{min-height:37px;font-size:15px}
+ .albumStats{margin:7px 0;gap:0 14px}
+ .albumStats div{padding:5px 0}
+ .albumStats dd{font-size:17px}
+ .albumMoves>div{font-size:13px;gap:3px 7px}
+ .albumMoves>div+div{margin-top:7px;padding-top:7px}
+ .albumMoves strong{font-size:16px}
+ .albumMoves small{font-size:12px}
+ .albumMoves i{width:32px}
+}
+@container game (orientation:landscape) and (max-height:365px){
+ #overlay .panel.bestiary{--album-gap:7px;padding:9px 13px}
+ #overlay .panel.bestiary h2{font-size:21px;margin-bottom:11px}
+ .albumCount{top:15px}
+ .albumStrip{gap:4px}
+ #overlay .albumStrip button{padding:1px;flex-basis:min(calc((100% - 61px)/16),39px)}
+ .albumPortrait .scenic{min-height:127px}
+ .albumPortrait .name{font-size:19px;padding:7px}
+ .albumMeta{margin-top:4px}
+ #overlay .albumPortrait .actions{margin-top:5px}
+ #overlay .albumPortrait .actions button{font-size:14px;gap:3px}
+ .albumInfo{font-size:13px}
+ .albumInfo p,.albumStats{margin:4px 0;line-height:1.32}
+ .albumStats div{padding:3px 0}
+ .albumStats dd{font-size:16px}
+ .albumInfo>small{margin-top:5px}
+ #overlay .albumTabs button{min-height:32px}
+ .albumMoves>div{gap:2px 6px;line-height:1.24}
+ .albumMoves>div+div{margin-top:4px;padding-top:4px}
+ .albumMoves i{width:27px}
+}
+@container game (max-width:620px){
+ .albumPage{grid-template-columns:1fr 1.16fr}
+ .albumMoves strong{font-size:15px}
+ .albumMoves small{font-size:11px}
+ .albumMoves>div{font-size:12px}
+ .albumStats{column-gap:9px}
+ .albumStats dd{font-size:14px}
+ .albumPortrait .type{font-size:11px}
+}
+@container game (orientation:portrait){
+ #overlay .albumStrip button{flex-basis:min(calc((100% - 43px)/8),52px)}
+}
+@container game (orientation:portrait) and (max-width:620px){
+ #overlay .panel.bestiary{--album-gap:10px}
+ #overlay .panel.bestiary h2{margin-bottom:6px;font-size:21px}
+ .albumCount{text-align:left;position:static;margin-bottom:7px}
+ .albumPage{grid-template-columns:auto}
+ .albumPortrait .scenic{min-height:160px}
+ .albumPortrait .name{font-size:21px;padding:9px}
+ .albumMoves strong{font-size:17px}
+ .albumMoves>div{font-size:14px}
+ .albumStats dd{font-size:16px}
+}
+
+@container game (orientation:portrait) and (max-width:360px) {
+ .albumInfo,.albumInfo>small,.albumMeta,.albumCount{font-size:13px}
+ .albumPortrait .scenic{min-height:120px}
+ .albumInfo p,.albumStats,.albumInfo>small,.albumMeta{margin:4px 0}
+ .albumStats div{padding:3px 0}
+ .albumMoves>div{font-size:13px}
+ .albumMoves>div+div{margin-top:7px;padding-top:7px}
+ #overlay .albumTabs button{min-height:36px;font-size:14px}
+ #overlay .albumPortrait .actions{margin:0}
+}
+
+/* Keep the selected portrait in reach without pushing controls off screen. */
+.albumStrip:has(button:nth-child(17)){
+  flex-wrap:nowrap;justify-content:start;overflow-x:auto;overflow-y:hidden;
+  scroll-snap-type:x proximity;scrollbar-width:thin;touch-action:pan-x;
+  scrollbar-color:#618e91 transparent;padding:2px 2px 4px
+}
+#overlay .albumStrip:has(button:nth-child(17)) button{
+  flex:0 0 clamp(33px,4.4cqw,48px);scroll-snap-align:center;touch-action:pan-x
+}
+@container game (orientation:landscape) and (max-height:590px){
+  #overlay .teamChoices:has(button:nth-child(19)){gap:4px}
+  #overlay .teamChoices:has(button:nth-child(19)) button{flex-basis:min(calc((100% - 21px)/6),37px)}
+}

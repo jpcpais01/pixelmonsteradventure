@@ -1,5 +1,5 @@
 import {worldHour} from './clock'
-import {W,E,H} from './bounds'
+import {W,E,H,mapHeight,south} from './bounds'
 import {canvas} from './pixels'
 import type {World,Point} from './world'
 import {elevation,floor} from './depth'
@@ -7,7 +7,7 @@ import {elevation,floor} from './depth'
 // Slant of the key light in world units per unit of height. The painted
 // roof, foliage and character highlights all face the same fixed sky.
 export const sun={x:.52,y:.69}
-const width=4096,height=2*H+96,cx=(E-W)/2
+const width=4096,height=mapHeight+96,cx=(E-W)/2,cy=(south-H)/2
 const limit=(n:number)=>Math.max(0,Math.min(1,n))
 const ramp=(n:number)=>{const a=limit(n);return a*a*(3-2*a)}
 export function daylight(seconds:number){
@@ -24,16 +24,21 @@ export function beacons(world:World){
   for(const a of world.props){
     const add=(dx:number,dy:number,z:number,r:number,power:number)=>
       lights.push({x:a.x+dx,y:a.y+dy,z:elevation(a.x,a.y)+z,r,power})
+    if(a.kind==='volcano'){
+      if(a.species===0)add(0,-95,158,228,1)
+      if(a.species===2||a.species===3)add(0,-15,21,65,.8)
+    }
     if(a.kind==='lamp')add(6,-9.6,51,92,1)
     if(a.kind==='lighthouse'||a.kind==='windmill')add(0,0,31,96,.86)
     if(a.kind==='house'){
-      if(a.x===11)add(-51,19,34.5,76,.84)
+      const scale=a.w/a.img.width
+      if(a.x===11)add(-51,19,34.5,68,.78)
       else for(const i of [-1,1]){
-        add(i*29,8,50,73,.74)
-        add(i*58,0,50,60,.49)
+        add(i*29*scale,8*scale,50*scale,67*scale,.69)
+        add(i*58*scale,0,50*scale,52*scale,.43)
       }
     }
-    if(a.kind==='stall')for(const i of [-1,1])add(i*24,0,35,53,.81)
+    if(a.kind==='stall')for(const i of [-1,1])add(i*24,0,35,48,.71)
   }
   return lights
 }
@@ -52,7 +57,7 @@ float sampleHeight(vec2 st,float h){
   return smoothstep(2.6,8.5,texture2D(occluders,st).r*480.-80.-h);
 }
 float shadeAt(vec3 q){
-  vec2 st=(q.xy+ray*q.z-vec2(${cx}.,0.))*unit+.5;
+  vec2 st=(q.xy+ray*q.z-vec2(${cx}.,${cy}.))*unit+.5;
   if(max(abs(st.x-.5),abs(st.y-.5))>.498)return 0.;
   vec2 a=unit*vec2(.36,1.3);
   vec2 b=unit*vec2(-1.3,.36);
@@ -74,7 +79,7 @@ vec3 skyLight(vec3 c,float strength){
   moon*=mix(vec3(1.),vec3(.43,.51,.68),shadow);
   vec3 rgb=mix(lit,moon,night);
   if(night+gold>.005){
-    float warm=texture2D(lamplight,(site.xy-vec2(${cx}.,0.))*unit+.5).r;
+    float warm=texture2D(lamplight,(site.xy-vec2(${cx}.,${cy}.))*unit+.5).r;
     warm*=1.-smoothstep(42.,113.,site.z);
     rgb+=warm*(night+gold*.23)*(vec3(.216,.084,.013)+c*vec3(.86,.61,.135));
     vec3 delta=(site-guide)*vec3(.011,.011,.016);
@@ -90,7 +95,7 @@ attribute vec3 position;
 attribute vec2 tex;
 varying vec2 uv;
 void main(){
-  vec2 loc=position.xy-vec2(${cx}.,0.)+position.z*vec2(${sun.x},${sun.y});
+  vec2 loc=position.xy-vec2(${cx}.,${cy}.)+position.z*vec2(${sun.x},${sun.y});
   gl_Position=vec4(loc/vec2(${width/2}.,${height/2}.),1.-(position.z+80.)/240.,1.);
   uv=tex;
 }
@@ -156,7 +161,7 @@ export class Skylight{
     texture(gl.TEXTURE2)
     const p=canvas(width/4,height/4)
     p.scale(.25,.25)
-    p.translate(width/2-cx,height/2)
+    p.translate(width/2-cx,height/2-cy)
     for(const b of beacons(world)){
       const g=p.createRadialGradient(b.x,b.y,1,b.x,b.y,b.r)
       g.addColorStop(0,'white');g.addColorStop(.4,'#ffffff90');g.addColorStop(1,'#ffffff00')
@@ -201,7 +206,7 @@ export class Skylight{
     gl.clearColor(.36,.52,.52,1)
   }
   shade(x:number,y:number,z:number){
-    const u=Math.round((x+sun.x*z-cx+width/2)*this.stride/width),v=Math.round(y+sun.y*z)+height/2
+    const u=Math.round((x+sun.x*z-cx+width/2)*this.stride/width),v=Math.round(y+sun.y*z)+height/2-cy
     let cover=0
     for(let j=-4;j<=4;j+=4)for(let i=-4;i<=4;i+=4)
       if(this.heights[(v+j)*this.stride+u+i]*480/255>z+85)cover++
@@ -214,7 +219,7 @@ export class Skylight{
 export function paintCastShadows(world:World){
   const c=world.p.canvas
   const p=canvas(c.width,c.height)
-  p.translate(W,c.height/2)
+  p.translate(W,H)
   for(const a of world.props){
     if(a.kind==='rail')continue
     p.save()
@@ -224,7 +229,7 @@ export function paintCastShadows(world:World){
     p.restore()
   }
   p.globalCompositeOperation='source-in';p.fillStyle='#141b43'
-  p.fillRect(-W,-c.height/2,c.width,c.height)
+  p.fillRect(-W,-H,c.width,c.height)
   world.p.save();world.p.resetTransform()
   world.p.globalAlpha=.4;world.p.drawImage(p.canvas,0,0);world.p.restore()
 }

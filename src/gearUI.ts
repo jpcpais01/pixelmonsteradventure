@@ -197,7 +197,7 @@ function refreshAtMidnight(modal:HTMLElement,g:Game,root:HTMLElement){
 export function mountGear(modal:HTMLElement,g:Game,mode:'equipment'|'shop'){
   const shop=mode==='shop',s=g.save,{job}=s.character,{gear}=s,{items,equipped}=gear
   const day=marketDay(),stock=dailyStock(day)
-  const power=gearPower(gear),current=keeperStats(job,s.xp,power)
+  const power=gearPower(gear),current=keeperStats(job,s.xp,power,s.talents)
   const existing=modal.querySelector<HTMLElement>('.gear-window[data-mode="'+mode+'"]')
   const root=existing??document.createElement('section')
   if(!existing){
@@ -227,7 +227,7 @@ export function mountGear(modal:HTMLElement,g:Game,mode:'equipment'|'shop'){
   const equipDelta=itemPower(piece)-equippedPower(slot)
   const canImprove=items.some(i=>itemPower(i)>equippedPower(i.slot))
   const details=(delta:number)=>{
-    const after=keeperStats(job,s.xp,power+delta)
+    const after=keeperStats(job,s.xp,power+delta,s.talents)
     return `<div class="g-stats">${labels.map(k=>{
       const n=after[k]-current[k]
       return `<div>${k}<b>${current[k]}${n?`<em class="${n<0?'minus':''}">${n>0?'+':''}${n}</em>`:''}</b></div>`

@@ -1,14 +1,16 @@
 # Wildlands · Willow Vale
 
-A single-player, offline-capable creature RPG in TypeScript. The roads from Willowbrook run west to Copperwood, through Cinder Pass and Rimepine Heights, south to Reedwater and Iris Fields, and east to Sunspire Coast. Eleven species each have a second form at level 4.
+A single-player, offline-capable creature RPG in TypeScript. The roads from Willowbrook run west to Copperwood, through Cinder Pass and Rimepine Heights, south to Reedwater and Iris Fields, and east to Sunspire Coast. Continue south into Ashfall Reach and cross Ember Strait to the Crown Isles. All 22 species have a second form at level 4.
+
+Find Mosshelm, Bellume and Voltgear among the trees of Amberwood. Look for Tideglass on Sunspire Coast, Forgeheart in Ashfall Reach and Ashveil in the Crown Isles. Approach a creature to add it to your album, then use a bond trial, Wild Link or the Pet Market to recruit it.
 
 ## Android
 
 **[Download Wildlands.apk](https://raw.githubusercontent.com/jpcpais01/pixelmonsteradventure/android-downloads/Wildlands.apk)** · [Release notes](https://github.com/jpcpais01/pixelmonsteradventure/releases/latest)
 
-Install over the earlier Wildkin APK to keep your save. Open the APK on an Android phone with a current Android System WebView. Android may ask for permission to install from the browser or file manager. The app includes the game, artwork and audio for offline play. Rotate either way in landscape. Swipe from the edge to reveal system controls. Back closes a menu or backgrounds the game.
+**Version 0.11.0 starts a fresh adventure on every device.** Install over the previous APK. Open the APK on an Android phone with a current Android System WebView. Android may ask for permission to install from the browser or file manager. The app includes the game, artwork and audio for offline play. Rotate either way in landscape. Swipe from the edge to reveal system controls. Back closes a menu or backgrounds the game.
 
-Android saves are separate from browser saves. Install a new APK over the existing app to keep progress. Uninstalling or clearing app storage can remove saves.
+Android saves are separate from browser saves. Each starts at character creation on its first launch of 0.11.0 or later. Audio, camera, reduced effects and battle speed preferences carry over. Uninstalling or clearing app storage can remove saves.
 
 Starting with 0.10.2, open **Settings → Check for updates** outside battle. A check contacts the public GitHub download branch. Choose **Download APK**, then **Install update**. On Android 8 or later, the first install may ask you to allow Wildlands to install apps. Return to Wildlands and confirm the system installer. Earlier builds need the direct download above once.
 
@@ -58,7 +60,7 @@ Import the directory that contains `package.json` as a Vite project. Use Node.js
 
 The production service worker caches the game on first successful load over HTTPS or localhost. Allow that load to finish before going offline. Use the browser's install or Add to Home Screen command. Updates take over after all tabs using the previous version close.
 
-Progress lives in the current browser's local storage under `wildkin/1`. Changing domains or clearing site data affects access to saves. Encounters save when they resolve. Refreshing during a battle resumes the previous saved exploration state.
+Progress lives in the current browser's local storage under `wildkin/2`. The 0.11.0 reset leaves the old `wildkin/1` slot inactive. Only preferences carry over. Changing domains or clearing site data affects access to saves. Encounters save when they resolve. Refreshing during a battle resumes the previous saved exploration state.
 
 ## Mobile display
 
@@ -66,21 +68,24 @@ Install Wildlands from the browser for the most screen space. The app requests f
 
 ## Play
 
-- Create a Warrior, Mage or Archer. Choose your name, hairstyle, hair color and skin tone, then pick your first companion. An older save gets a one-time class selection and keeps its party, wallet, wins and world progress. Each existing win contributes 100 keeper XP.
+- Create a Warrior, Mage or Archer. Choose your name, hairstyle, hair color and skin tone, then pick your first companion.
 - Tap a destination, drag to steer or use WASD or the arrow keys. Shift turns a keyboard heading clockwise by 22.5 degrees. The minimap shows your heading, planned route and nearby creatures. Open it for map travel.
-- Open the map with **M** or tap the minimap. Under **Travel mount**, pick a healthy companion from anywhere in your collection. The choice is saved separately from the battle team. If the chosen mount is down, a healthy mount can fill in until it recovers.
+- Tap a sign in Willowbrook to walk to a service. The fountain court has Willow Market, the inn, the Magic Market and the Pet Market. Go west to the Arena or Guild Farm, or follow the south lane to the Creature Library.
+- Open the map with **M** or tap the minimap. Pinch, scroll or use **+** and **−** for up to 8× zoom. Drag to pan. Tap **You**, **Quest** or **Town** to center the view, toggle wild packs and compasses, or tap a shop icon to visit it.
+- On the map, pick a healthy companion from anywhere in your collection. The choice is saved separately from the battle team. If the chosen mount is down, a healthy mount can fill in until it recovers.
 - Recruit Gale in **The Silent Bell** for **Flight**. Find Rillhart southwest of Willowbrook for **Gallop**, which follows open ground and bridges. They retain their travel skills as Zephyr and Crownstride. Look for Lumenray in Reedwater. This Spirit companion evolves into Veilfin and can turn marks into extra hits.
 - Tap a map destination at least 500 world units away to ride. Water and scenery taps select nearby land. Story and beacon trips start at 700 units and interact with the target on arrival. Shorter trips and trips without a healthy mount use walking. Reloading mid-trip restores the departure point.
 - Take either road east from Bloomfen to **Sunspire Coast**, or open the map and select **Sunspire Coast → Travel to target**. You can rest at the windmill. Catch Sparkfoot (Lightning), Reefling (Tide) and Aster (Celestial) in the fields, along the coast and on the high ground. They evolve into Stormjack, Atollus and Solstice.
+- South of Reedwater and Iris Fields, look for Kilnox, Flitash, Glasscoil, Brinicle and Sootling. Their evolved forms are Caldrake, Solphoenix, Prismwyrm, Venturion and Pyroclast. The stone causeways connect all three islands on foot. Use the crossings to avoid molten rock.
 - In **The Last Light**, win the three guardian encounters in any order and visit the lighthouse to restore its beam. You earn an Epic cape for your class, 360 coins and 500 keeper XP. Watch for an answering signal offshore. Beacon progress is independent of the main story. Press Q to see the main quest at any time during exploration.
 - Follow **Five Notes Home** through 16 quests and five bosses. The right-hand tracker travels to the next encounter. Tap the scroll or press Q for an illustrated quest page with the story, objective and rewards. Open Chapters to revisit each completed quest and its outcome. The campaign takes 59 victories. Each gold marker counts once per chapter, regardless of pack size or whether you link a creature. Clear the patrols before challenging a boss.
 - Visit the ten stone compasses on the outer roads for coin rewards. Their stars turn mint on the map when discovered. Four lodges offer free rest along the route.
 - Open **Battle team** with the paw button or C. Select a portrait, then **Add to team** or **Swap in** to choose up to two supports initially. A third support opens at keeper level 12 and a fourth at level 30. Promoting a support to leader puts the previous leader in its spot. Changes save immediately. **Details** shows techniques and lets you use a potion.
-- Approach a wild creature to battle its pack automatically. Tapping one, pressing E nearby or following a quest also starts combat immediately. The walking leader stays on the field and the selected supports join in. Keeper spells are equipped in advance through **Auto spells**. Esc pauses.
+- Approach a wild creature to battle its pack automatically. Tapping one, pressing E nearby or following a quest also starts combat immediately. The walking leader stays on the field while your supports drop through individual sky rifts. Reduced effects simplifies arrivals. Keeper spells are equipped in advance through **Auto spells**. Esc pauses.
 - Teal circles mark allies and coral diamonds mark enemies. Tap either side’s portrait to highlight that creature and the opponent it is attacking. Tap the portrait again to clear the view. This has no effect on targeting, spells or Link. Tap **1×** to slow battles to **0.75×**, or tap again for normal speed. The speed preference saves after the fight.
 - Mend restores health, Rally boosts power and speed, and Bolt targets a vulnerable opponent. Link recruits the wild creature you tapped or approached at 30% health. New recruits wait in reserve. Tap their name on the victory card to open **Battle team**. Linking a species you own gives 25 coins. Unequip Link to fight without catching.
 - Each species starts with a basic attack and two abilities. In the field guide you can see their effects and recharge times. A teal ring indicates guard, green indicates roots and violet marks vulnerability.
-- Click the keeper portrait for class stats and abilities. Power affects damage, stamina improves healing, agility improves speed and defense reduces damage. Abilities unlock automatically at levels 20, 40 and 60. Leveling continues afterward.
+- Click the keeper portrait for class stats and abilities. Power affects damage, stamina improves healing, agility improves speed and defense reduces damage. Each class has three branches of five talents. Spend a point at levels 1, 5, 10, 15, 20, 30, 40, 50 and 60. Learn a node to open the next one in that branch once you meet its level requirement. Reset outside battle for a full refund.
 - Open Equipment with I or via the backpack. Compare, equip and upgrade weapons, headgear, chest gear, gloves, knee guards, boots, capes and amulets. Equip best selects the highest power in each slot. Each piece changes your keeper’s outfit in the field and during spellcasting. Select **Try on** in Equipment or on a daily market offer, then drag the keeper to rotate freely or use the arrows for 16 fixed angles. You can also drag during character creation. Trying on an item leaves your gear and coins unchanged.
 - Visit the striped stall in central Willowbrook or use **Backpack → Go to market**. Earn coins from battles, repeat links, quests and exploration. Daily stock and prices rotate at midnight UTC using the device clock. The real-money tab is a noninteractive preview. No payments, account or server are involved. You can also buy berry potions.
 - Rest at any inn, lodge or the windmill at any time, even at full health. Each free rest advances the game clock by six hours and fully heals every companion. The rest menu shows your wake-up time.
@@ -90,7 +95,7 @@ Install Wildlands from the browser for the most screen space. The app requests f
 
 After choosing a companion, tap the crossed swords or press **G**. Progress stays with the current offline save.
 
-- **Arena** opens at keeper level 5. Visit the red pennant beside Willow Market or open the Arena tab. Select three to five healthy companions. Your keeper casts alongside them. Ring battles start at full HP, disable Link, and return you to your starting location with field HP intact. Each win earns a sigil. Later story packs also call reinforcements when facing four or five companions.
+- **Arena** opens at keeper level 5. Visit the red pennant on the west side of town or open the Arena tab. Select three to five healthy companions. Your keeper casts alongside them. Ring battles start at full HP, disable Link, and return you to your starting location with field HP intact. Each win earns a sigil. Later story packs also call reinforcements when facing four or five companions.
 - **Side quests** take you to Mira, Oren, Sela and Finn for duels with gear rewards. After a duel, visit that keeper to accept a daily patrol. Track it again from Side quests. Each cleared patrol awards one sigil.
 - **Daily boss** rotates at midnight UTC using the device clock. Your best score for damage, speed and survivors competes against 120 local computer rivals. Awards settle immediately. Improvements pay the difference. Defeat the pack for a crowned companion with 5% more attack. If you already have that species, it gains the crown. No purchases are needed.
 - **Guild farm** lets you join one of three local guilds with an NPC partner. Spend 10 coins per planting. Each victory advances every crop. Harvest three and six times to unlock additional plots. Harvest all crops before switching guilds.
@@ -108,7 +113,7 @@ Biome transitions blend ground, grass and foliage across irregular borders. Ques
 
 There are 132 wild creatures in 71 groups. Grounded grass clumps in each biome respond to nearby feet and spring back after contact. The scene batches visible blades and caches still terrain. Carved pillars use layered stone geometry with inset crystals.
 
-The three keeper classes and all 22 creature forms use articulated meshes in `src/actors`. Each model has its own joints, motion and materials. The GPU transforms indexed geometry with one joint per vertex. Grounded strides follow distance travelled, flying companions keep beating their wings while hovering, and a short local pose blend smooths transitions. Gale and the rider share a skeleton and depth buffer during flight.
+The three keeper classes and all 44 creature forms use articulated meshes in `src/actors`. Each model has its own joints, motion and materials. The GPU transforms indexed geometry with one joint per vertex. Grounded strides follow distance travelled, flying companions keep beating their wings while hovering, and a short local pose blend smooths transitions. Gale and the rider share a skeleton and depth buffer during flight.
 
 The keeper's running cycle in `src/runner.ts` drives both the articulated rig and the sprite fallback. Each step covers 36.8 world units. The heel and toe act as pivots during contact, and the knees solve toward each boot as the hips shift. Footsteps and dust use the same distance clock.
 
@@ -116,7 +121,7 @@ The renderer batches visible poses into a nearest-filtered atlas with a fixed 25
 
 The battle camera rises from 45° to 53–56° and follows the living fighters. Terrain, water, shadows and grass share the lens projection. Foreground canopies fade across the action and keep their outer branches. In group fights, ordinary damage shows as lost health on each bar. Watching a creature brings back numbers for its exchanges.
 
-Combat uses a fixed 60 Hz simulation, interpolated positions, and 16-direction art for all 33 techniques. Portraits use their own artwork. Fonts are bundled locally through Fontsource.
+Combat uses a fixed 60 Hz simulation, interpolated positions, and 16-direction art for all 66 techniques. Portraits use their own artwork. Fonts are bundled locally through Fontsource.
 
 ## ElevenLabs soundtrack
 
@@ -135,18 +140,24 @@ Run `npm run audio:plan` to see which files are present and what remains. The br
 
 | Command | Server | Purpose |
 | --- | --- | --- |
+| `npm run test:town` | Development | Check all seven storefronts, signs and routes from the plaza. |
+| `npm run test:guardians` | Development | Check all six new creatures, recruitment, team, album, talent tree and atlas using the Xiaomi 17 landscape profile (2656 × 1220). |
+| `npm run test:volcanic` | Development | Verify southern encounters, collectibles, navigation and terrain rendering. |
+| `npm run test:talent-ui` | Development | Check all three classes, talent prerequisites, point spending and refunds. |
+| `npm run test:atlas` | Development | Check touch zoom, map navigation and shop selection. |
 | `npm run test:travel` | Development | Check mount selection, small screens, save compatibility, ground travel and automatic quest encounters. |
 | `npm run test:flight` | Development | Check map and quest flights, blocked pins, walking fallback, the chase camera, saving and landing, and the 16-direction wing animation. |
 | `npm run test:standalone` | Development | Simulate a standalone install, retry a denied request with Chromium fullscreen and check post-battle controls in six mobile viewports. |
 | `npm run test:mobile` | Production preview | Exercise fullscreen entry and exit, denied orientation lock, rotated steering, map taps and landscape menus. |
-| `npm run test:render-load` | Development | Measure WebGL submission calls and dynamic buffer uploads over 144 moving frames across six areas at 844 × 390. Use `SINGLE=1` to test without multi-draw. |
+| `npm run test:render-load` | Development | Measure WebGL submission calls and dynamic buffer uploads over 192 moving frames across eight areas at 844 × 390. Use `SINGLE=1` to test without multi-draw. |
 | `npm run test:wardrobe` | Development | Verify 10,752 equipped poses, individual pieces, portraits and upgrade details across all classes. |
 | `npm run test:lighting` | Development | Check shadows, night illumination, six-hour rests at every lodging and a switch to the flat map. Set `SHOTS` to a screenshot directory. |
 | `npm run test:dialogs` | Development | Check 168 menu layouts, all 16 main quest illustrations and archive navigation. Set `ART` to a PNG path to save the chapter art sheet. |
 | `npm run test:expansion` | Development | Check routes to every pack, lodge and compass, survey rewards and long-distance movement. |
 | `npm run test:coast` | Development | Travel to every landmark, recruit three species in battle, restore the lighthouse, reload progress and check responsive layouts. |
-| `npm run test:effects` | Development | Exercise all 33 techniques, Bolt and Link across 16 directions, with ground contacts and reduced effects. |
-| `npm run test:actors` | Development | Render 6,472 GPU samples covering all classes, creature forms and both types of mount. Check for detached pixels, clipping, repeated poses, animation blending and occlusion. |
+| `npm run test:effects` | Development | Exercise all 66 techniques, Bolt and Link across 16 directions, with ground contacts and reduced effects. |
+| `npm run test:actors` | Development | Render 11,576 GPU samples covering all classes, creature forms and both types of mount. Check for detached pixels, clipping, repeated poses, animation blending and occlusion. |
+| `npm run test:software-sprites` | Development | Check all six new creatures in software rendering mode, including 16 directions, movement and attack poses. |
 | `npm run test:art` | Development | Check all spawn routes and 41,616 fallback sprite and attack samples, including blinks, flight and connected creature silhouettes. Set `SHEET` to a PNG path for the sprite sheet. |
 | `npm run icons` | Development | Rebuild the install icons from the Link artwork before building. |
 | `node scripts/field-guide.mjs` | Development | Draw the 4K portrait and sprite reference sheet. |

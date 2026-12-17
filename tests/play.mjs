@@ -1,15 +1,17 @@
+import {previousState,assertFreshStart} from './previous-save.mjs'
+import {saveKey} from '../src/save.ts'
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM || '/usr/bin/chromium'})
 const url=process.env.GAME_URL||'http://localhost:4173'
 const errors=[]
 try{
- const ctx=await browser.newContext({viewport:{width:1440,height:900}})
+ const ctx=await browser.newContext({storageState:previousState(url),viewport:{width:1440,height:900}})
  const page=await ctx.newPage()
  page.on('pageerror',e=>errors.push(String(e)))
- page.setDefaultTimeout(18000)
+ page.setDefaultTimeout(45000)
  const click=action=>page.locator('[data-do="'+action+'"]').last().click()
- const save=()=>page.evaluate(()=>JSON.parse(localStorage['wildkin/1']))
+ const save=()=>page.evaluate(saveKey=>JSON.parse(localStorage[saveKey]),saveKey)
  const snap=async(name)=>{
    if(!process.env.SHOTS)return
    await page.evaluate(()=>Promise.allSettled(document.getAnimations()
@@ -26,6 +28,7 @@ try{
  await page.locator('.cc-style [data-turn="1"]').click()
  await snap('Creation')
  await click('create')
+ await assertFreshStart(page)
  assert.equal((await save()).character.job,2)
  assert.equal((await save()).character.name,'Lyra')
  await snap('Willowbrook')
@@ -41,11 +44,11 @@ try{
  assert.equal(await page.locator('#overlay.show').count(),0)
  assert.equal(await page.locator('.battle button:not([data-unit],.pace)').count(),1)
  assert.equal(await page.locator('.battle button[data-unit]').count(),2)
- await click('pace')
  assert.equal(await page.locator('.pace').innerText(),'0.75×')
  await click('watch0')
  assert.equal(await page.locator('[data-unit="0"]').getAttribute('aria-pressed'),'true')
  await click('pace')
+ assert.equal(await page.locator('.pace').innerText(),'1×')
  await page.waitForTimeout(1400)
  await snap('Battle')
  await page.locator('.result').waitFor({timeout:65000})
@@ -103,7 +106,7 @@ try{
  await click('map')
  const map=page.locator('.atlas canvas')
  const box=await map.boundingBox()
- await page.mouse.click(box.x+box.width*(2460/3980),box.y+box.height*.504)
+ await page.mouse.click(box.x+box.width*(2460/3980),box.y+box.height*1303/3552)
  await page.waitForFunction(()=>document.querySelector('.location div')?.innerText.includes('Bloomfen'),{},{timeout:30000})
  console.log('Crossed east bridge')
  await snap('Bloomfen')

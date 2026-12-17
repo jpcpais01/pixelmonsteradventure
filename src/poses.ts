@@ -22,7 +22,7 @@ export function choreography(id:number, skill:0|1|2, frame:number, evolved:boole
     tail:0, spread:0, wing:0, bank:0,
     fore:0, hind:0, kick:0, trail:0, air:0,
     punch:0, raise:0, guard:0,
-    jaw:0, charge:0
+    jaw:0, charge:0, roll:0
   }
   switch(id*3+skill) {
     case 0: // Flame Fang: coil, extend the muzzle, snap down, recoil.
@@ -323,6 +323,234 @@ export function choreography(id:number, skill:0|1|2, frame:number, evolved:boole
     case 32:
       a.wing=-11*gather+7*strike;a.spread=8*release;a.bow=-5*gather
       a.height=6*release;a.tail=12*wave;a.charge=Math.max(gather,release)
+      break
+    case 33: // Horn Hook. Dip the brow and shoulder into the upswing.
+      a.sway=-3*gather+3*strike
+      a.push=-2*gather+4*strike
+      a.bow=6*gather-6*strike
+      a.height=-2*gather+strike
+      a.bank=-4*gather+5*strike
+      a.reach=2*strike
+      break
+    case 34: // Furnace Rush. Brace, throw weight forward and brake.
+      a.height=-2*gather+2*release-2*recover
+      a.push=-2*gather+3*strike
+      a.reach=3*release
+      a.bow=5*release-4*strike
+      a.fore=6*release-2*recover
+      a.hind=4*release
+      a.raise=3*release
+      a.charge=Math.max(gather,release)
+      break
+    case 35: // Lava Lock. Both forefeet strike the earth together.
+      a.raise=8*release
+      a.height=2*release-3*strike
+      a.bow=-5*release+5*strike
+      a.fore=4*release
+      a.hind=2*gather
+      a.charge=strike
+      break
+    case 36: // Torch Quill. Throw from a banking turn.
+      a.wing=-6*gather+7*release
+      a.spread=5*release
+      a.bank=8*gather-9*release
+      a.sway=3*wave
+      a.height=3*gather-2*strike
+      a.tail=-8*wave
+      break
+    case 37: // Sirocco. Beat the wings out and recoil in the updraft.
+      a.wing=-9*gather+12*release
+      a.height=6*strike-3*gather
+      a.push=5*release-4*recover
+      a.bow=-2*gather+5*release
+      a.spread=8*gather
+      a.tail=9*wave
+      a.charge=gather
+      break
+    case 38: // Sunfall. Close the wings to dive, flare on the return.
+      a.height=11*gather-6*strike+5*recover
+      a.wing=-5*gather+9*recover
+      a.bow=-6*gather+7*release-3*recover
+      a.bank=8*wave
+      a.spread=-11*release+7*recover
+      a.tail=-14*wave
+      a.charge=strike
+      break
+    case 39: // Glass Fang. Snap the neck and fan the hood.
+      a.reach=-4*gather+7*release
+      a.spread=5*gather
+      a.jaw=pulse(2,7,10)
+      a.sway=2*wave
+      a.bow=4*release
+      break
+    case 40: // Vitreous Bind. Draw a loop with the tip of the tail.
+      a.height=6*release
+      a.sway=4*wave
+      a.tail=-13*wave
+      a.spread=8*release
+      a.bank=9*wave
+      a.charge=Math.max(gather,release)
+      break
+    case 41: // Prism Fracture. Contract, flare the hood and strike.
+      a.height=-4*gather+5*release
+      a.reach=7*strike
+      a.push=-3*gather+4*strike
+      a.spread=-6*gather+9*strike
+      a.jaw=release
+      a.tail=-8*release
+      a.charge=release
+      break
+    case 42: // Salt Snap. Extend on the downbeat and close both claws.
+      a.raise=6*gather-2*strike
+      a.guard=-4*release+5*strike
+      a.jaw=release-.6*strike
+      a.punch=5*strike
+      a.push=3*strike
+      a.sway=2*wave
+      break
+    case 43: // Steam Surge. Compress and vent the steam upward.
+      a.height=-2*gather+4*release
+      a.bow=4*gather-6*release
+      a.push=-4*strike
+      a.guard=5*gather
+      a.raise=10*release
+      a.jaw=release
+      a.charge=release
+      break
+    case 44: // Thermal Spring. Open a shell of mist.
+      a.height=2*gather-2*strike
+      a.raise=6*gather+2*release
+      a.guard=8*gather-6*strike
+      a.punch=2*release
+      a.bank=3*wave
+      a.charge=Math.max(gather,release)
+      break
+    case 45: // Scoria Slash. Swipe sideways with the foreclaw.
+      a.bank=6*gather-7*strike
+      a.sway=3*wave
+      a.push=5*strike
+      a.bow=3*strike
+      a.tail=-7*wave
+      a.fore=5*release
+      a.raise=3*release
+      break
+    case 46: { // Cinder Roll. Curl tight before pushing off.
+      const u=Math.min(1,Math.max(0,(frame-5)/7))
+      a.roll=2*Math.PI*u*u*(3-2*u)
+      a.height=4*Math.sin(u*Math.PI)-2*recover
+      a.bow=6*gather
+      a.reach=-3*gather
+      a.chest=-3*release
+      a.tail=6*wave
+      a.charge=release
+      break
+    }
+    case 47: // Amber Fan. A broad tail sweep throws the detached scales.
+      a.tail=13*wave
+      a.chest=5*gather-3*release
+      a.height=2*release
+      a.bank=7*wave
+      a.sway=-5*wave
+      a.push=3*release
+      a.charge=release
+      break
+    case 48: // Brass Jab. Draw the fist back and fire it off its rail.
+      a.punch=7*release-3*gather
+      a.push=3*strike;a.bank=5*wave
+      a.bow=-3*gather+5*release;a.raise=4*gather
+      break
+    case 49: // Twin Pistons. Open both fists and bring them together.
+      a.guard=-6*gather+7*strike
+      a.punch=8*release-2*recover
+      a.height=3*gather-3*strike;a.bow=5*strike
+      a.charge=gather;a.push=5*strike
+      break
+    case 50: // Sun Kiln. Lift the furnace and release a searing jet.
+      a.raise=10*gather+4*release
+      a.height=8*gather-2*strike
+      a.bank=-4*wave;a.charge=Math.max(gather,release)
+      a.push=-5*release;a.bow=-7*gather+6*strike
+      break
+    case 51: // Soot Stitch. Cast a single thread from the sleeve.
+      a.bow=5*release;a.push=4*release
+      a.tail=-8*wave;a.sway=3*wave
+      a.spread=5*gather-4*release
+      break
+    case 52: // Smother. Let the mask drift and pull the veil around.
+      a.bank=12*wave;a.sway=-5*wave
+      a.tail=11*wave;a.spread=7*release
+      a.height=5*release-2*strike
+      a.charge=gather
+      break
+    case 53: // Ashen Pact. Draw the sleeves in, then flare them outward.
+      a.spread=-6*gather+12*release
+      a.height=-4*gather+7*release
+      a.tail=-6*release+8*strike;a.sway=3*wave
+      a.bow=6*gather-7*release;a.charge=release
+      break
+    case 54: // Bough Cut. Shoulder-led diagonal swing.
+      a.punch=6*strike;a.push=4*strike
+      a.bank=6*gather-6*strike
+      a.raise=5*gather;a.bow=4*strike
+      break
+    case 55: // Heartwood Stamp. Raise the trunk, then hammer down.
+      a.height=5*gather-3*strike
+      a.bow=-5*gather+6*strike
+      a.push=3*strike;a.raise=9*gather-3*strike
+      a.punch=4*strike;a.charge=strike
+      break
+    case 56: // Timber Oath. Cross the boughs and throw open a canopy.
+      a.guard=7*gather-6*release
+      a.raise=5*gather+8*strike;a.height=-2*gather+2*release
+      a.push=-2*release;a.charge=Math.max(gather,release)
+      break
+    case 57: // Bell Tap. A small pendulum swing.
+      a.bow=-6*gather+7*release
+      a.bank=6*wave;a.sway=3*wave
+      a.tail=-8*wave;a.spread=3*release
+      break
+    case 58: // Resonance. Let the ribbons trace the bell's swing.
+      a.sway=7*wave;a.bank=-11*wave
+      a.bow=6*release;a.height=5*gather-4*strike
+      a.tail=13*wave;a.spread=7*release;a.charge=release
+      break
+    case 59: // Evening Hymn. Ring the whole crown in unison.
+      a.bow=4*gather-6*release
+      a.height=8*release-3*strike
+      a.spread=-4*gather+12*release;a.tail=-7*release+6*strike
+      a.charge=Math.max(gather,release,strike)
+      break
+    case 60: // Spark Tooth. A quick tilting snap.
+      a.bank=8*wave;a.bow=6*release
+      a.push=4*release;a.height=-3*gather+3*strike
+      break
+    case 61: { // Flywheel. A full accelerating revolution during the dash.
+      const k=Math.min(1,Math.max(0,(frame-5)/6))
+      a.roll=2*Math.PI*k*k*(3-2*k)
+      a.bank=-7*gather+5*recover;a.push=-3*gather+4*strike
+      a.height=4*release-3*recover;a.charge=release
+      break
+    }
+    case 62: // Polarity. Pull back against the magnetic pulse.
+      a.bow=5*gather-8*release
+      a.height=6*release-2*recover;a.bank=9*wave
+      a.push=3*gather-6*strike;a.charge=Math.max(gather,release)
+      break
+    case 63: // Reef Rake. Sweep a heavy arm across the body.
+      a.guard=4*release;a.raise=4*gather
+      a.bank=-7*wave;a.push=4*strike
+      a.punch=5*strike;a.bow=4*strike
+      break
+    case 64: // Breakwater. Wind up a full-body blow.
+      a.raise=8*gather-3*strike;a.punch=-3*gather+9*strike
+      a.push=-3*gather+6*strike;a.height=3*gather-3*strike
+      a.bow=-4*gather+7*strike;a.bank=5*wave;a.charge=gather
+      break
+    case 65: // Refraction. Lock both arms into a reflective shell.
+      a.guard=-4*gather+8*release
+      a.height=-3*gather+3*release
+      a.punch=4*strike;a.raise=7*release
+      a.bow=3*gather-4*strike;a.charge=Math.max(release,strike)
       break
   }
   if(evolved){

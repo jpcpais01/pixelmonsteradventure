@@ -1,3 +1,4 @@
+import {rasterPose} from './actors/software'
 import {ankle,runningBody,runningLeg,solveLeg,stride} from './runner'
 import {actorCast} from './actors/cast'
 import {companionHead} from './companionArt'
@@ -61,7 +62,7 @@ const ember = palette('481d2e 812738 c43820 ed5016 ff9839 fff3a2')
 const jade = palette('132b31 214345 1b7261 2e9771 67cc7e d6ed94')
 const tide = palette('101f43 243970 29599d 2b8fab 6ecbea e0fffb')
 
-const strideDistances = [stride,53,56,60,52,36,36,56,27,64,48,67]
+const strideDistances = [stride,53,56,60,52,36,36,56,27,64,48,67,39,58,54,30,28,58,60,32.5,60,68,29]
 // Sample the articulated run once for the 16-frame sprite fallback.
 const runFrames=Array.from({length:16},(_,i)=>{
   const t=i/16,body=runningBody(t*2*Math.PI),leg=solveLeg(runningLeg(t,1,body))
@@ -77,7 +78,10 @@ const runElbow=[3,2,1,-1,-3,-5,-6.5,-7,-7,-6,-5,-3,-1,1,2.5,3.5]
 const runHand=[9,8,6,3,.5,-2,-4,-5,-5,-4,-2,1,4,6.5,8.5,9.5]
 const runWrist=[2.5,4,6.5,9,10.5,11,10.5,9,8,8,9,10,9,7,4.5,2.5]
 export function strideLength(id:number,evolved=false) {
-  return strideDistances[id+1] * (evolved ? 1.1 : 1)
+  // Match the root scale of the articulated guardians and relics so the
+  // planted portion of each step cancels the displacement through the world.
+  const scale=id>=19?1.12:id>=16?1.09:1.1
+  return strideDistances[id+1] * (evolved ? scale : 1)
 }
 const snap = (value:number) => Math.round(value*2)/2
 
@@ -218,7 +222,7 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
   // The heading is already in screen coordinates. Invert the foreshortening
   // along that ray to obtain the distance travelled on a 45° ground plane.
   const ground=1/Math.sqrt(1+dy*dy)
-  const attack=attacking&&id>=0?choreography(id,skill===3?0:skill,frame,evo):undefined
+  const attack=attacking&&id>=0&&id<11?choreography(id,skill===3?0:skill,frame,evo):undefined
   const x = attack?snap(attack.push*dx + attack.sway*dy):Math.round(thrust*dx)
   const y = attack?snap((attack.push*dy - attack.sway*dx)*.65 - attack.height):Math.round(thrust*dy*.65) + (attacking?[0,1,2,-1,-3,-2,-1,0][beat]:hit?[0,-2,-3,-2,-1,0,0,0][beat]:rise)
   const rear=d>4, side=d===4, straight=d===0||d===8
@@ -2032,12 +2036,15 @@ function paint(id:number, d:number, frame:number, pose:Pose, evo:boolean, skill:
     arm(-1)
   }
 
-  if(id>=6){
+  if(id>=11){
+    const bounds=rasterPose(id,evo,d,pose,frame,skill,data,size,originX,originY)
+    left=bounds.left;right=bounds.right;top=bounds.top;bottom=bounds.bottom
+  }else if(id>=6){
     eastCreature(id,{x,y,d,dx,dy,evo,phase,frame,walking,idle,blink,hit,attack},
       {line,poly,oval,box,move,gem},{white,ink,black,cream,gold,crystal,plum,blue,tide,fur,red})
   }
 
-  outline(data,left,top,right,bottom)
+  if(id<11)outline(data,left,top,right,bottom)
   const canvas=document.createElement('canvas')
   canvas.width=right-left+1
   canvas.height=bottom-top+1
@@ -2093,17 +2100,20 @@ export function sprite(ctx:CanvasRenderingContext2D,id:number,x:number,y:number,
 }
 
 // Keep the original direction sheets available on WebGL 1 and on loss
-// of the GPU context. No model or texture allocations on this path.
+// of the GPU context. Articulated meshes use cached CPU frames on the same grid.
 export function flatSprite(ctx:CanvasRenderingContext2D,id:number,x:number,y:number,scale:number,angle:number,time:number,state:Pose,evolved=false,shadow=false,skill:0|1|2|3=0,character?:Character,gear?:Gear,tint?:Tint) {
   const turn=Math.round(angle*8/Math.PI)&15
   const side=((4-turn+24)&15)-8
-  const d=Math.abs(side)
+  // A reflected mesh would reverse its handedness, highlights and gait
+  // half way through a turn. Only the original hand-drawn sheets mirror.
+  const mirror=side<0&&id<11
+  const d=id<11?Math.abs(side):side&15
   let frame:number
   if(state==='wings')frame=Math.round(time*32)&31
   else if(state==='crest')frame=0
   else if(state==='ride')frame=Math.floor(time*8)&7
   else if(state==='idle'){
-    const tick=time*(id===3?18:id===4?26:id===8?16:id===10?12:8)
+    const tick=time*(id===3||id===12?18:id===4?26:id===8?16:id===10?12:8)
     const period=id===3?64:id===4?96:id===8?64:32
     frame=Math.floor(tick)%period===11 ? 16 : Math.floor(tick)&15
   } else if(state==='walk'){
@@ -2118,7 +2128,7 @@ export function flatSprite(ctx:CanvasRenderingContext2D,id:number,x:number,y:num
   // Hero variants are nonpositive, leaving all positive pairs for species
   // and their evolutions, even as the field guide grows.
   const variant=id===-1?(character?-appearanceKey(character):0):(id+1)*2+Number(evolved)
-  const base=(variant*9+d)*512+codes[state]*32+frame+(state==='attack'?skill*64:0)
+  const base=(variant*16+d)*512+codes[state]*32+frame+(state==='attack'?skill*64:0)
   // Equipment has 17 choices per slot including rank. Keep its exact code
   // separate from the body key to stay below JS integer precision limits.
   const key=id===-1&&gear?base+':'+outfitKey(gear):base
@@ -2141,14 +2151,14 @@ export function flatSprite(ctx:CanvasRenderingContext2D,id:number,x:number,y:num
     }
     canvas=shape
   }else if(tint)canvas=illuminated(image,tint)
-  if(scale===2&&side>=0){
+  if(scale===2&&!mirror){
     ctx.drawImage(canvas,x+image.left,y+image.top)
     return
   }
   ctx.save()
   ctx.imageSmoothingEnabled=false
   ctx.translate(x,y)
-  ctx.scale(side<0?-scale/2:scale/2,scale/2)
+  ctx.scale(mirror?-scale/2:scale/2,scale/2)
   ctx.drawImage(canvas,image.left,image.top)
   ctx.restore()
 }

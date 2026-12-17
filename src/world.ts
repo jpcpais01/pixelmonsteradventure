@@ -1,3 +1,7 @@
+import {ashProps,paintSouth,heat,southernWater} from './volcanic'
+import {volcanoStamp} from './volcanoArt'
+import {hallStamp} from './civic'
+import {plaza,townSquare,flowerBox,storefronts,fountain} from './town'
 import {market} from './market'
 import {cover,variation,species,flora,blendRamp,coastal,coastEnd} from './biome'
 import {ruinFooting,pillar,paving,thickets,lightMap} from './landscape'
@@ -6,18 +10,19 @@ import {tree} from './trees'
 import {building} from './buildings'
 import {deck,fence,lamp,shrub,sign,stone} from './props'
 import {lodges,circles,outlyingPacks} from './outlands'
-import {W,H,mapWidth,limits,E,crossings,atBridge} from './bounds'
+import {W,H,mapWidth,limits,E,mapHeight,south,crossings,atBridge} from './bounds'
 import {shore,paintCoast,coastRoad,coastCliff,lavender} from './coast'
 import {mill,spire,signals} from './coastStory'
 import {towerStamp} from './sunspire'
 import {signalStamp} from './signal'
-export {W,H,mapWidth,limits,E}
+export {W,H,mapWidth,limits,E,mapHeight,south}
 export type Point={x:number,y:number}
 export const dist=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y)
 
 const {min,max,abs}=Math
 export const zones=['Willowbrook','Amberwood','Starfall Ridge','Bloomfen','Mistwater Bend','Sunspire Coast']
 export function zone(x:number,y:number){
+  if(x>=-565&&x<=185&&y>=-238&&y<294)return 0
   return x>900?5:x < -420?1:y< -290?2:x>320?3:y>245?4:0
 }
 export function river(y:number){
@@ -28,7 +33,8 @@ export function water(x:number,y:number){return x>1500?x>=shore(y):abs(x-river(y
 const pathX=(y:number)=>y>0?sin(y/60)*31: -79*(1-Math.exp(y/36))+min(0,y+170)*.22
 const pathY=(x:number)=>sin(x/62)*min(19,abs(x-246)*.13)+8
 export function road(x:number,y:number){
-  return x>=840?coastRoad(x,y):min(oldRoad(x,y),coastRoad(x,y))
+  const path=x>=840?coastRoad(x,y):min(oldRoad(x,y),coastRoad(x,y))
+  return x> -558&&x<190&&y> -176&&y<305?min(path,plaza(x,y)-6):path
 }
 function oldRoad(x:number,y:number){
   if(x< -930||x>840||abs(y)>607)return 96
@@ -159,20 +165,21 @@ function terrain(p:Ctx){
       if(rand()<.4){oval(p,'#ff6fb7',x,y-3,3,2);rect(p,'#ffdeb9',x-2,y-5,3)}
     }
   }
+  townSquare(p)
   paintCoast(p)
 }
-export type Prop=Point&{img:HTMLCanvasElement,w:number,h:number,kind:string,species?:number}
+export type Prop=Point&{img:HTMLCanvasElement,w:number,h:number,kind:string,species?:number,shop?:string}
 export class World{
-  p=canvas(mapWidth,2*H)
+  p=canvas(mapWidth,mapHeight)
   props:Prop[]=[]
   blockers:Prop[]=[]
-  solid=new Uint8Array(mapWidth*2*H)
-  walkable=(x:number,y:number)=> x>=-limits[0]&&x<=limits[2]&&abs(y)<=limits[1]&&!this.solid[(round(y)+H)*mapWidth+round(x)+W]
+  solid=new Uint8Array(mapWidth*mapHeight)
+  walkable=(x:number,y:number)=> x>=-limits[0]&&x<=limits[2]&&y>=-limits[1]&&y<=limits[3]&&!this.solid[(round(y)+H)*mapWidth+round(x)+W]
   constructor(){
     const p=this.p,s=random(781)
     terrain(p)
     const solid=(x:number,y:number,w:number,h:number)=>{
-      for(let j=max(-H,round(y));j<min(H,y+h);j++)
+      for(let j=max(-H,round(y));j<min(south,y+h);j++)
         this.solid.fill(1,(j+H)*mapWidth+max(0,W+round(x)),(j+H)*mapWidth+min(mapWidth,W+round(x+w)))
     }
     for(let y=-H;y<H;y++)if(!atBridge(y,19))solid(river(y)-width(y)-7,y,width(y)*2+14,1)
@@ -180,26 +187,47 @@ export class World{
       const x=round(shore(y)-11-coastCliff(y)*12)
       solid(x,y,E-x,1)
     }
+    paintSouth(p,this.solid)
     const add=(img:HTMLCanvasElement,x:number,y:number,w:number,h:number,kind='',scale=1)=>{
+      if(!kind&&y>1180&&southernWater(x,y))return
       const pw=round(img.width*scale),ph=round(img.height*scale)
       this.props.push({img,x,y,w:pw,h:ph,kind})
-      solid(x-w/2-5,y-h,w+10,h+5)
+      if(kind==='fountain'){
+        for(let v=-46;v<=46;v++){
+          const r=Math.sqrt(47*47-v*v)
+          solid(x-r,y-35+v,r*2+1,1)
+        }
+      }else solid(x-w/2-5,y-h,w+10,h+5)
       p.globalAlpha=.28
-      oval(p,'#102243',x+2,y-1,round(w*.59),round(min(h/2,10)))
+      if(kind==='fountain')oval(p,'#302336',x+2,y-32,47,46)
+      else oval(p,'#102243',x+2,y-1,round(w*.59),round(min(h/2,10)))
       p.globalAlpha=1
     }
     const house=(id:number,x:number,y:number)=>{
       add(building(id),x,y,id===1?116:168,79,'house')
     }
-    house(0,-174,-62);house(1,11,-108);house(2,-662,-48)
-    add(market(),57,-20,52,26,'stall')
+    house(0,-198,-136);house(1,11,-142);house(2,-662,-48)
+    for(const shop of storefronts.slice(1,3)){
+      add(market(shop.panel),shop.x,shop.y-13,52,26,'stall')
+      this.props[this.props.length-1].shop=shop.panel
+    }
+    for(const door of storefronts.slice(4)){
+      add(hallStamp(door.panel),door.x,door.y-19,door.panel==='arena'?130:106,60,'house')
+      this.props[this.props.length-1].shop=door.panel
+    }
+    for(const [x,y,size] of [[-247,225,.64],[133,225,.58]]){
+      add(building(2),x,y,168*size,79*size,'house',size)
+    }
+    for(const [x,y] of [[-216,114],[-72,126],[71,126],[140,-32],[-144,-99],[-419,-100],[-502,90],[-377,90],[-269,-102]])
+      add(flowerBox(x*x),x,y,46,10,'planter')
+    add(fountain(),-129,31,76,71,'fountain')
     function rail(x:number,y:number,n:number){
       add(fence(n),x,y,n*27+5,9,'fence')
     }
-    rail(-254,-31,4);rail(-123,-33,2);rail(126,-29,2);rail(-207,79,5)
+    rail(-248,132,3);rail(-371,128,2);rail(160,93,3);rail(-238,-102,1)
     rail(476,80,4);rail(-581,360,5);rail(-155,358,5);rail(-739,-22,3)
-    add(sign(),-76,-21,14,12,'sign');add(sign(),-17,376,13,12,'sign')
-    add(lamp(),163,-17,9,9,'lamp');add(lamp(),333,40,9,9,'lamp');add(lamp(),-308,-17,9,9,'lamp')
+    add(sign(),-276,73,14,12,'sign');add(sign(),-17,376,13,12,'sign')
+    add(lamp(),161,-17,9,9,'lamp');add(lamp(),-106,121,9,9,'lamp');add(lamp(),106,104,9,9,'lamp');add(lamp(),333,40,9,9,'lamp');add(lamp(),-350,90,9,9,'lamp');add(lamp(),-532,-20,9,9,'lamp');add(lamp(),-269,-102,9,9,'lamp')
     for(const y of crossings){
       const x=y===7?161:round(river(y))-85
       this.props.push({x:x+85,y:y+37,w:171,h:26,img:fence(6,true),kind:'rail'})
@@ -210,7 +238,7 @@ export class World{
     const grow=(x:number,y:number,k:number,scale:number)=>{
       const img=trees[k][Math.floor(s()*3)]
       // Keep old random draws while reopening the eastern boundary.
-      if(x>830&&road(x,y)<25)return
+      if(x>830&&road(x,y)<25||y>1112&&heat(x,y)>.28)return
       add(img,x,y,28*scale,23*scale,k===1?'cherry':'tree',scale)
       this.props[this.props.length-1].species=k
     }
@@ -221,23 +249,24 @@ export class World{
       if(family===2)return 2
       return blossom?1:0
     }
-    grow(128,-58,1,1.14);grow(-320,-39,0,1.1);grow(-271,178,0,1.14);grow(361,-68,0,1.27)
-    grow(342,182,0,1);grow(156,266,1,1.17);grow(-173,281,0,1.25)
+    grow(127,-136,1,.92);grow(-563,182,0,.79);grow(-363,196,1,.56);grow(361,-68,0,1.27)
+    grow(342,182,0,1);grow(207,315,1,.92);grow(-278,393,0,.97)
     for(let x=-394;x<192;x+=66){
       if(abs(x+89)<33)continue
-      const y=-213-round(s()*31)
+      const y=-263-round(s()*31)
       grow(x,y,canopy(x,y),1+s()*.38)
     }
     const bush=(x:number,y:number)=>{
       const family=habitat(x,y)
       const tint=coastal(x,y)>variation(y,x)?3:family===1?1:family===2||family===4?2:0
       const form=Math.floor(s()*6)
-      add(bushes[tint][form],x,y,28,13,'bush',.72+s()*.46)
+      const size=.72+s()*.46
+      if(y<=1112||heat(x,y)<.32)add(bushes[tint][form],x,y,28,13,'bush',size)
     }
-    for(let [x,y] of [[-274,-40],[-235,-34],[-102,-39],[100,-43],[160,-51],[-295,110],[-236,145],[-324,89],[109,178]])bush(x,y)
+    for(let [x,y] of [[-272,137],[-236,-109],[-287,137],[144,-83],[149,-62],[-350,135],[-362,173],[-358,128],[205,155]])bush(x,y)
     for(let i=0;i<520;i++){
       const x=round(s()*2000-1000),y=round(s()*1440-720)
-      if(abs(x)<386&&y> -260&&y<240||road(x,y)<34||abs(x-river(y))<width(y)+15)continue
+      if(x> -567&&x<386&&y> -271&&y<336||road(x,y)<34||abs(x-river(y))<width(y)+15)continue
       if(this.props.some(a=>abs(a.x-x)<(a.kind==='house'?136:52)&&abs(a.y-y)<50))continue
       if(i<265){
         // Keep the original blossom roll, including which sites consume it.
@@ -248,12 +277,12 @@ export class World{
       else if(i<420)bush(x,y)
       else add(stone(i,round(10+s()*16),habitat(x,y)===2),x,y,23,14)
     }
-    for(let [x,y] of [[130,115],[154,111],[138,125],[-331,51],[-166,148],[321,-35],[185,-46],[-66,-38]]){
+    for(let [x,y] of [[190,115],[211,111],[204,125],[-533,196],[-178,156],[321,-35],[183,-46],[-539,165]]){
       const r=round(7+s()*13);add(stone(y*y,r),x,y,r*1.4,r*.61)
     }
     for(let i=0;i<120;i++){
       const x=round(s()*2000-1000),y=round(s()*1440-720)
-      if(abs(x)<385&&abs(y)<222)continue
+      if(x> -555&&x<385&&abs(y)<222)continue
       if(!water(x,y)&&(abs(x)>870||abs(y)>599))grow(x,y,canopy(x,y),1.25)
     }
     for(let [x,y,h] of [[-361,-422,78],[-212,-409,42],[-231,-483,75],[-344,-514,29],[568,-416,90],[660,-414,55],[667,-512,92],[576,-511,38],[-659,397,66],[-597,430,45],[-559,352,28],[451,339,51],[509,329,75],[415,272,32],[770,-271,66]]){
@@ -327,7 +356,7 @@ export class World{
       const count=1+Math.floor(r()*3)
       for(let j=0;j<count;j++){
         const x=round(a.x+d*(18+j*13+r()*10)),y=round(a.y+r()*19-4)
-        if(!this.walkable(x,y)||road(x,y)<16||abs(x-river(y))<width(y)+22||
+        if(y>1112&&heat(x,y)>.32||!this.walkable(x,y)||road(x,y)<16||abs(x-river(y))<width(y)+22||
           x>900&&(x>shore(y)-49||lavender(x,y)>.18))continue
         const family=habitat(x,y)
         const tint=coastal(x,y)>variation(y,x)?3:family===1?1:family===2||family===4?2:0
@@ -335,10 +364,20 @@ export class World{
         fringe.push({x,y,w:round(img.width*size),h:round(img.height*size),img,kind:'bush'})
       }
     }
+    for(const [x,y,kind] of ashProps){
+      const [w,h]=[[255,186],[55,38],[38,22],[68,42],[44,23],[34,18],[0,0],[20,12],[34,18],[18,21]][kind]
+      const img=volcanoStamp(kind)
+      if(kind===6){
+        // The arch spans the trail. Only its two feet block travel.
+        for(const offset of [-41,41])solid(x+offset-12,y-24,24,24)
+        this.props.push({img,x,y,w:img.width,h:img.height,kind:'volcano'})
+      }else add(img,x,y,w,h,'volcano')
+      this.props[this.props.length-1].species=kind
+    }
     // Bake static light into the same canvas used for WebGL and fallback.
     lightMap(p)
     this.props.push(...fringe)
     this.props.sort((a,b)=>a.y-b.y)
-    this.blockers=this.props.filter(a=>['tree','cherry','house','ruin','stall','signal','lighthouse','windmill'].includes(a.kind))
+    this.blockers=this.props.filter(a=>['tree','cherry','house','ruin','stall','volcano','signal','lighthouse','windmill'].includes(a.kind))
   }
 }

@@ -155,7 +155,7 @@ export class Keeper {
         // A heal during the wind-up can take a creature out of Link range.
         if(!fight.result&&target.mon.hp&&(spell!=='link'||hp(target)<=.3)){
           release(spell,target)
-          this.cooldown[spell]=info.cooldown
+          this.cooldown[spell]=fight.spellCooldown(spell,info.cooldown)
           if(spell==='link')this.linked=true
         }
       }

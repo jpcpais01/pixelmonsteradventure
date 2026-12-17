@@ -1,3 +1,4 @@
+import {loadTalents,tree} from './talents.ts'
 export const jobs = ['Warrior', 'Mage', 'Archer'] as const
 
 export type Character = {
@@ -66,7 +67,7 @@ const builds = [
     priority: ['agility', 'power', 'stamina', 'defense'] },
 ] as const
 
-export function keeperStats(job: number, xp: number, gearPower: number): KeeperStats {
+export function keeperStats(job: number, xp: number, gearPower: number, talents:readonly number[]=[]): KeeperStats {
   const { base, priority } = builds[jobIndex(job)]
   const gained = levelOf(xp) - 1
   const gear = whole(gearPower)
@@ -75,6 +76,10 @@ export function keeperStats(job: number, xp: number, gearPower: number): KeeperS
     stats[priority[i]] += gained + Math.floor((gear + 3 - i) / 4)
   }
   stats[priority[0]] += Math.floor(gained / 2)
+  for(const id of loadTalents(job,gained+1,talents)){
+    const gift=tree(job)[id].stats
+    if(gift)for(const stat of priority)stats[stat]+=gift[stat]??0
+  }
   return stats
 }
 
@@ -94,48 +99,36 @@ export type KeeperBonuses = {
   critical: number
   openingMark: number
   execute: number
-}
-
-export type Perk = { level: number; name: string; description: string }
-type Ability = Perk & { effects: Partial<KeeperBonuses> }
-
-const abilities: readonly (readonly Ability[])[] = [
-  [
-    { level: 20, name: 'Shield Wall', description: 'Your team takes 45% less damage for the first 2 seconds.',
-      effects: { openingGuard: 2 } },
-    { level: 40, name: 'Last Stand', description: 'Each ally gains 2 seconds of guard at 35% HP, once per battle.',
-      effects: { lowHealthGuard: 2 } },
-    { level: 60, name: 'Counterstrike', description: 'Guarded allies deal 30% more damage.',
-      effects: { retaliation: .30 } },
-  ],
-  [
-    { level: 20, name: 'Stormcall', description: 'Bolt deals 35% more damage.',
-      effects: { bolt: 1.35 } },
-    { level: 40, name: 'Renewal', description: 'Rally also restores 8% of each ally’s maximum HP.',
-      effects: { renewal: .08 } },
-    { level: 60, name: 'Chain Lightning', description: 'Bolt arcs to a second foe for 60% damage.',
-      effects: { overcharge: .60 } },
-  ],
-  [
-    { level: 20, name: 'Keen Eye', description: 'Allies gain 8 percentage points of critical hit chance.',
-      effects: { critical: 8 } },
-    { level: 40, name: 'Trail Mark', description: 'Your chosen foe takes 20% more damage for the first 4 seconds.',
-      effects: { openingMark: 4 } },
-    { level: 60, name: 'Finishing Shot', description: 'Allies deal 25% more damage to foes below 35% HP.',
-      effects: { execute: .25 } },
-  ],
-]
-
-export function perks(job: number): readonly Perk[] {
-  return abilities[jobIndex(job)]
+  basic:number
+  ability:number
+  resist:number
+  rallyTime:number
+  rallyGuard:number
+  healGuard:number
+  pierce:number
+  fury:number
+  cleanse:boolean
+  resetSkills:boolean
+  shatter:boolean
+  boltRoot:number
+  boltMark:number
+  boltHaste:number
+  healHaste:number
+  skillHaste:number
+  echo:number
+  drain:number
+  critPower:number
+  critMark:number
+  dodge:number
+  dodgeGuard:number
 }
 
 // Soft caps keep high levels useful without eventually cancelling all incoming
 // damage or allowing an attack interval shorter than its animation.
 const curve = (value: number) => value / (value + 180)
 
-export function bonuses(job: number, xp: number, gearPower: number): KeeperBonuses {
-  const s = keeperStats(job, xp, gearPower)
+export function bonuses(job: number, xp: number, gearPower: number, talents:readonly number[]=[]): KeeperBonuses {
+  const s = keeperStats(job, xp, gearPower, talents)
   const level = levelOf(xp)
   const totals: KeeperBonuses = {
     damage: 1 + .38 * curve(s.power),
@@ -145,9 +138,12 @@ export function bonuses(job: number, xp: number, gearPower: number): KeeperBonus
     openingGuard: 0, lowHealthGuard: 0, retaliation: 0,
     bolt: 1, renewal: 0, overcharge: 0,
     critical: 0, openingMark: 0, execute: 0,
+    basic:0,ability:0,resist:0,rallyTime:0,rallyGuard:0,healGuard:0,
+    pierce:0,fury:0,cleanse:false,resetSkills:false,shatter:false,
+    boltRoot:0,boltMark:0,boltHaste:0,healHaste:0,skillHaste:0,
+    echo:0,drain:0,critPower:0,critMark:0,dodge:0,dodgeGuard:0,
   }
-  for (const perk of abilities[jobIndex(job)]) {
-    if (level >= perk.level) Object.assign(totals, perk.effects)
-  }
+  for(const id of loadTalents(job,level,talents))Object.assign(totals,tree(job)[id].effects)
+  totals.damageTaken*=1-totals.resist
   return totals
 }

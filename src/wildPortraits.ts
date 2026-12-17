@@ -1,5 +1,7 @@
 import { canvas, line, oval, rect } from './pixels'
 import {eastPortrait} from './eastPortraits'
+import {sentinelPortrait} from './sentinelPortraits'
+import {ventPortrait} from './ventPortraits'
 
 const portraits = new Map<number, HTMLCanvasElement>()
 const moon = ['#100e27','#142263','#184299','#137ccb','#08d8fa','#91ffff','#faffff']
@@ -114,6 +116,8 @@ export function wildPortrait(id: number, evo: boolean): HTMLCanvasElement {
     gem(moon,0,34,6,9)
   }
   if(id>=6&&id<9)eastPortrait(id,evo,{ink,white,p,o,l,spot,mirror,glint})
+  if(id>=11&&id<=15)ventPortrait(id,evo,{ink,white,p,o,l,spot,mirror,glint,gem})
+  if(id>=16&&id<=21)sentinelPortrait(id,evo,{ink,white,p,o,l,spot,mirror,glint,gem})
   if(id===3){
     const g=dawn
     const f=['#34162b','#79353a','#ae5742','#d98045','#f5b560','#ffe29c','#fff4d8','#fffef6']

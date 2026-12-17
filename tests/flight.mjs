@@ -1,9 +1,10 @@
+import {xiaomi17} from './xiaomi17.mjs'
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium'})
 try{
-  const page=await browser.newPage({viewport:{width:844,height:390},hasTouch:true,isMobile:true})
+  const page=await browser.newPage(xiaomi17)
   const errors=[]
   page.on('pageerror',e=>errors.push(String(e)))
   await page.routeWebSocket('**/*',()=>{})
@@ -14,7 +15,7 @@ try{
     const {Renderer}=await import('/src/render.ts')
     const {UI}=await import('/src/ui.ts')
     const {makeMon}=await import('/src/combat.ts')
-    const {dist,W,H,mapWidth}=await import('/src/world.ts')
+    const {dist,W,H,mapHeight,mapWidth}=await import('/src/world.ts')
     const {flightAltitude}=await import('/src/ride.ts')
     const {floor}=await import('/src/depth.ts')
     const {nearby}=await import('/src/navigation.ts')
@@ -46,7 +47,7 @@ try{
       g.paneTo('map')
       const canvas=document.querySelector('.atlas canvas'),rect=canvas.getBoundingClientRect()
       const clientX=rect.left+rect.width*(canvas.clientLeft+(point.x+W)*canvas.clientWidth/mapWidth)/canvas.offsetWidth
-      const clientY=rect.top+rect.height*(canvas.clientTop+(point.y+H)*canvas.clientHeight/(H*2))/canvas.offsetHeight
+      const clientY=rect.top+rect.height*(canvas.clientTop+(point.y+H)*canvas.clientHeight/mapHeight)/canvas.offsetHeight
       canvas.dispatchEvent(new MouseEvent('click',{clientX,clientY,bubbles:true}))
       const f=g.flight
       check(f?.waypoint&&f.mount===mount&&!g.path.length&&!g.pending&&!g.pane,'map takeoff')

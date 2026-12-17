@@ -1,6 +1,10 @@
 /* Brass edging, painted panels and the control states shared by the field menus. */
-:root{--jade:#88e4c3;--rim:#d2af6c;--paper:#fff3d6;--mist:#bdced0;--line:#bbcdbe37;--card:#081d25a8;
-  --corner:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 52 52'%3E%3Cg fill='none' stroke='%23debb78'%3E%3Cpath d='M1 51V24L8 17V8H17L24 1H51M1 21V1H21M1 39L5 35V23L11 17V11H17L23 5H35L39 1'/%3E%3C/g%3E%3Cpath fill='%23ffdf97' d='M1 1H10L1 10ZM16 12L19 16L16 20L13 16Z'/%3E%3C/svg%3E")}
+:root{
+  --jade:#8feed1;--rim:#c8ab76;--paper:#fff3d6;--mist:#b7cfd5;
+  --line:#b7d8db29;--card:#07192373;
+  --panel-paint:radial-gradient(ellipse at 2% 0%,#24656547,transparent 58%),linear-gradient(155deg,#153443,#0b1c28 84%);
+  --panel-shadow:0 22px 60px #0108119c,0 5px 12px #020f1790,inset 0 1px #fff5c91c
+}
 #overlay.show{
   padding: max(10px,var(--safe-top)) max(10px,var(--safe-right)) max(10px,var(--safe-bottom)) max(10px,var(--safe-left));
   background:radial-gradient(ellipse at center,#040f1b3d,#03121d9c 68%,#030f1ad6);
@@ -19,42 +23,42 @@
  .arrive .qProgress{animation:reveal .4s .16s both;transform-origin:left}
 }
 #overlay :is(.panel,.creation.frame),.choice.frame{
-  --gap:clamp(16px,3cqw,30px);--edge:clamp(24px,4cqw,36px);
-  background:radial-gradient(ellipse 85% 50% at 50% 0,#23505088,transparent),
-    linear-gradient(137deg,#152f36,#0c212a 56%,#091922);
-  border:1px solid var(--rim);border-radius:9px;
-  box-shadow:0 0 0 2px #111c21,0 0 0 3px #ab874783,inset 0 0 0 3px #0a161c,inset 0 0 0 4px #dcb77160,0 24px 70px #01081196
+  --gap:clamp(16px,3cqw,30px);
+  background:var(--panel-paint);text-shadow:0 1px 2px #01132188;
+  border:1px solid #bba06aab;border-radius:12px;box-shadow:var(--panel-shadow)
 }
 .panel{
   width:min(540px,100%);max-width:100%;max-height:min(100%,94cqh);
   position:relative;overflow:auto;overscroll-behavior:contain;scrollbar-color:#b09968 #0b1821;scrollbar-width:thin;
   text-align:center;color:var(--paper);line-height:1.45;padding:23px var(--gap) 26px;isolation:isolate
 }
-.panel:before,.panel:after{content:'';position:absolute;z-index:2;pointer-events:none;width:var(--edge);aspect-ratio:1;background:var(--corner) center/contain no-repeat;inset:5px auto auto 5px}
-.panel:after{inset:auto 5px 5px auto;transform:rotate(180deg)}
-.panel>h2{display:flex;align-items:center;justify-content:center;gap:14px;font-size:clamp(27px,4cqw,38px);margin:0 28px 21px;overflow-wrap:anywhere;line-height:1.1;text-wrap:balance}
-.panel>h2:before,.panel>h2:after{content:'';height:11px;width:62px;flex-shrink:4;background:linear-gradient(to right,transparent,#dcb975 90%) left center/93% 1px no-repeat,linear-gradient(45deg,#a87841,#ffe3a2);clip-path:polygon(0 46%,83% 46%,91% 0,100% 50%,91% 100%,83% 54%,0 54%)}
-.panel>h2:after{transform:rotate(180deg)}
+.panel>h2{
+  display:flex;align-items:center;justify-content:center;gap:12px;
+  font-size:clamp(25px,3.8cqw,34px);margin:0 28px 20px;overflow-wrap:anywhere;line-height:1.1;text-wrap:balance
+}
 .panel h3{margin:12px auto 5px}
 .panel p{color:#d5e0df;line-height:1.55;text-wrap:pretty;margin:12px auto}
 .panel button:not(.close){
-  min-height:44px;padding:9px 16px;border:1px solid #76909087;border-radius:6px;
-  background:linear-gradient(#2c454b82,#192d3694);color:#e8efeb;
+  min-height:44px;padding:9px 16px;border:1px solid #8cc8c53b;border-radius:7px;
+  background:#78bbbd15;color:#e8efeb;
   transition:background-color .15s,filter .15s,scale .1s,box-shadow .15s,border-color .17s
 }
 #overlay .close{
   position:absolute;z-index:4;right:13px;top:13px;width:38px;height:38px;
-  color:#ffeabc;background:#0b1b22dd;border:1px solid #d5b97cc4;border-radius:50%;
-  font:24px/1 'Nunito Sans',sans-serif;box-shadow:0 2px 6px #05121cb8,inset 0 0 0 3px #0b1b22,inset 0 0 0 4px #cba66150
+}
+#overlay :is(.close,.g-close){
+  color:#ffe7b0;border:1px solid #c8d6d330;border-radius:50%;
+  font:24px/1 'Nunito Sans',sans-serif;background:#06152166;
+  box-shadow:none
 }
 @media(hover:hover){
  .panel button:not(:disabled):hover,.gear-window button:not(:disabled):hover{filter:brightness(1.13);border-color:#f1ce86;background-color:#275253}
 }
 .panel button:disabled{opacity:.55}
 .panel button.primary,.choice button.primary,.creation button.primary{
-  font:600 21px/1.1 var(--font);letter-spacing:.01em;color:#251f15;border:1px solid #ffe4a0;
-  background:linear-gradient(105deg,transparent 30%,#fffbdf58 53%,transparent 75%),linear-gradient(#ffdf96,#edbb62);
-  box-shadow:inset 0 0 0 2px #f7d78d,inset 0 0 0 3px #a37336a1,0 2px 0 #896237,0 4px 10px #020f1790;
+  font:600 21px/1.1 var(--font);color:#281c13;border-color:#ffe6a4;
+  background:linear-gradient(#ffe197,#edb861);
+  box-shadow:inset 0 1px #ffffff42,0 2px 0 #976631,0 4px 9px #020f175e;
 }
 .panel button.primary:active{translate:0 1px}
 .panel footer{display:flex;align-items:center;justify-content:center;gap:12px;margin:20px auto 0}
@@ -138,7 +142,6 @@
 @container game (max-width:640px){
  .panel{font-size:14px;padding-block:19px;max-height:100%}
  .panel>h2{margin-bottom:14px;gap:7px}
- .panel>h2:before,.panel>h2:after{width:28px}
  #overlay .close{top:9px;right:9px;width:34px;height:34px}
  .panel .actions button{font-size:15px;padding:7px;min-height:44px}
  .panel .actions button.primary{font-size:18px}

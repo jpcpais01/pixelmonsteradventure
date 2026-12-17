@@ -1,3 +1,4 @@
+import {saveKey} from '../src/save.ts'
 import {chromium} from 'playwright'
 import {mkdirSync} from 'node:fs'
 import {join} from 'node:path'
@@ -13,7 +14,10 @@ try{
    const page=await browser.newPage({viewport:{width:1920,height:1080},deviceScaleFactor:2,storageState})
    page.on('pageerror',console.error)
    await page.goto(url)
-   if(!storageState)await page.locator('[data-do=create]').click()
+   if(!storageState){
+     await page.locator('[data-do=create]').click()
+     await page.locator('[data-do=choose]').click()
+   }
    await page.waitForSelector('#terrain')
    await page.evaluate(()=>document.fonts.ready)
    await page.waitForFunction(()=>document.querySelector('time')?.innerText!=='9:00 AM')
@@ -31,12 +35,14 @@ try{
  await page.locator('[data-do=create]').click()
  await page.locator('[data-do=choose]').click()
  await page.keyboard.press('m')
+ await page.locator('.atlas canvas').evaluate(el=>Promise.all(el.getAnimations({subtree:true}).map(a=>a.finished)))
+ await page.waitForTimeout(380)
  const box=await page.locator('.atlas canvas').boundingBox()
- await page.mouse.click(box.x+box.width*.619,box.y+box.height*.505)
- await page.waitForFunction(()=>JSON.parse(localStorage['wildkin/1']).pos.x>223,null,{timeout:60000})
+ await page.mouse.click(box.x+box.width*(2318/3980),box.y+box.height*(1303/3552))
+ await page.waitForFunction(saveKey=>JSON.parse(localStorage[saveKey]).pos.x>223,saveKey,{timeout:60000})
  await page.keyboard.press('z')
  const state=await page.context().storageState()
- const {pos,close}=JSON.parse(state.origins[0].localStorage.find(a=>a.name==='wildkin/1').value)
+ const {pos,close}=JSON.parse(state.origins[0].localStorage.find(a=>a.name===saveKey).value)
  console.log('Bridge save',pos)
  assert.ok(close && Math.abs(pos.x-238)<9 && Math.abs(pos.y-7)<8)
  await page.close()

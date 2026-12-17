@@ -129,7 +129,7 @@ test('each starter can win a first solo encounter with a capture window', () => 
   }
 })
 
-test('all 33 techniques are used, telegraphed on time, and respect their independent cooldowns', () => {
+test('all 66 techniques are used, telegraphed on time, and respect their independent cooldowns', () => {
   const names = new Set()
   for (const [id, info] of species.entries()) {
     const kit = movesFor(id)
@@ -142,12 +142,12 @@ test('all 33 techniques are used, telegraphed on time, and respect their indepen
   }
   assert.equal(names.size, species.length*3)
   const used = new Set()
-  for (let trial = 0; trial < 8; trial++) {
+  for (let trial = 0; trial < 26; trial++) {
     const previous = new Map()
     const telegraphs = new Map()
     let tick = 0
     const party = ids => ids.map((id, i) => spawn(id, id < 3 ? -65 : 65, (i - 1) * 65))
-    const sim = new Battle(party([0,1,2]), party(trial >= 6 ? [9,10,5] : trial % 2 ? [6,7,8] : [3,4,5]), open, e => {
+    const sim = new Battle(party([0,1,2]), party(trial >= 24 ? [20] : trial >= 20 ? [19,20,21] : trial >= 16 ? [16,17,18] : trial >= 12 ? [14,15,12] : trial >= 8 ? [11,12,13] : trial >= 6 ? [9,10,5] : trial % 2 ? [6,7,8] : [3,4,5]), open, e => {
       const id = e.source.mon.id
       const kit = movesFor(id)
       assert.equal(e.special, !!e.move)
@@ -428,4 +428,155 @@ test('observing a ten-creature fight at reduced speed preserves decisions and ou
     return [events,sim.fighters.map(f=>[f.mon.hp,f.x,f.y])]
   }
   assert.deepEqual(run(true),run(false))
+})
+
+test('Kilnox chooses a guard break over a stomp but pins a vulnerable cluster', () => {
+  for (const guarded of [true,false]) {
+    const sim=new Battle([spawn(11,-38)], [spawn(5,38),spawn(5,38,53)],open,undefined,1,steady)
+    const [ox,foe,other]=sim.fighters
+    if(guarded)foe.guardTime=3
+    // Prevent the second fighter from evading the ground telegraph.
+    other.rootTime=1.02
+    sim.update(1.05)
+    assert.equal(ox.move,guarded?1:2)
+    if(guarded)assert.equal(foe.guardTime,0)
+    else assert.ok(foe.rootTime>.75 && other.rootTime>.75)
+  }
+})
+
+test('Sunfall swoops back and heals the weakest ally only on a hit', () => {
+  const friend=spawn(5,-44,50)
+  friend.mon.hp=64
+  const sim=new Battle([spawn(12,-65),friend],[spawn(5,65)],open,undefined,1,steady)
+  const [bird]=sim.fighters
+  sim.update(.41)
+  const initial=bird.x
+  assert.equal(bird.move,2)
+  sim.update(.64)
+  assert.ok(bird.x>initial+30)
+  assert.equal(friend.mon.hp,64+Math.round(.14*stats(friend.mon).hp))
+  sim.update(.18)
+  assert.ok(Math.abs(bird.x-initial)<11)
+})
+
+test('Glasscoil sets up a mark and spends it on the next shattering blow', () => {
+  const sim=new Battle([spawn(13,-52)], [spawn(1,52)],open,undefined,1,steady)
+  const [coil,foe]=sim.fighters
+  foe.cooldowns[0]=6
+  sim.update(.93)
+  assert.equal(coil.move,1)
+  assert.ok(foe.rootTime>.9 && foe.markTime>2.9)
+  const initial=foe.mon.hp
+  sim.update(1.85)
+  assert.equal(coil.move,2)
+  assert.equal(foe.markTime,0)
+  assert.equal(initial-foe.mon.hp,Math.round(stats(coil.mon).attack*movesFor(13)[2].power*1.35*1.2*100/(100+stats(foe.mon).defense)))
+})
+
+test('Thermal Spring clears and heals nearby friends without reaching distant targets', () => {
+  const sim=new Battle([spawn(14,-46),spawn(5,-50,60),spawn(5,-255)], [spawn(1,46)],open,undefined,1,steady)
+  const [crab,near,far,foe]=sim.fighters
+  near.mon.hp=far.mon.hp=70
+  foe.cooldowns[0]=4
+  near.markTime=far.markTime=foe.markTime=3
+  near.rootTime=far.rootTime=2
+  sim.update(1.09)
+  assert.equal(crab.move,2)
+  assert.equal(near.mon.hp,70+Math.round(near.maxHP*.08))
+  assert.equal(near.markTime,0)
+  assert.ok(near.rootTime>0 && far.markTime>0 && foe.markTime>0)
+  assert.equal(far.mon.hp,70)
+})
+
+test('Amber Fan splits three ways, leaving a target behind the caster untouched', () => {
+  const sim=new Battle([spawn(15,-40)], [spawn(5,42),spawn(5,42,37),spawn(5,42,-37),spawn(5,-144)],open,undefined,1,steady)
+  const [scales,...foes]=sim.fighters
+  for(const foe of foes)foe.rootTime=2
+  sim.update(1.05)
+  assert.equal(scales.move,2)
+  assert.ok(foes.slice(0,3).every(f=>f.mon.hp<f.maxHP))
+  assert.equal(foes[3].mon.hp,foes[3].maxHP)
+})
+
+test('each summoned ally waits for its own touchdown while field actors keep moving', () => {
+  for(const fps of [20,60,144]){
+    const sim=new Battle([spawn(0,-110),{...spawn(5,-130,52),landAt:.72},
+      {...spawn(11,-130,-52),landAt:.95}],[spawn(6,120)],open,undefined,1,steady)
+    const [leader,early,late,enemy]=sim.fighters
+    for(let i=1;i<=fps;i++){
+      sim.update(1/fps)
+      if(i/fps<.72)assert.deepEqual([early.x,early.y],[-130,52])
+      if(i/fps<.95)assert.deepEqual([late.x,late.y],[-130,-52])
+      if(i/fps>=.5){
+        assert.ok(leader.x>-110)
+        assert.ok(enemy.x<120)
+      }
+    }
+    assert.ok(early.x>-130&&late.x>-130)
+  }
+})
+
+test('Forgeheart telegraphs its second piston after contact, even against a lone foe',()=>{
+  const events=[]
+  const sim=new Battle([spawn(16,-38)],[spawn(5,38)],open,e=>events.push(e),1,steady)
+  const [forge,foe]=sim.fighters
+  foe.cooldowns[0]=6;foe.rootTime=2
+  sim.update(.96)
+  assert.equal(forge.move,1)
+  const hp=foe.mon.hp
+  assert.ok(hp<foe.maxHP)
+  assert.equal(events.filter(e=>e.kind==='attack'&&e.origin===forge).length,1)
+  sim.update(.22)
+  assert.ok(foe.mon.hp<hp)
+})
+
+test('Ashveil transfers guard from a protected foe instead of adding a mark',()=>{
+  const sim=new Battle([spawn(17,-44)],[spawn(5,44)],open,undefined,1,steady)
+  const [mask,foe]=sim.fighters
+  foe.guardTime=3;foe.cooldowns[0]=4
+  sim.update(.96)
+  assert.equal(mask.move,1)
+  assert.equal(foe.guardTime+foe.markTime,0)
+  assert.ok(mask.guardTime>2)
+})
+
+test('Mosshelm clears hostile effects from the ally it shields',()=>{
+  const sim=new Battle([spawn(18,-45),spawn(5,-65,44)],[spawn(5,45)],open,undefined,1,steady)
+  const [oak,friend,foe]=sim.fighters
+  friend.rootTime=friend.markTime=4;friend.mon.hp=64
+  foe.cooldowns[0]=friend.cooldowns[0]=6
+  sim.update(1.09)
+  assert.equal(oak.move,2)
+  assert.equal(friend.rootTime+friend.markTime,0)
+  assert.ok(friend.guardTime>1.8)
+})
+
+test('Evening Hymn restores HP and accelerates both skills of the weakest ally',()=>{
+  const sim=new Battle([spawn(19,-45),spawn(5,-65,44)],[spawn(5,45)],open,undefined,1,steady)
+  const [bell,friend,foe]=sim.fighters
+  friend.mon.hp=51;friend.cooldowns.fill(6);foe.cooldowns[0]=6
+  sim.update(1.1)
+  assert.equal(bell.move,2)
+  assert.equal(friend.mon.hp,51+Math.round(.08*friend.maxHP))
+  for(const key of [1,2])assert.ok(Math.abs(friend.cooldowns[key]-2.9)<1e-5)
+})
+
+test('Voltgear dashes into a marked target and pins it on arrival',()=>{
+  const sim=new Battle([spawn(20,-70)],[spawn(5,70)],open,undefined,1,steady)
+  const [wheel,foe]=sim.fighters
+  foe.cooldowns[0]=6;foe.markTime=4
+  sim.update(.96)
+  assert.equal(wheel.move,1)
+  assert.ok(foe.rootTime>.75&&wheel.x>foe.x-50)
+})
+
+test('guarded Tideglass splits Refraction across three visible foes',()=>{
+  const sim=new Battle([spawn(21,-47)],[spawn(5,47),spawn(5,47,45),spawn(5,47,-45)],open,undefined,1,steady)
+  const [glass,...foes]=sim.fighters
+  for(const foe of foes)foe.rootTime=foe.cooldowns[0]=6
+  glass.guardTime=2;glass.cooldowns[1]=6
+  sim.update(1.1)
+  assert.equal(glass.move,2)
+  assert.ok(foes.every(f=>f.mon.hp<f.maxHP))
+  assert.ok(glass.guardTime>2.8)
 })

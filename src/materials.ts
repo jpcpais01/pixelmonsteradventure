@@ -91,7 +91,10 @@ export function riverbanks(q:Quad){
       const uv=round(7*s())*64
       for(let i=0;i<4;i++){
         const v=y+8*i,w=v+8,a=edge(v),b=edge(w)
-        q(p.canvas,[[a+d*8,v,9],[b+d*8,w,9],[b-d*10,w,-21],[a-d*10,v,-21]],[uv+16*i,0,16,80],d<0?.85:1)
+        // Both grassy banks sink below the estuary before it opens to sea.
+        if(v>1224)continue
+        const rise=(y:number)=>9-Math.max(0,y-1184)*.68
+        q(p.canvas,[[a+d*8,v,rise(v)],[b+d*8,w,rise(w)],[b-d*10,w,-21],[a-d*10,v,-21]],[uv+16*i,0,16,80],d<0?.85:1)
       }
     }
   }
@@ -133,12 +136,12 @@ export function riverbanks(q:Quad){
     sod.putImageData(cooler,0,48*level)
   }
   for(const d of [-1,1])for(let y=-H;y<H;y+=6){
-    if(atBridge(y,31))continue
+    if(atBridge(y,31)||y>1218)continue
     const x=river(y)+d*width(y),b=river(y+6)+d*width(y+6)
     const key=cover(x,y,river(y))
     const row=round(4*(((key>>>4)&15)+((key>>>16)&15)+.76*(((key>>>12)&15)+(key>>>24)))/15)
     // Keep the outer edge clear of the level field at low points.
-    const h=(v:number)=>1.3+.89*Math.sin(v*.23)
+    const h=(v:number)=>1.3+.89*Math.sin(v*.23)-Math.max(0,v-1184)*.61
     q(sod.canvas,[[x+d*17,y,h(y)],[b+d*17,y+6,h(y+6)],[b-d*4,y+6,h(y+6)-2],[x-d*4,y,h(y)-2]],
        [((y+H)/6%16)*16,row*48,16,48],d===1?.93:1)
   }

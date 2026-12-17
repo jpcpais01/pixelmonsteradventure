@@ -1,3 +1,6 @@
+import {forgeheart,ashveil,mosshelm} from './guardians'
+import {relics} from './relics'
+import {kilnox,flitash,glasscoil,brinicle,sootling} from './volcanic'
 import {hart,ray} from './vale'
 import type {Character} from '../progression'
 import type {Gear} from '../gear'
@@ -11,7 +14,11 @@ import {bramble,cinder,emberTip} from './forest'
 import {ripple,reefling} from './tide'
 import {crag,gloam,sparkfoot} from './highlands'
 
-const creatures=[cinder,bramble,ripple,gale,gloam,crag,sparkfoot,reefling,aster,hart,ray]
+const creatures=[
+  cinder,bramble,ripple,gale,gloam,crag,sparkfoot,reefling,aster,hart,ray,
+  kilnox,flitash,glasscoil,brinicle,sootling,forgeheart,ashveil,mosshelm,
+  ...[19,20,21].map(id=>(r:Rig,evo:boolean)=>relics(r,id,evo))
+]
 
 export function buildModel(id:number,evo:boolean,wings=false,c?:Character,gear?:Gear){
   const rig=new Rig()
@@ -49,7 +56,7 @@ export class Cast {
     let model=this.models.get(key)
     if(!model){
       model=upload(this.studio.gl,buildModel(id,evo,wings,c?{...c}:undefined,gear))
-      if(this.models.size>=26){
+      if(this.models.size>=creatures.length*2+4){
         const [old,asset]=this.models.entries().next().value!
         asset.dispose()
         this.models.delete(old)

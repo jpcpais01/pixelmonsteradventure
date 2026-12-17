@@ -1,0 +1,222 @@
+/* A shared title and action hierarchy for field menus. */
+#overlay .panel .fieldTitle,#overlay .journey h2{
+  margin:0 40px 18px 0;justify-content:start;gap:12px;
+  min-height:36px;font-size:32px;text-align:left
+}
+.fieldTitle>i{width:36px;height:36px}
+.fieldTitle i,.item i,.bagMenu i,.journeyRow>i{filter:drop-shadow(0 3px 2px #02101966)}
+.bagCoins{
+  margin-left:auto;display:inline-flex;align-items:center;gap:7px;
+  color:var(--gold);font:700 17px 'Nunito Sans',sans-serif
+}
+.bagCoins i{width:24px}
+#overlay[data-pane=bag] .item{
+  padding:15px 16px 15px 12px;border:0;border-radius:8px;
+  background:linear-gradient(110deg,#632e4054,transparent 65%),#04152494
+}
+#overlay[data-pane=bag] .item i{width:52px}
+#overlay .bagMenu{gap:9px}
+#overlay .bagMenu button{
+  background:#739eac11;border-color:#aecaca26;gap:14px;
+  min-height:72px;padding:13px;font-size:20px
+}
+#overlay .bagMenu button:after{font:18px sans-serif;color:var(--mist)}
+#overlay .bagMenu i{width:36px;height:36px}
+#overlay .loadout button{border-color:#bbdcd633;padding-right:24px}
+#overlay .loadout .chosen{
+  border-color:#64ccab80;background:#23695972;box-shadow:none
+}
+#overlay .loadout .chosen:after{
+  right:12px;top:calc(50% - 6px);width:5px;height:10px;
+  border:solid var(--jade);border-width:0 2px 2px 0;border-radius:0;
+  transform:rotate(45deg);background:none;clip-path:none
+}
+#overlay .loadout button.chosen strong{color:var(--jade)}
+#overlay[data-pane=spells] .panel>p{color:var(--mist);text-align:left;font-size:14px}
+#overlay .loadoutTitle:after{background:var(--line)}
+#overlay[data-pane=inn] .scenic{width:100%;aspect-ratio:2.45}
+#overlay[data-pane=inn] p b{color:var(--jade)}
+
+/* Keep both control groups visible together, even on a short phone. */
+#overlay[data-pane=settings] .panel{width:min(736px,100%)}
+.settingsBody{
+  display:grid;grid-template-columns:1.1fr 1fr;gap:clamp(16px,3cqw,38px);
+  text-align:left;align-items:start
+}
+#overlay .settingsBody>div{min-width:0}
+#overlay .settingsBody h3{
+  color:var(--gold);font-size:21px;margin:0;
+  padding:0 0 10px;border-bottom:1px solid var(--line)
+}
+#overlay .settingsBody .mixer{
+  background:none;box-shadow:none;border:0;margin:0;padding:0
+}
+#overlay .settingsBody .volume-row{
+  grid-template-columns:35px 1fr auto;grid-template-rows:22px 26px;
+  column-gap:10px;padding:12px 0 5px;border:0
+}
+#overlay .settingsBody button.mute{
+  min-height:35px;height:35px;margin:0;border:0;box-shadow:none;
+  background:#d3d9b012;color:var(--gold)
+}
+#overlay .settingsBody button.mute[aria-pressed=true]{color:var(--mist);background:#05172085}
+.settingsBody .mute svg{width:20px;height:20px}
+.settingsBody .volume-row input{
+  height:26px;
+  background:linear-gradient(to right,#fed685 var(--level),#36535e var(--level)) center / calc(100% - 10px) 5px no-repeat;
+  --thumb:linear-gradient(#fff4c9,#ffce78)
+}
+.settingsBody .volume-row input::-webkit-slider-thumb{
+  height:16px;width:16px;border:0;border-radius:50%;
+  box-shadow:0 0 0 2px #0e222f,0 2px 3px #010811a1
+}
+.settingsBody output{font-size:14px;color:var(--mist)}
+#overlay .settingsBody .prefs button{border:0;min-height:65px;padding:0;gap:6px;text-align:left}
+#overlay .prefs span:after{border:0}
+#overlay .prefs span{font-size:12px}
+#overlay .settingsBody+p{
+  border-top:1px solid var(--line);margin:10px 0 0;padding-top:12px;color:var(--mist)
+}
+#overlay .settingsBody~footer{margin-top:12px}
+
+/* Field notes always open to one illustrated topic. */
+#overlay[data-pane=guide] .panel{width:min(750px,100%)}
+.fieldGuide{display:grid;grid-template-columns:30% 1fr;text-align:left;gap:clamp(15px,3cqw,30px)}
+.fieldGuide nav{display:grid;gap:4px;align-content:start}
+#overlay .fieldGuide button{
+  justify-content:start;text-align:left;gap:12px;padding:8px 12px;
+  background:none;border:0;color:var(--mist)
+}
+.fieldGuide button i{width:25px;height:25px}
+#overlay .fieldGuide button[aria-pressed=true]{
+  background:#31857955;box-shadow:inset 3px 0 var(--jade);color:var(--paper)
+}
+.fieldGuide article{min-width:0}
+.fieldGuide .scenic{width:100%;aspect-ratio:2.6;min-height:0}
+.fieldGuide h3{margin:18px 0 8px;color:var(--gold);font-size:25px}
+#overlay .fieldGuide p{margin:0;line-height:1.55}
+
+/* Shared Willow Market, inventory and Adventures material. */
+#overlay .gear-window.frame{
+  background:var(--panel-paint);box-shadow:var(--panel-shadow);text-shadow:none;
+  border:1px solid #bba06aab;border-radius:12px
+}
+.gear-window .g-edges,.gear-window nav .on:after,
+.gear-window .g-card[aria-pressed=true]:before,.gear-window .g-card[aria-pressed=true]:after{display:none}
+.gear-window .g-inspect,.gear-window .g-samples>div{border-color:#98bcbd36;box-shadow:none;background:#07192373}
+.gear-window header .g-cost{background:none;border:0;padding-inline:0}
+.gear-window :is(.g-card,.g-variants button,.g-sub,.g-potion,.g-owned){box-shadow:none}
+.gear-window .g-grid .g-card,.gear-window .g-variants button{
+  background:radial-gradient(ellipse at 50% 60%,color-mix(in srgb,var(--accent) 10%,transparent),transparent 90%),#07192380;
+  border:1px solid #8eb6bf30
+}
+.gear-window .g-grid .g-card.g-empty{background:#03141d45;border-color:#94b1ba20}
+.gear-window .g-grid .g-card[aria-pressed=true],.gear-window .g-variants button[aria-pressed=true],.gear-window .g-potion[aria-pressed=true]{
+  background:radial-gradient(ellipse at center,#37766b,#173c44);
+  border-color:var(--gold);box-shadow:none
+}
+.gear-window .g-potion{border-color:var(--line);background:#acd1c511}
+.gear-window .g-actions button.primary{background:linear-gradient(#ffe197,#edb861);box-shadow:0 2px #976631}
+#overlay .journey{width:min(872px,100%)}
+#overlay .journey nav{margin-right:0;padding-right:0;border-bottom:1px solid var(--line);gap:0}
+#overlay .journey nav button{
+  background:none;box-shadow:none;border:0;border-bottom:2px solid transparent;
+  border-radius:0;font-size:14px;color:var(--mist);gap:6px
+}
+#overlay .journey nav button.chosen{
+  color:var(--gold);border-color:#ffdc8c;background:linear-gradient(transparent,#f3cb7e10)
+}
+.journey .journeyRow:last-child{border-color:transparent}
+.journey .journeyRow strong{color:var(--paper);line-height:1.15}
+#overlay .journey .journeyRow button:not(:disabled){color:var(--jade);background:#2b7b6642;border-color:#5ac8b146}
+#overlay .journey .journeyRow button:disabled{background:transparent;opacity:.72;border-color:transparent;color:var(--mist)}
+#overlay .journey .journeyArt:after,.fieldGuide .scenic:after{border:0}
+@media (hover:hover){
+  #overlay :is(.fieldGuide button,.bagMenu button,.journey nav button,.gear-window .g-card,.gear-window .g-variants button,.loadout button,.close,.g-close):hover{
+    background-color:#285358;color:var(--paper);border-color:#f6cb8599
+  }
+}
+@container game (max-height:550px) or (max-width:740px){
+  #overlay .panel .fieldTitle,#overlay .journey h2{margin-bottom:10px;font-size:23px;min-height:31px;gap:8px}
+  .fieldTitle>i{width:26px;height:26px}
+  #overlay .bagMenu button{min-height:52px;padding:8px 10px;font-size:18px;gap:9px}
+  #overlay .bagMenu i{width:29px;height:29px}
+  #overlay[data-pane=bag] .item{padding:8px 12px;margin:0 0 11px}
+  #overlay[data-pane=bag] .item i{width:38px}
+  #overlay[data-pane=bag] .item button{font-size:17px;padding:4px 15px;min-height:36px}
+  #overlay[data-pane=bag] .item p{font-size:13px;margin:2px 0}
+  .settingsBody{gap:20px;grid-template-columns:1fr 1fr}
+  #overlay .settingsBody h3{font-size:18px;padding:0 0 7px}
+  #overlay .settingsBody .volume-row{
+    grid-template-columns:33px 1fr auto;grid-template-rows:19px 24px;
+    column-gap:7px;padding:5px 0 0
+  }
+  #overlay .settingsBody .prefs button{min-height:48px}
+  .settingsBody label,.settingsBody output,#overlay .prefs button{font-size:14px}
+  #overlay .settingsBody+p{margin:5px 0 0;padding-top:6px}
+  #overlay .journey nav button{gap:4px;font-size:12px}
+  #overlay[data-pane=spells] .panel>p{font-size:13px;margin:8px 0;line-height:1.35}
+  #overlay .fieldGuide nav{gap:2px}
+  #overlay .fieldGuide button{min-height:36px;gap:7px;padding:3px 8px;font-size:14px}
+  .fieldGuide button i{width:21px;height:21px}
+  #overlay .fieldGuide p{font-size:14px;line-height:1.45}
+  #overlay .fieldGuide h3{font-size:21px;margin:10px 0 6px}
+  #overlay .fieldGuide .scenic{max-height:122px}
+}
+@container game (max-height:370px){
+  #overlay .journey h2,#overlay .panel .fieldTitle{font-size:21px;margin-bottom:6px}
+  #overlay .journey nav{margin-bottom:6px}
+  #overlay .journey nav button{font-size:11px}
+  #overlay .settingsBody+p{display:none}
+  #overlay .settingsBody .prefs button{font-size:13px}
+  #overlay[data-pane=spells] .loadoutTitle{margin-block:3px 6px}
+  #overlay[data-pane=spells] .loadout button{padding-block:4px}
+  #overlay[data-pane=spells] .actions{margin-top:5px}
+  #overlay[data-pane=profile] .twoCol{grid-template-columns:1fr 1fr;gap:14px}
+  #overlay .keeperBio .scenic{height:67px;min-height:0}
+  #overlay .keeperBio h3{margin:6px auto 2px;font-size:19px}
+  #overlay .keeperBio .meter{margin-block:5px}
+  #overlay .perks>div{padding-block:3px}
+  #overlay .fieldGuide button{min-height:27px;padding-block:2px;gap:6px;font-size:13px}
+  #overlay .fieldGuide .scenic{max-height:94px;min-height:0}
+  #overlay .fieldGuide p{font-size:13px;line-height:1.4}
+  #overlay[data-pane=inn] .scenic{max-height:110px;min-height:0}
+}
+@container game (max-width:550px){
+  .settingsBody,.fieldGuide{grid-template-columns:1fr}
+  #overlay .fieldGuide nav{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #overlay .bagMenu button{font-size:15px;gap:5px;padding:6px}
+  #overlay .bagMenu i{width:24px;height:24px}
+  #overlay .settingsBody~footer{flex-wrap:wrap}
+  #overlay .settingsBody~footer button{flex:auto}
+}
+@container game (orientation:landscape) and (max-height:370px){
+  #overlay[data-pane=profile] .panel{padding-block:10px}
+  #overlay[data-pane=profile] .panel>h2{margin-bottom:5px}
+  #overlay[data-pane=profile] .loadoutTitle{margin-block:0 6px}
+  #overlay[data-pane=profile] .perks small{font-size:11px;line-height:1.2}
+  #overlay[data-pane=profile] footer{margin-top:7px}
+  #overlay .gear-window.frame{--g-stage:70px;--g-pad:9px}
+  .gear-window .g-card{font-size:11px;padding-block:2px}
+  .gear-window .g-card>i{width:29px}
+  .gear-window .g-card small{font-size:11px}
+  .gear-window .g-variants button{display:flex;gap:4px;padding-block:2px}
+  .gear-window .g-variants i{width:21px}
+  .gear-window .g-variants span{font-size:11px}
+  .gear-window .g-variants small{font-size:10px}
+  .gear-window .g-actions button{min-height:33px;padding:4px}
+  .gear-window .g-inspect h3{font-size:18px}
+  .gear-window .g-display>i{max-width:62px}
+  .gear-window .g-potion{padding:3px 8px;gap:5px}
+  .gear-window .g-inspect .g-toggle{font-size:11px;min-height:25px;padding:2px 6px}
+}
+/* Reserve title clearance for the larger close target on touch devices. */
+@container game (orientation:landscape) and (max-height:550px){
+  .mobile #overlay .panel .fieldTitle,.mobile #overlay .journey h2{margin-bottom:13px}
+  .mobile #overlay .panel .fieldTitle{margin-right:50px}
+  #overlay .panel:has(.relic) p{margin:6px auto;line-height:1.4}
+  #overlay .panel .relic{padding:10px 0;margin:6px auto 10px}
+  #overlay .panel .relic i{width:clamp(58px,19cqh,98px)}
+  #overlay .panel .relic+h3{font-size:24px}
+  #overlay .archive>div{max-height:min(53cqh,100cqh - 176px)}
+}

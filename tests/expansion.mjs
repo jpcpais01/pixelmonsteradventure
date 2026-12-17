@@ -56,7 +56,7 @@ try{
   })
   console.log(result)
   assert.deepEqual(result.bad,[])
-  assert.equal(result.sites,132+10+4+5) // wild homes, compasses, lodges, arena and keepers
+  assert.equal(result.sites,166+10+4+5) // wild homes, compasses, lodges, arena and keepers
   assert.ok(result.times.every(t=>t>28&&t<55))
   assert.equal(result.coins,660)
   assert.equal(result.survey,1023)

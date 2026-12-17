@@ -18,7 +18,18 @@ export const inks=[
   '092748 065d75 028a97 07c7ba 64f4d8 bdfbe5 ffffee a72932 f35735 ffa061 ffe7a8',
   '1b1552 4132a3 7054ef 9381ff c4bfff ede0ff ffffff e69a39 ffe897 29bfcb 92fff5',
   '572635 99402c c36526 fba735 ffda62 fff5a6 fffff0 188878 56fbc7 beffe3',
-  '291955 503081 9f419f f1569f ff91ad ffd8d4 ffffff 1c9add 67ebff a4fdfc f0fffb'
+  '291955 503081 9f419f f1569f ff91ad ffd8d4 ffffff 1c9add 67ebff a4fdfc f0fffb',
+  '29182d 591f33 ab3022 f55821 ffaa2d ffe26e fffce3 473545 86625a d1a785',
+  '721a3c a12532 d54b19 fe8823 ffc74f fff794 ffffff e72d47 ff6964 ffb7a8',
+  '06304b 065d73 00988e 1de6b5 7afadb cdfff6 ffffff 3948ac 889bff d4cdff ffffff',
+  '0f2448 185395 227cbb 3daedf 95eaff cff7ff ffffff 5d5c7c 9296b7 c4c9dc efffff',
+  '321e2d 723534 ae5728 ed912f ffca53 ffe898 fffadc 5a373d 91653e e1a660',
+  '341923 6f2420 bc381c ff7427 ffb130 ffe87d fffff1 724032 ce8932 f8d093',
+  '271832 453051 7854ad ae74e1 d9a4ff f1e5ff fff8ec ba5932 fb9b43 fff1a0 ffffff',
+  '202f24 2d6133 49a231 81cf38 b9ea61 e7fc98 fffdea 684229 a87536 f7bf74',
+  '362058 673981 b87c42 e8be5b ffe57d fff1b6 fffff6 8667e8 b695ff f6cfff ffffff',
+  '2d1f48 804126 d47e18 ffbd1a ffea49 fffba0 fffff9 207cad 48ddff c5fffa',
+  '132155 0e4b7f 187fc4 37bbe1 7deaff cbfcff ffffff b03f52 f97b72 ffc8a5 fff9ed'
 ].map(p=>p.split(' ').map(c=>'#'+c))
 
 const packed=inks.map(p=>p.map(c=>{
@@ -623,6 +634,213 @@ export function paintAttack(id:number,turn:number,frame:number,move:Move){
       }
       if(move===1)for(const s of [-1,1])crescent(-2,s*5,19+3*beat,1,5)
       sparks(11,24,true)
+      break
+    }
+    case 33: case 34:{
+      // The molten underside of a pair of curving horns opens on the charge.
+      for(const s of [-1,1]){
+        const v=s*(move?14:7+6*beat)
+        poly(0,-20,v,-9,v*1.52,6,v*1.33,21,v*.32,7,v*.7,-8,v*.64)
+        poly(7,-17,v,-7,v*1.39,7,v*1.17,20,v*.38,5,v*.81)
+        ray(3,-15,v,5,v*1.1,3,1)
+        ray(5,5,v*1.1,21,v*.32,2,0)
+        sparkle(15,v*.65,2)
+      }
+      if(move)flame(5,0,7+beat,phase)
+      sparks(12,26)
+      break
+    }
+    case 35:{
+      // Fresh basalt rising from a cooling pool.
+      for(let j=0;j<7;j++){
+        const w=j*TAU/7+phase*.14,r=12+7*beat
+        shard(2*cos(w),2*sin(w),r*cos(w),r*sin(w),6)
+      }
+      flame(4,0,8,phase)
+      sparks(17,30)
+      break
+    }
+    case 36: case 37: case 38:{
+      const n=move===0?0:move===1?2:1
+      for(let j=-n;j<=n;j++){
+        const y=j*8+sin(phase+j)*2,x=19-abs(j)*5
+        for(let i=0;i<8;i++){
+          const u=x-i*4,v=y*(1-.055*i)
+          const b=(8-i)*1.12
+          for(const d of [-1,1]){
+            ray(i%2?7:2,u,v,u-10,v+d*b,2,0)
+            ray(i%2?3:8,u,v,u-8,v+d*b,1,0)
+          }
+        }
+        ray(5,-16,y*.5,x+3,y,1,0)
+        sparkle(x,y,3)
+      }
+      if(move===2)flame(11,0,9,phase)
+      sparks(10,26,true)
+      break
+    }
+    case 39: case 40: case 41:{
+      if(move===0)for(const d of [-1,1])shard(-16,d*(7+4*beat),19,d*2,5)
+      else if(move===1){
+        for(let j=0;j<72;j++){
+          const w=j*TAU/72,r=18+3*beat+3*sin(w*3-phase)
+          dot(j%12<6?7:2,r*cos(w),r*sin(w),2)
+          dot(5,r*cos(w),r*sin(w),1)
+          if(j%12===0)sparkle(r*cos(w),r*sin(w),3,9)
+        }
+        shard(-7,1,10,1,6)
+      }else for(let i=0;i<10;i++){
+        const w=i*TAU/10+phase*.18,r=12+12*beat,h=5+beat*6
+        shard((r-h)*cos(w),(r-h)*sin(w),r*cos(w),r*sin(w),4)
+      }
+      sparks(12,30,true)
+      break
+    }
+    case 42:{
+      for(const s of [-1,1]){
+        const d=s*(10-7*a)
+        poly(0,-13,d,-17,d+s*9,2,d+s*12,18,d,-4,d-s*2)
+        poly(2,-11,d,-14,d+s*8,2,d+s*10,17,d)
+        ray(5,0,d+s*9,17,d,1,0)
+      }
+      sparks(11,25)
+      break
+    }
+    case 43: case 44:{
+      // Coils of charged mist expand into a fan of bubbles.
+      for(let i=0;i<9;i++){
+        const w=i*2.4+phase*.45,k=6+i*1.75
+        const x=move===1?16-i*4:k*cos(w),y=sin(w)*k*.87
+        bubble(x,y,4+beat*3-i*.24)
+      }
+      crescent(12,0,19+3*beat,2,5)
+      if(move===2)sparkle(0,0,7)
+      sparks(12,32,true)
+      break
+    }
+    case 45:{
+      for(let i=-1;i<=1;i++){
+        const x=13-i*4
+        crescent(x,i*8,15,3,1,.97)
+        crescent(x+1,i*8,15,2,3,.97)
+        crescent(x+1,i*8,15,1,5,.97)
+      }
+      sparks(10,30)
+      break
+    }
+    case 46: case 47:{
+      // Overlapping amber scale plates fan out from the curled form.
+      const count=move===1?11:7
+      for(let j=0;j<count;j++){
+        const ray=move===1?TAU*j/count+phase:((j-3)*.35)
+        const r=move===1?12:6+beat*4
+        const x=r*cos(ray)-(move===1?0:11),y=r*sin(ray)
+        leaf(x,y,ray+(move===1?.83:0),15,5,move===1?7:2)
+        sparkle(x,y,2,5)
+      }
+      if(move===1)dot(4,0,0,7+2*beat)
+      sparks(12,28,true)
+      break
+    }
+    case 48: case 49:{
+      // Bands and bevels along the piston shaft, with superheated knuckles.
+      const k=move?2:1
+      for(let j=0;j<k;j++){
+        const d=(j*2-1)*(move?9:0),x=11+4*sin(phase+j*PI)
+        ray(0,-18,d,x,d,4,8);ray(7,-17,d,x,d,3,7)
+        for(let i=0;i<4;i++)ray(8,x-i*7,d-5,x-i*7,d+5,1)
+        for(let i=-1;i<=1;i++){
+          const v=d+i*5,u=x-abs(i)*2
+          ray(1,u-5,v,u+4,v,3,3);ray(3,u-4,v,u+4,v,2,2)
+          ray(5,u,v-1,u+4,v-1,0,1)
+        }
+        sparkle(x+3,d,3)
+      }
+      sparks(12,28)
+      break
+    }
+    case 50:{
+      for(let i=-1;i<=1;i++){
+        const d=i*(11+beat*4)
+        ray(2,-24,d,17,d*.25,1,6)
+        ray(5,-23,d,16,d*.25,0,3)
+      }
+      flame(10,0,11,phase)
+      crescent(23,0,21,2,5)
+      sparks(13,28,true)
+      break
+    }
+    case 51: case 52: case 53:{
+      const n=move===0?2:move===1?4:6
+      for(let i=0;i<n;i++){
+        const t=i*TAU/n+phase
+        let x=0,y=0
+        for(let j=0;j<12;j++){
+          const a=t+j*.19,r=3+j*(move?1.9:1.04)
+          const u=move?r*cos(a):16-j*3,v=r*sin(a)
+          if(j)ray(i%2?7:2,x,y,u,v,3-j*.17,2-j*.15)
+          ray(i%2?9:5,x,y,u,v)
+          x=u;y=v
+        }
+        sparkle(x,y,2,8)
+      }
+      if(move===2)shard(-9,0,14,0,7)
+      sparks(13,26)
+      break
+    }
+    case 54: case 55: case 56:{
+      const count=move?9:5
+      for(let j=0;j<count;j++){
+        const a=move?TAU*j/count+phase*.21:(j-2)*.49
+        const u=(move?0:-7)+cos(a)*6,v=sin(a)*6
+        const r=12+beat*7
+        ray(7,u,v,u+cos(a)*r,v+sin(a)*r,3,1)
+        leaf(u,v,a+(move===2?.8:.2),r,5,j%3?2:7)
+      }
+      if(move===1)shard(-4,0,16,0,8)
+      else crescent(15,0,19,2,5)
+      sparks(11,28)
+      break
+    }
+    case 57: case 58: case 59:{
+      const count=move+1
+      for(let j=0;j<count;j++){
+        const x=16-12*j,w=14+4*j+beat*4
+        crescent(x,0,w,2,j%2?7:2,.36)
+        crescent(x+1,0,w,1,j%2?9:5,.36)
+        for(const d of [-1,1])sparkle(x-w*.36,d*w,3,8)
+      }
+      for(let j=0;j<4;j++)leaf(0,0,j*PI*.5+phase*.3,j%2?7:12,3,3)
+      sparkle(0,0,4)
+      sparks(10,24,true)
+      break
+    }
+    case 60: case 61: case 62:{
+      // Energised gear teeth and a rotating blue winding.
+      const r=9+move*3+beat*2
+      for(let j=0;j<10;j++){
+        const w=TAU*j/10+phase,u=cos(w),v=sin(w)
+        ray(1,0,0,(r+5)*u,(r+5)*v,2,3)
+        ray(4,0,0,(r+5)*u,(r+5)*v,1,2)
+        if(move===2&&j%2)ray(9,r*u,r*v,27*cos(w+.28),27*sin(w+.28),2,0)
+      }
+      dot(3,0,0,r);dot(1,0,0,r-2);dot(7,0,0,r-4)
+      for(let i=-1;i<=1;i++)ray(8,-r,i*3,r,i*3+sin(phase)*4)
+      sparkle(2,0,5,5)
+      sparks(15,30,true)
+      break
+    }
+    case 63: case 64: case 65:{
+      for(let j=-2;j<=2;j++){
+        const a=move===2?j*TAU/5+phase*.21:j*.42
+        const u=cos(a),v=sin(a)
+        const r=22+beat*4-abs(j)*2
+        shard((move?-5:-9)+2*u,2*v,u*r,v*r,move===1?7:5)
+        if(j%2)leaf(0,0,a+.31,r*.72,3,7)
+      }
+      if(move===2)bubble(0,0,9)
+      else crescent(16,0,18,1,5)
+      sparks(12,27,true)
       break
     }
   }

@@ -1,11 +1,13 @@
+import {storefronts} from './town'
 import {isNight,restDuration,restHours,timeLabel} from './clock'
 import {AppUpdates} from './updates'
 import {nativeAndroid,canExpand,expanded,screenBox,toggleDisplay} from './display'
 import {prize,signalCount} from './coastStory'
 import {channels,type Channel} from './audio'
 import {moves,spellInfo,slots,type Spell} from './keeper'
-import {jobs,keeperStats,progressOf,perks} from './progression'
-import {gearPower} from './gear'
+import {progressOf} from './progression'
+import {TalentMenu} from './talentUI'
+import {talentArt} from './talentArt'
 import {scrollIcon,marketIcon,gearIcon} from './gearArt'
 import {mountGear} from './gearUI'
 import {quests,active} from './quests'
@@ -16,6 +18,7 @@ import './dialogs.css'
 import './mobileMenus.css'
 import './mobileHud.css'
 import './team.css'
+import './album.css'
 import './outcome.css'
 import './battle.css'
 import {journeyPanel,journeyAction} from './adventureUI'
@@ -27,7 +30,8 @@ import {Game,starters,places} from './game'
 import {Renderer,portrait} from './render'
 import {specialAttacks,makeMon,stats,nameOf,travelSkill,species,evolved,xpNeeded,movesFor,type Mon,type Fighter} from './combat'
 import {icon} from './icons'
-import {W,H,mapWidth} from './world'
+import {mountAtlas} from './atlas'
+import './menus.css'
 
 const pic=(name:string)=>`<i data-pic="${name}"></i>`
 const face=(m?:Mon)=>`<i data-pic="face${m?m.id+(evolved(m)?species.length:0):-1}" role="img" aria-label="${m?nameOf(m):'Keeper'}"></i>`
@@ -42,6 +46,27 @@ const scenic=(i:number,content:string)=>`<div class="scenic" data-land="${i}">${
 const regionScene=[0,7,11,4,2,16]
 const actions=(buttons:string)=>`<footer class="actions">${buttons}</footer>`
 const rowTitle=(title:string,value:string)=>`<div class="loadoutTitle">${title}<span>${value}</span></div>`
+const fieldNotes=[
+  ['map','Exploration',0,'Tap the ground to travel or drag to steer. On a keyboard, use WASD and hold Shift for finer turns. Open the map with M, then pinch or scroll to zoom.'],
+  ['celestial','Talents',11,'Tap your portrait to open the talent tree. A gold plus means you have points to spend. Follow a branch or mix paths. Reset your talents for free between battles.'],
+  ['scroll','Story quests',4,'Tap the quest tracker to travel to your next objective. Open the quest log with Q to read past chapters and claim rewards.'],
+  ['paw','Travel mounts',16,'Choose Gale for flight or Rillhart for ground travel on the world map. Both can ride from reserve. Your mount earns 40 XP per minute and a bonus of 600 XP every 30 minutes.'],
+  ['sword','Battle team',7,'Open Battle team with C to choose your companions. They fight automatically. Tap a portrait during combat to follow its target, or tap 1× to slow down.'],
+  ['link','Recruitment',2,'Equip Link before a battle. Tap a creature to target it or approach the closest one. Link catches it at 30% HP. A repeat catch earns 25 coins.'],
+  ['leaf','Adventures',11,'Open Adventures with G to find side quests, guilds and markets. The arena and daily boss unlock at keeper level 5.'],
+  ['market','Willow Market',0,'Travel to town from your backpack with B. Visit Willow Market for new gear and potions. Stock changes daily. Open Equipment with I to compare and wear your finds.']
+] as const
+
+function guide(index:number){
+  const [,title,scene,copy]=fieldNotes[index]
+  return `<div class="fieldGuide">
+    <nav aria-label="Topics">${fieldNotes.map(([art,label],i)=>
+      `<button data-do="note${i}" aria-pressed="${index===i}">${pic(art)}${label}</button>`).join('')}</nav>
+    <article aria-live="polite">${scenic(scene,'')}<h3>${title}</h3><p>${copy}</p></article>
+  </div>`
+}
+const headingIcon:Record<string,string>={party:'paw',journal:'book',companion:'paw',guide:'book',bag:'bag',spells:'link',settings:'gear',inn:'moon',updates:'gear'}
+
 function outcomePanel(g:Game){
   const win=g.pane==='win',heading=win?'Victory':'Defeat'
   const {fighterXP,keeperXP,coins}=g.battleRewards
@@ -83,7 +108,8 @@ function teamPanel(g:Game,scene:number,swap:boolean){
       ${face(unit)}${slot>=0?`<b>${slot?'✓':'★'}</b>`:''}</button>`
   }).join('')
   const buttons=swap?
-    btn('cancelSwap','Cancel')+lineup.slice(1).map((idx,n)=>btn('swap'+n,nameOf(party[idx]))).join(''):
+    btn('cancelSwap','Cancel')+lineup.slice(1).map((idx,n)=>
+      `<button class="swapTarget" title="Swap out ${nameOf(party[idx])}" data-do="swap${n}">${face(party[idx])}</button>`).join(''):
     btn('companion','Details')+(who===0?btn('spells','Auto spells')+btn('close','Done','primary'):
       btn('lead','Set leader','',!m.hp)+btn(active?'remove':full?'swap':'add',
         active?'Remove':full?'Swap in':'Add to team',active?'':'primary',!active&&!m.hp))
@@ -92,7 +118,7 @@ function teamPanel(g:Game,scene:number,swap:boolean){
     <div class="teamPicker">
       ${rowTitle('Companions',lineup.length+' / '+g.teamSize+' active')}
       <div class="teamChoices">${choices}</div>
-      <p>${party.length===1?'Use Link to recruit your first support.':travelSkill(m)?'Choose your travel mount on the map.':!active&&!full?'Add this companion to your battle team.':'Your team joins battles automatically.'}</p>
+      ${party.length>g.teamSize?'':`<p>${party.length===1?'Use Link to recruit your first support.':travelSkill(m)?'Choose your travel mount on the map.':'Your team joins battles automatically.'}</p>`}
     </div>
     </div><div class="teamControls">
       <div class="teamSelection" aria-live="polite">${pic('type'+m.id)}<div>
@@ -100,6 +126,40 @@ function teamPanel(g:Game,scene:number,swap:boolean){
         <small>${swap?'For '+nameOf(m):'Lv. '+m.level+' · '+m.hp+' / '+stats(m).hp+' HP'}</small>
       </div></div>${actions(buttons)}
     </div>`
+}
+function creaturePanel(g:Game,page:number){
+  const journal=g.pane==='journal',s=g.save
+  const list=journal?species.map((_,i)=>s.party.find(a=>a.id===i)??makeMon(i)):s.party
+  const m=list[g.detail]||list[0],a=species[m.id],vals=stats(m)
+  const have=(id:number)=>s.party.some(c=>c.id===id)
+  const seen=(id:number)=>have(id)||!!(s.adventure.seen&1<<id)
+  const state=(id:number)=>have(id)?'Recruited':seen(id)?'Discovered':'Unseen'
+  const choices=list.map((q,i)=>`<button data-do="detail${i}" aria-pressed="${q===m}"
+    class="${state(q.id).toLowerCase()}" title="${nameOf(q)} · ${state(q.id)}">${face(q)}</button>`).join('')
+  const tabs=['Stats','Moves','Specials'].map((title,i)=>
+    `<button data-do="album${i}" aria-pressed="${page===i}">${title}</button>`).join('')
+  const habitat=['SW of Willowbrook','Reedwater','Ashfall Reach','Ashfall Reach','Ashfall Reach','Crown Isles','Ashfall Reach','Ashfall Reach','Crown Isles','Amberwood','Amberwood','Amberwood','Sunspire beach'][m.id-9]
+  const scene=[9,4,2,0,11,7,16,16,16,7,2,17,17,17,17,17,17,17,7,7,7,16][m.id]
+  const portrait=scenic(scene,actor(m)+`<div class="name">${nameOf(m)} ${type(m)}</div>`)
+  const collection=journal?`<div class="albumCount">${list.filter(q=>seen(q.id)).length} / ${list.length} seen</div>`:''
+  const controls=journal?(seen(m.id)&&!have(m.id)?btn('adv:bond:'+m.id,'Win to recruit','primary'):''):
+    btn('potion',pic('potion')+'Potion × '+s.potions,'',!s.potions||m.hp===vals.hp||!!g.fight)+btn('backTeam','Battle team','primary')
+  const note=have(m.id)?`Lv. ${m.level} · ${m.xp} / ${xpNeeded(m)} XP`:habitat||'Find in the wild'
+  const detail=page===0?`<p>${a.description}</p>
+    <dl class="albumStats">${Object.entries(vals).map(([k,v])=>`<div><dt>${k==='hp'?'HP':k}</dt><dd>${k==='hp'?m.hp+'/':''}${v}${['critical','dodge'].includes(k)?'%':''}</dd></div>`).join('')}</dl>
+    <small>${evolved(m)?'Evolved from '+a.name:'Evolves into '+a.evolution+' at Lv. 4'}${travelSkill(m)?' · '+travelSkill(m):''}</small>
+    ${m.crowned?'<small>Event crown · +5% attack</small>':''}`:
+    page===1?`<div class="albumMoves">${movesFor(m.id).map((move,i)=>`<div>
+      ${pic('skill'+m.id+'-'+i)}<strong>${move.name}</strong><small>${i?move.cooldown+'s cooldown':'Basic attack'}</small>
+      <span>${move.description}</span></div>`).join('')}</div>`:
+    `<div class="albumMoves">${specialAttacks.map(a=>`<div class="${m.level<a.level?'locked':''}">${pic('skill'+m.id+'-'+a.move)}<strong>${a.name}</strong>
+      <small>Lv. ${a.level}${m.level>=a.level?' ✓':''}</small><span>${a.description}</span></div>`).join('')}</div>
+      <small>Every third attack · Strongest first</small>`
+  return `${collection}<div class="albumStrip">${choices}</div><div class="albumPage">
+    <div class="albumPortrait">${portrait}<div class="albumMeta">${journal?'<b>'+state(m.id)+'</b>':''}${note}</div>
+      ${controls?actions(controls):''}</div>
+    <div class="albumInfo"><div class="albumTabs">${tabs}</div>${detail}</div>
+  </div>`
 }
 function loadout(g:Game){
   const list=g.save.spells
@@ -131,6 +191,7 @@ function drawIcons(el:HTMLElement,g:Game){
     const name=node.dataset.pic!
     let a:HTMLCanvasElement
     if(name.startsWith('npc'))a=portrait(-1,false,keepers[+name.slice(3)].character)
+    else if(name.startsWith('talent'))a=talentArt(+name.slice(6),g.save.character.job)
     else if(name.startsWith('magic')){
       const [slot,tier]=name.slice(5).split('-').map(Number)
       a=gearIcon(g.save.character.job,slot,tier)
@@ -231,7 +292,10 @@ export class UI{
   lastZone=''
   private appUpdates=new AppUpdates()
   private chapter?:number
+  private note=0
   private swapping=false
+  private albumPage=0
+  private talents=new TalentMenu()
   private mini:Minimap
   private showing:Game['fight']=null
   private updates:((game:Game)=>void)[]=[]
@@ -282,6 +346,8 @@ export class UI{
     const g=this.g
     const previous=this.modal.dataset.pane
     if(g.pane!=='party')this.swapping=false
+    if(g.pane!==previous)this.albumPage=0
+    if(g.pane==='profile'&&previous!=='profile')this.talents.open(g)
     this.modal.dataset.pane=g.pane
     this.hud.inert=!!g.pane
     this.hud.hidden=g.pane==='creation'
@@ -298,6 +364,7 @@ export class UI{
         mountGear(this.modal,g,g.pane)
         return
       }
+      const stripOffset=previous===g.pane?this.modal.querySelector('.albumStrip')?.scrollLeft:undefined
       const offers=this.modal.querySelector('.petOffers')?.scrollTop
       const scroll=previous===g.pane?this.modal.firstElementChild?.scrollTop:0
       this.modal.innerHTML=g.pane==='coast'?coastPanel(g):['archive','quests','chapter'].includes(g.pane)?
@@ -306,6 +373,16 @@ export class UI{
       if(previous!==g.pane)root.classList.add('arrive')
       paintMenu(root,g)
       drawIcons(this.modal,g)
+      const strip=this.modal.querySelector<HTMLElement>('.albumStrip')
+      if(strip){
+        const selected=strip.querySelector<HTMLElement>('[aria-pressed=true]')
+        strip.scrollLeft=stripOffset??0
+        if(selected){
+          const x=selected.offsetLeft-strip.offsetLeft
+          if(x<strip.scrollLeft||x+selected.offsetWidth>strip.scrollLeft+strip.clientWidth)
+            strip.scrollLeft=x+(selected.offsetWidth-strip.clientWidth)/2
+        }
+      }
       const pets=this.modal.querySelector('.petOffers')
       if(pets&&offers)pets.scrollTop=offers
       if(scroll)this.modal.firstElementChild!.scrollTop=scroll
@@ -316,10 +393,46 @@ export class UI{
     }
     this.update()
   }
+  private signs:HTMLButtonElement[]=[]
+  positionSigns(){
+    const placed:{x:number,y:number,r:number}[]=[]
+    for(let i=0;i<this.signs.length;i++){
+      const sign=this.signs[i],door=storefronts[i]
+      const dx=this.g.hero.x-door.x,dy=this.g.hero.y-door.y
+      const d=Math.hypot(dx,dy)
+      const point=this.r.screen(door)
+      const x=Math.round(point.x)
+      const compact=screenBox.height<=520
+      const lift=i===0?(compact?61:65):i===1||i===2?63:74
+      let y=Math.round(point.y-this.r.scale*lift)
+      if(compact&&point.y>84){
+        const narrow=screenBox.width<700
+        if(i===2&&x>screenBox.width-234)y=Math.max(108,y)
+        else if(i===1&&narrow)y=Math.max(102,y)
+        else y=Math.max(68,y)
+      }
+      // Reserve space for the names, arrows and touch targets. Estimate
+      // from the font size to avoid forcing layout while the camera moves.
+      const font=Math.max(13,Math.min(20,.0156*screenBox.width))
+      const r=screenBox.width<680?door.name.length*3.3+8:font*(1.28+door.name.length*.26)
+      const gap=Math.ceil(font*1.6)+10
+      const top=compact?60:90
+      if(y>top&&d<332&&dy> -25){
+        for(const a of placed)if(Math.abs(x-a.x)<r+a.r+4&&Math.abs(y-a.y)<gap)y=a.y+gap
+      }
+      const visible=d<332&&dy> -25&&y>top&&y<screenBox.height-16&&x>50&&x<screenBox.width-50
+      if(sign.hidden===visible)sign.hidden=!visible
+      if(!visible)continue
+      placed.push({x,y,r})
+      sign.style.transform=`translate3d(${x}px,${y}px,0) translate(-50%,-50%)`
+      sign.style.opacity=String(Math.min(1,(332-d)/52,(dy+25)/18))
+    }
+  }
   private drawHud(){
     const g=this.g,s=g.save,a=starters[g.selected].mon
     this.showing=g.fight
     this.updates=[]
+    this.signs=[]
     if(g.flight){
       this.hud.className='airborne'
       this.hud.innerHTML=`<div role="status" class="passage">
@@ -330,7 +443,9 @@ export class UI{
     this.lastZone=g.areaName
     const wallet=`<span class="money">${pic('coin')}${s.coins}</span>`
     const xp=progressOf(s.xp)
-    const profile=`<span class="avatar">${face()}</span><span class="meter-block"><span class="row"><strong>${s.character.name}</strong><small>Lv. ${g.level}</small></span>${meter(xp.current,xp.needed,'energy')}</span>`
+    const pending=!g.starter&&g.talentPoints>0
+    const perk=pending?' title="Spend talent points" aria-label="Spend talent points"':''
+    const profile=`<span class="keeperIcon"${perk}><span class="avatar">${face()}</span>${pending?'<b aria-hidden="true">+</b>':''}</span><span class="meter-block"><span class="row"><strong>${s.character.name}</strong><small>Lv. ${g.level}</small></span>${meter(xp.current,xp.needed,'energy')}</span>`
     const compass=g.fight||g.starter?'':'<button class="compass" data-do="map" aria-label="Map (M)" title="Map (M)"><span>N</span><i></i></button>'
     let html=`${compass}<div class="profile">${btn('profile',profile,'unit frame')}${wallet}</div>
     <div class="location"><div><b></b>${g.areaName}<b></b></div><span>${pic('sun')}<time></time></span></div>
@@ -354,6 +469,7 @@ export class UI{
           `<div class="castingBar frame"><strong>Auto battle</strong>${g.keeper!.spells.map(spell=>
             `<span data-spell="${spell}">${pic(spell)}<em></em></span>`).join('')}${paceButton(s.slowBattle)}</div>`
       }else{
+        if(g.area===0)html=storefronts.map((shop,i)=>`<button class="shopSign" hidden data-do="visit${i}" style="--enamel:${shop.color}">${pic(shop.icon)}${shop.name}</button>`).join('')+html
         html+=tracker(g)
         html+=btn('party',status(g.party[0]),'companion unit frame')
         html+=`<div class="explore">${tool('arena','sword','Adventures & arena (G)')}${tool('party','paw','Battle team (C)')}${tool('spells','link','Auto spells')}</div>`
@@ -363,6 +479,8 @@ export class UI{
     }
     this.hud.className=g.fight?'battle':g.starter?'opening':'roaming'
     this.hud.innerHTML=html;drawIcons(this.hud,g)
+    this.signs=Array.from(this.hud.querySelectorAll<HTMLButtonElement>('.shopSign'))
+    this.positionSigns()
     if(compass)this.mini.attach(this.hud.querySelector('.compass')!)
     if(g.fight){
       this.updates=g.fight.fighters.map((f,i)=>{
@@ -400,17 +518,7 @@ export class UI{
     }
   }
   map(){
-    const atlas=this.mini.full(),g=this.g
-    this.modal.querySelector('.atlas')!.append(atlas)
-    atlas.onclick=e=>{
-      if(g.starter||g.fight)return
-      const r=atlas.getBoundingClientRect()
-      // Resolve the pointer while the map still has a layout box.
-      const u=(e.clientX-r.left)/r.width,v=(e.clientY-r.top)/r.height
-      const x=((screenBox.turned?v:u)*atlas.offsetWidth-atlas.clientLeft)/atlas.clientWidth
-      const y=((screenBox.turned?1-u:v)*atlas.offsetHeight-atlas.clientTop)/atlas.clientHeight
-      g.paneTo();g.go({x:x*mapWidth-W,y:y*H*2-H})
-    }
+    mountAtlas(this.modal.querySelector<HTMLElement>('.atlas')!,this.mini,this.g)
   }
   panel(){
     const g=this.g,s=g.save
@@ -419,41 +527,20 @@ export class UI{
     let heading='',body=''
     const close='<button type="button" class="close" aria-label="Close" data-do="close">×</button>'
     const coins=pic('coin')+s.coins
-    const here=regionScene[g.area]
+    const here=g.hero.y>1215?17:regionScene[g.area]
     switch(g.pane){
-      case 'profile':{
-        const {job}=s.character,xp=progressOf(s.xp),power=gearPower(s.gear)
-        heading=s.character.name
-        body=`<div class="twoCol">
-          <div class="keeperBio">${scenic(here,actor())}
-            <h3>${jobs[job]} · Lv. ${xp.level}</h3>
-            ${meter(xp.current,xp.needed,'energy')}<small>${xp.current} / ${xp.needed} XP · ${s.wins} wins</small>
-            <div class="stats">${Object.entries(keeperStats(job,s.xp,power)).map(([k,v])=>`<span>${k}<strong>${v}</strong></span>`).join('')}</div>
-          </div>
-          <div>${rowTitle('Class abilities',power+' gear power')}
-          <div class="perks">${perks(job).map(p=>`<div class="${g.level>=p.level?'active':''}"><b>Lv. ${p.level}</b>
-            <div><strong>${p.name}${g.level>=p.level?' ✓':''}</strong><small>${p.description}</small></div></div>`).join('')}</div></div>
-        </div>${actions(btn('spells','Auto spells')+btn('equipment','Equipment','primary'))}`
+      case 'profile':return this.talents.panel(g,here??11)
+      case 'guide':
+        heading='Field notes'
+        body=guide(this.note)
         break
-      }
-      case 'guide':heading='Field notes';body=`<div class="notes">
-        ${[
-          ['map','Explore','Tap the ground, drag to steer or use WASD. Hold Shift to angle a step by 22.5°. Open the map with M.'],
-          ['scroll','Follow the story','Tap the tracker to travel. Open the scroll with Q to read a chapter or claim gear.'],
-          ['paw','Travel mounts','Open the map to choose Gale for flight or Rillhart for ground travel. Ride from reserve. Earn 40 XP per minute and 600 bonus XP every 30 minutes on that mount.'],
-          ['paw','Battle team','Pick a team with C or the paw. Tap a portrait to follow a fighter and its target. Tap 1× to slow the battle.'],
-          ['link','Recruit a creature','Equip Link before a battle. Tap a wild creature to target it or approach the nearest one. Link catches it at 30% HP. A repeat link earns 25 coins.'],
-          ['sword','Adventures','Open the sword (G) for side quests, guilds and markets. The arena and daily boss open at keeper Lv. 5.'],
-          ['market','Visit Willow Market','Open the backpack with B to travel to town. Manage equipment with I and companions with C.']
-        ].map(([icon,title,copy])=>`<div>${pic(icon)}<div><strong>${title}</strong><p>${copy}</p></div></div>`).join('')}
-        </div>${actions(btn('close','Got it','primary'))}`;break
       case 'spells':heading='Keeper spells';body=`${loadout(g)}
-        <p>Tap an equipped spell to free a slot. Your keeper casts automatically. Link catches the creature you tap or approach at 30% HP.</p>
+        <p>Tap a spell to equip or remove it. Your keeper casts automatically. Link catches your target at 30% HP.</p>
         ${actions(btn('guide','Field notes')+btn('close','Done','primary'))}`;break
       case 'bag':{
         heading='Backpack'
-        body=`${rowTitle('Supplies',coins)}<div class="item">${pic('potion')}<div><strong>Berry potion × ${s.potions}</strong><p>Restores one companion to full health.</p></div>
-          ${g.starter?'':btn('party','Use','',!s.potions)}</div>
+        body=`<div class="item">${pic('potion')}<div><strong>Berry potion × ${s.potions}</strong><p>Fully heals one companion.</p></div>
+          ${g.starter?'':btn('party','Use','primary',!s.potions)}</div>
           <div class="bagMenu">${btn('equipment',pic('equipment')+'Equipment')+btn('spells',pic('link')+'Auto spells')+
           (g.starter?'':btn('quests',pic('scroll')+'Quest log')+btn('walkMarket',pic('market')+'Go to market'))}</div>`
         break
@@ -468,48 +555,19 @@ export class UI{
         heading='Battle team'
         body=teamPanel(g,here,this.swapping)
         break
-      case 'journal':case 'companion':{
-        const journal=g.pane==='journal'
-        heading=journal?'Creature album':'Companions'
-        const list=journal?species.map((_,i)=>s.party.find(a=>a.id===i)??makeMon(i)):s.party
-        const m=list[g.detail]||list[0],a=species[m.id],vals=stats(m)
-        const seen=(id:number)=>!!(s.adventure.seen&1<<id)
-        const have=(id:number)=>s.party.some(c=>c.id===id)
-        const status=have(m.id)?(m.crowned?'Event crown · +5% attack':'Recruited'):seen(m.id)?'Discovered':'Unseen · Find this creature in the wild'
-        body=`<div class="roster">${list.map((q,i)=>btn('detail'+i,face(q),(i===g.detail?'chosen ':'')+(journal&&!have(q.id)?seen(q.id)?'sighted':'unseen':''))).join('')}</div>
-          ${journal?`<p class="albumHint">${list.filter(c=>seen(c.id)).length}/${list.length} seen · ${status}${seen(m.id)&&!have(m.id)?btn('adv:bond:'+m.id,'Win to recruit'):''}</p>`:''}
-          <div class="twoCol">
-          <div class="dossier">
-            ${scenic([9,4,2,0,11,7,16,16,16,7,2][m.id],actor(m))}
-            <div class="name">${nameOf(m)} ${type(m)}</div>
-            <small>Lv. ${m.level} · ${m.xp} / ${xpNeeded(m)} XP${travelSkill(m)?' · '+travelSkill(m):''}${journal?(m.id===9?' · SW of Willowbrook':m.id===10?' · Reedwater':''):''}</small>
-            <div class="stats">${Object.entries(vals).map(([k,v])=>`<span>${k==='hp'?'HP':k} <strong>${k==='hp'?m.hp+'/':''}${v}${['critical','dodge'].includes(k)?'%':''}</strong></span>`).join('')}</div>
-          </div>
-          <div>${rowTitle('Techniques',evolved(m)?'Evolved':'Base form')}
-            <div class="techniques">${movesFor(m.id).map((move,i)=>`<div>
-              ${pic('skill'+m.id+'-'+i)}<strong>${move.name}</strong><small>${i?move.cooldown+'s cooldown':'Basic attack'}</small>
-              <span>${move.description}</span></div>`).join('')}
-              <details><summary>Special attacks · ${specialAttacks.filter(a=>m.level>=a.level).length}/3 unlocked</summary>
-              <small>Every third attack · Strongest first</small><section class="techniques">
-              ${specialAttacks.map(a=>`<div class="${m.level<a.level?'dormant':''}">${pic('skill'+m.id+'-'+a.move)}<strong>${a.name}</strong>
-              <small>Lv. ${a.level}${m.level>=a.level?' ✓':''}</small><span>${a.description}</span></div>`).join('')}</section></details>
-            </div>
-            <p class="evolution">${!evolved(m)?'Evolves into '+a.evolution+' at Lv. 4':'Evolved from '+a.name}</p>
-          </div>
-          </div>`
-        if(!journal)body+=actions(btn('potion',pic('potion')+'Potion × '+s.potions,'',!s.potions||m.hp===vals.hp||!!g.fight)+btn('backTeam','Battle team','primary'))
+      case 'journal':case 'companion':
+        heading=g.pane==='journal'?'Creature album':'Companions'
+        body=creaturePanel(g,this.albumPage)
         break
-      }
-      case 'map':heading='Willow Vale & Sunspire';body=`<div class="atlas"></div><div class="legend">
-        <p><span>You</span><span>Wild creatures</span><span class="questKey">Quest</span><span class="survey">Compasses · ${g.surveyCount}/10</span></p>
+      case 'map':heading='World map';body=`<div class="atlas"></div><div class="legend">
         ${g.starter?'Choose a companion to start exploring.':g.fight?'':mountPicker(g)}${g.fight||g.starter?'':btn('coast','Sunspire Coast · '+(s.lights===15?'Restored':signalCount(s.lights)+'/3')+'  ›','coastLink')}</div>`;break
       case 'updates':heading='Game updates';body=this.appUpdates.panel();break
       case 'settings':
-        heading='Wildlands · Settings'
+        heading='Settings'
         body=`<div class="settingsBody">
-          <div class="mixer">${channels.map(key=>volumeRow(g,key)).join('')}</div>
-          <div class="prefs">${[['footsteps','Footsteps',g.sound.footsteps],['closeView','Close camera (Z)',s.close],['low','Reduced effects',s.low]].map(([k,l,v])=>`<button data-do="${k}" role="switch" aria-checked="${v}">${l}<span>${v?'On':'Off'}</span></button>`).join('')}</div></div>
-          <p>Progress saves on this device.</p>${actions(btn('guide','Field notes')+(nativeAndroid&&!g.fight?btn('updates','Check for updates'):'')+(canExpand?btn('fullscreen',expanded()?'Exit fullscreen':'Fullscreen'):'')+btn('close','Resume','primary'))}`;break
+          <div class="mixer"><h3>Sound</h3>${channels.map(key=>volumeRow(g,key)).join('')}</div>
+          <div class="prefs"><h3>Gameplay</h3>${[['footsteps','Footsteps',g.sound.footsteps],['closeView','Close camera (Z)',s.close],['low','Reduced effects',s.low]].map(([k,l,v])=>`<button data-do="${k}" role="switch" aria-checked="${v}">${l}<span>${v?'On':'Off'}</span></button>`).join('')}</div></div>
+          <p>Progress saves automatically on this device.</p>${actions(btn('guide','Field notes')+(nativeAndroid&&!g.fight?btn('updates','Check for updates'):'')+(canExpand?btn('fullscreen',expanded()?'Exit fullscreen':'Fullscreen'):'')+btn('close','Resume','primary'))}`;break
       case 'coastReward':{
         heading='The light returns'
         const [cape,...gains]=g.result.split('\n')
@@ -527,7 +585,9 @@ export class UI{
       }
       case 'win':case 'lose':return outcomePanel(g)
     }
-    return `<section class="panel frame ${g.pane==='companion'||g.pane==='journal'?'bestiary':''}" role="dialog" aria-modal="true" aria-label="${heading}">${close}<h2>${heading}</h2>${body}</section>`
+    const art=headingIcon[g.pane]
+    const balance=g.pane==='bag'?`<span class="bagCoins">${coins}</span>`:''
+    return `<section class="panel frame ${g.pane==='companion'||g.pane==='journal'?'bestiary':''}" role="dialog" aria-modal="true" aria-label="${heading}">${close}<h2${art?' class="fieldTitle"':''}>${art?pic(art):''}${heading}${balance}</h2>${body}</section>`
   }
   close(){
     if(this.g.pane==='creation')return
@@ -554,6 +614,7 @@ export class UI{
       return
     }
     if(action==='close')return this.close()
+    if(g.pane==='profile'&&this.talents.action(g,action))return
     if(action.startsWith('adv:'))return journeyAction(g,action)
     if(action==='arena'&&g.starter)return
     if(g.fight?.result)return
@@ -570,6 +631,7 @@ export class UI{
       this.update();g.sound.play('tap');return
     }
     if(/^equip[0-3]$/.test(action))return g.equipSpell(moves[i])
+    if(/^note[0-7]$/.test(action)){this.note=i;return this.draw()}
     if(action.startsWith('chapter')){
       this.chapter=Number(action.slice(7))
       return g.paneTo('chapter')
@@ -578,6 +640,7 @@ export class UI{
     if(action==='followSignal')return g.followSignal()
     if(action==='trackQuest')return g.trackQuest()
     if(action==='claimQuest')return g.claimQuest()
+    if(action.startsWith('visit')&&storefronts[i])return g.go(storefronts[i],true)
     if(action==='walkMarket'){g.paneTo();return g.go(places[0],true)}
     if(action==='quests'&&g.starter)return
     if(action==='choose')return g.choose()
@@ -588,6 +651,7 @@ export class UI{
       g.detail=g.recruit
       return g.paneTo('party')
     }
+    if(/^album[0-2]$/.test(action)){this.albumPage=i;return this.draw()}
     if(action==='backTeam')return g.paneTo('party')
     if(g.pane==='party'){
       if(action==='companion')return g.paneTo('companion')

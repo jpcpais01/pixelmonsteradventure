@@ -1,5 +1,8 @@
+import {volcanicAir} from './southernFX'
+import {fountainWater} from './fountain'
 import {keepers,townGate} from './adventure'
 import {arenaGate,questMark,paintRing} from './ringArt'
+import {breach,dropTime,falling,overture,skyRift} from './rift'
 import {BattleView} from './battleView'
 import {keeperScale,keeperCycle} from './runner'
 import {circles} from './outlands'
@@ -24,7 +27,7 @@ import type {Prop} from './world'
 import {impact} from './impact'
 import {projectile} from './attacks'
 import {Game,starters,type Effect} from './game'
-import {H,W,E,river,width,road,dist,type Point} from './world'
+import {H,W,E,south,river,width,road,dist,type Point} from './world'
 import {flatSprite,strideLength} from './sprites'
 import {actorCast} from './actors/cast'
 import {moves,spellInfo} from './keeper'
@@ -32,7 +35,8 @@ import {bossAura} from './bossArt'
 import {evolved,keeperBolt,species,moveTimings,type Fighter} from './combat'
 import {canvas,rect,round,oval,line,glow,sin,cos,type Ctx} from './pixels'
 import {icon} from './icons'
-const colors=['#ff7044','#a4f451','#39cfff','#ffda65','#d473ff','#6bead9','#ffd739','#70dbe6','#ccaffe','#f5b054','#ff92ba']
+const hovering=(id:number)=>id===3||id===4||id===8||id===10||id===12||id===16||id===17||id===19||id===20
+const colors=['#ff7044','#a4f451','#39cfff','#ffda65','#d473ff','#6bead9','#ffd739','#70dbe6','#ccaffe','#f5b054','#ff92ba','#ff642f','#ffb734','#4ef3da','#8fd9ff','#f7aa39','#ff9637','#cc98fa','#9be74d','#ffdd8a','#ffe74b','#69e6f4']
 const portraitCache=new Map<number,HTMLCanvasElement>()
 export const portrait=(id:number,evo=false,character?:Character,gear?:Gear)=>{
   const key=id===-1&&character?-1-appearanceKey(character,gear):id+Number(evo)*species.length
@@ -70,6 +74,7 @@ export class Renderer{
   p=this.view.getContext('2d')!
   x=0;y=0;w=0;h=0;scale=2
   width=0;height=0
+  private townZoom=0
   private groundWidth=0
   private groundHeight=0
   coin=icon('coin');potion=icon('potion')
@@ -167,11 +172,14 @@ export class Renderer{
     }
     this.viewBattle=g.fight
     this.lens.pitch(45+mix*this.opening)
+    const town=Math.max(0,Math.min(1,(254-Math.max(g.hero.y,-g.hero.y-45,g.hero.x,-g.hero.x-383))/98))
+    if(!g.fight)this.townZoom=town
+    const pullback=!g.starter&&!this.close?this.townZoom*(1-mix)*(1-(flight?.height??0)):0
     const zoom=(1+mix*this.spread)*(this.scene?1:1+(flight?.height??0)*(this.reduced.matches?.13:.24))
-    this.w=(this.groundWidth+(this.battleWidth-this.groundWidth)*mix)*zoom
-    this.h=(this.groundHeight+(this.battleHeight-this.groundHeight)*mix)*zoom
+    this.w=(this.groundWidth*(1+.2*pullback)+(this.battleWidth-this.groundWidth)*mix)*zoom
+    this.h=(this.groundHeight*(1+.2*pullback)+(this.battleHeight-this.groundHeight)*mix)*zoom
     this.scale=screenBox.width/this.w
-    let x=g.hero.x,y=g.hero.y+(g.starter?(screenBox.height<680?18:4):-7)
+    let x=g.hero.x,y=g.hero.y+(g.starter?(screenBox.height<680?18:4):-7)-pullback*33
     const fieldX=x,fieldY=y
     if(g.fight){
       // Frame the action in camera axes. Compensate for slopes and allow
@@ -213,7 +221,7 @@ export class Renderer{
       const offset=g.starter?(screenBox.height<680?19:2):11-33*mix
       x+=sn*offset;y+=cs*offset
     }
-    if(!this.close&&(!g.fight||mix<1)&&fieldX>850){
+    if(!this.close&&(!g.fight||mix<1)&&(fieldX>850||fieldY>1200)){
       // Look up as the tower or the mill comes into view. Keep the keeper
       // clear of the lower HUD, even on a short landscape display.
       const rise=(u:number,v:number,range:number)=>{
@@ -221,8 +229,9 @@ export class Renderer{
         return t*t*(3-2*t)
       }
       const lift=(g.fight?1-mix:1)*(1-(flight?.height??0))*(Math.min(195,this.h*.418)*rise(1540,-52,315)+Math.min(96,this.h*.19)*rise(1190,294,214))
-      y-=lift
-      if(this.scene)x-=lift*sn
+      const peak=fieldY<1200?0:Math.min(this.h*.205,92)*Math.max(rise(-1160,1635,346),rise(534,1873,346),rise(1420,1911,346))*(1-mix)*(1-(flight?.height??0))
+      y-=lift+peak
+      if(this.scene)x-=(lift+peak)*sn
     }
     if(dt===0)return
     if(flight){
@@ -237,7 +246,7 @@ export class Renderer{
     const coastInset=this.scene?Math.min(180,insetX):insetX
     const free=this.scene&&flight?1-flight.height:1
     let tx=Math.max(insetX*free-W,Math.min(E-coastInset*free,x))
-    let ty=Math.max(insetY*free-H,Math.min(H-insetY*free,y))
+    let ty=Math.max(insetY*free-H,Math.min(south-insetY*free,y))
     let tz=floor(g.hero.x,g.hero.y)
     if(flight&&g.flight){
       // Move the eye up and back along the lens axis. Both render layers
@@ -260,7 +269,7 @@ export class Renderer{
     this.x=this.center.x-this.w/2;this.y=this.center.y-this.h/2
     if(!this.scene){
       this.x=Math.max(-W,Math.min(E-this.w,this.x))
-      this.y=Math.max(-H,Math.min(H-this.h,this.y))
+      this.y=Math.max(-H,Math.min(south-this.h,this.y))
     }
     if(this.scene){
       // A forward-looking camera can be over water while the hero is on a bridge.
@@ -314,7 +323,9 @@ export class Renderer{
       const fade=new Set<Prop>()
       const visibleWild=g.starter||!fieldAlpha?[]:g.wild.filter(w=>!w.away&&(!g.fight||!g.group.includes(w))&&dist(w,g.hero)<685)
       const nearbyWild=visibleWild.filter(w=>dist(w,g.hero)<128)
-      const members=ride&&ride.height>.28?[]:[g.hero,...(g.fight?.fighters.filter(f=>f.mon.hp)??(g.starter?[]:[g.pet,...nearbyWild]))].map(a=>this.at(a))
+      const members=ride&&ride.height>.28?[]:[g.hero,...(g.fight?.fighters.filter(f=>f.mon.hp)??(g.starter?[]:[g.pet]))].map(a=>this.at(a))
+      const teamCount=members.length
+      if(!g.fight&&teamCount)for(const w of nearbyWild)members.push(this.at(w))
       // Include the gaps crossed by projectiles and the space above
       // shoulders. A little lead time lets crowns fade before a rush.
       if(g.fight){
@@ -329,8 +340,14 @@ export class Renderer{
         if(Math.abs(a.x-g.hero.x)>800||Math.abs(a.y-g.hero.y)>820)continue
         const base=this.at(a)
         const pad=this.battleMix*base.scale
-        if(members.some(m=>m.y<base.y-2+pad*48&&m.y>base.y-a.h*base.scale-15-pad*24&&
-          Math.abs(m.x-base.x)<a.w*base.scale*.48+pad*30))fade.add(a)
+        // Compare projected body bounds, including the companion's head.
+        // Look a stride ahead so crossing a branch does not hide a runner.
+        const tree=a.kind==='tree'||a.kind==='cherry'
+        if(members.some((m,i)=>{
+          const margin=tree&&i<teamCount?26*m.scale:0
+          return m.y<base.y-2+pad*48+margin&&m.y>base.y-a.h*base.scale-15-pad*24-margin&&
+            Math.abs(m.x-base.x)<a.w*base.scale*.48+pad*30+margin
+        }))fade.add(a)
         else this.blockers.push({x:base.x,y:base.y,w:a.w*.46*base.scale,h:a.h*base.scale})
       }
       const actors:(Point & {shock?:number})[]=[g.hero]
@@ -341,7 +358,15 @@ export class Renderer{
         actors.push(...visibleWild)
       }else if(g.fight){
         actors.push(...visibleWild)
-        for(const fighter of g.fight.fighters)if(fighter.mon.hp)actors.push(fighter)
+        for(const fighter of g.fight.fighters){
+          if(!fighter.mon.hp)continue
+          if(fighter.landAt){
+            const age=t-g.battleStart-fighter.landAt
+            if(age<0)continue
+            if(!low&&age<.34)actors.push({x:fighter.x,y:fighter.y,shock:age/.34})
+          }
+          actors.push(fighter)
+        }
         if(!low)for(const e of g.effects){
           if(e.kind==='damage'&&e.age<.26&&(e.move||e.id===keeperBolt||e.special))
             actors.push({...e.target,shock:e.age/.26})
@@ -453,7 +478,7 @@ export class Renderer{
     if(actors)actors.batch.length=0
     const watched=g.watched,opponent=watched&&g.fight?.opponentOf(watched)
     const shadows:(()=>void)[]=[]
-    const entity=(a:Point,id:number,angle:number,state:'idle'|'walk'|'attack'|'hit',time:number,evo=false,scale=1,starter=false,move:0|1|2|3=0,alpha=1,boss?:string)=>{
+    const entity=(a:Point,id:number,angle:number,state:'idle'|'walk'|'attack'|'hit',time:number,evo=false,scale=1,starter=false,move:0|1|2|3=0,alpha=1,boss?:string,descent?:ReturnType<typeof falling>)=>{
       // Preserve the field rig's pose blending, foot phase and orientation.
       const origin=starter?g.hero:a
       const stag=ride?.land&&id===9&&a===g.hero?ride:undefined
@@ -463,11 +488,11 @@ export class Renderer{
         const distance='distance' in actor?Number(actor.distance):0
         let run=this.gait.get(actor)
         if(!run){
-          run={x:a.x,y:a.y,distance,cycles:id===3||id===4||id===8||id===10?time%1:0,angle:NaN,bank:0}
+          run={x:a.x,y:a.y,distance,cycles:hovering(id)?time%1:0,angle:NaN,bank:0}
           this.gait.set(actor,run)
         }
         // Grounded feet use actual travel. Wings keep beating while hovering.
-        const flight=id===3?18:id===4?26:id===8?16:id===10?12:0
+        const flight=id===3||id===12?18:id===4?26:id===8||id===19?16:hovering(id)?12:0
         const travel='distance' in a?distance-run.distance:dist(run,a)
         const advance=state==='walk'?travel/(scale*strideLength(id,evo)):0
         const minimum=state==='walk'?(id===3?1.65:id===8?1.4:2.3):flight/16
@@ -511,12 +536,14 @@ export class Renderer{
       if(actors)scale=round(scale*px*64)/(px*64)
       const side=stag?stag.offset*scale*stag.spread:0
       const x=round((a.x+side*sin(angle)-this.x)*px)/px+this.x
-      const y=round((a.y-side*cos(angle)*.454-this.y)*py)/py+this.y
+      const foot=round((a.y-side*cos(angle)*.454-this.y)*py)/py+this.y
+      const y=foot-round((descent?.lift??0)*scale*py)/py
+      const grounded=descent?.contact??1
       const footZ=floor(origin.x,origin.y)
       const occlusion=this.scene?.lighting.shade(origin.x,origin.y,footZ+16)??0
       const shade=occlusion+((this.shade.get(actor)??occlusion)-occlusion)*Math.exp(-dt*13)
       this.shade.set(actor,shade)
-      const airborne=(id===2&&!!actors)||id===3||id===4||id===8||id===10
+      const airborne=(id===2&&!!actors)||hovering(id)
       const radius=(id===-1||id===6?9:id===5||id===7?15:id===4?10:id===3?12:11)*scale
       let warm=0
       if(dark)for(const b of this.lights){
@@ -529,7 +556,7 @@ export class Renderer{
       const gear=keeper&&!npc?g.save.gear:undefined
       const crown=origin===g.pet?g.party[0]?.crowned:'mon' in origin&&(origin as Fighter).mon.crowned
       const mute=watched&&'side' in origin&&origin!==watched&&origin!==opponent
-      const tint=starter||!this.scene?undefined:{night:dark*(id===0?.48:id===-1?.74:.88),shade:mute?Math.min(1,shade+.48):shade,warmth:Math.min(1,amber*.52+warm*dark)}
+      const tint=starter||!this.scene?undefined:{night:dark*(id===0?.48:id===-1?.74:.88),shade:mute?Math.min(1,shade+.48):shade*(a===g.hero||a===g.pet||g.fight?.fighters.some(f=>a===f&&f.side===0)?.58:1),warmth:Math.min(1,amber*.52+warm*dark)}
       // Follow the terrain tangent on slopes and over the bridge crown.
       // Height in the painted silhouette is measured along the screen axis.
       const rise=40
@@ -538,11 +565,11 @@ export class Renderer{
       const dx=this.scene?cs*sun.x-sn*sun.y:sun.x
       const dy=this.scene?this.lens.pitchSin*(sn*sun.x+cs*sun.y)-this.lens.pitchCos*slope:sun.y
       const length=1.13/(1+slope)
-      const slot=actors?.add({id,angle,time,state:stag?'wings':state,travel:stag,evo,skill:move,tint,bank,pitch:this.scene?(id===-1?this.lens.pitchSin:.4539905+.10*this.battleMix):undefined,site:alpha>.98?{x,y,scale}:undefined},actor,dt,character,gear)??0
+      const slot=actors?.add({id,angle,time,state:stag?'wings':state,travel:stag,evo,skill:move,tint,bank,pitch:this.scene?(id===-1?this.lens.pitchSin:.4539905+.10*this.battleMix):undefined,site:alpha>.98&&grounded===1?{x,y,scale}:undefined},actor,dt,character,gear)??0
       shadows.push(()=>{
         p.save()
-        p.translate(x,y)
-        p.globalAlpha=alpha*(airborne?.24:.42)*(1-.68*shade)*(1-.31*dark)
+        p.translate(x,foot)
+        p.globalAlpha=alpha*grounded*(airborne?.24:.42)*(1-.68*shade)*(1-.31*dark)
         p.save()
         if(actors){
           // The light map already projects the pose onto level ground.
@@ -555,7 +582,7 @@ export class Renderer{
         }
         p.restore()
         p.scale(radius,radius*(airborne?.43:.37))
-        p.globalAlpha=alpha*(airborne?.34:.78)
+        p.globalAlpha=alpha*(.24+.76*grounded)*(airborne?.34:.78)
         const contact=p.createRadialGradient(0,0,.12,0,0,1.35)
         contact.addColorStop(0,'#0c1026');contact.addColorStop(.57,'#10153188');contact.addColorStop(1,'#0c173000')
         p.fillStyle=contact;p.fillRect(-1.4,-1.4,2.8,2.8)
@@ -563,6 +590,11 @@ export class Renderer{
       })
       cast.push({y:a.y,draw:()=>{
         p.globalAlpha=alpha*(mute&&!actors?.82:1)
+        const reveal=descent&&descent.lift>7
+        if(reveal){
+          p.save()
+          breach(p,id,x,foot,scale,descent.lift,false)
+        }
         if(id===0){
           const flame=actors?.light(slot)
           const side=cos(angle),back=sin(angle)<0
@@ -578,7 +610,11 @@ export class Renderer{
         }
         if(id===-1&&state==='attack')conjure(p,x,y,scale,angle,time,move,true)
         if(boss||crown)bossAura(p,x,y,scale,id,t,true,boss)
-        if(!starter)this.scene?.grass.foreground(p,origin,x,y)
+        if(reveal){
+          breach(p,id,x,foot,scale,descent.lift,true)
+          p.restore()
+        }
+        if(!starter&&!reveal)this.scene?.grass.foreground(p,origin,x,y)
         p.globalAlpha=1
       }})
     }
@@ -612,7 +648,7 @@ export class Renderer{
     }
     if(!g.starter&&!g.fight&&!ride){
       if(inView(townGate)){
-        const q=this.at(townGate)
+        const q=this.at({x:townGate.x-52,y:townGate.y+4})
         cast.push({y:q.y,draw:()=>arenaGate(p,q.x,q.y,q.scale)})
       }
       for(const [i,k] of keepers.entries()){
@@ -653,13 +689,16 @@ export class Renderer{
       p.globalAlpha=1
       entity(a,a.mon.id,a.angle,a.moving?'walk':'idle',t+a.group,!!boss||evolved(a.mon),boss?1.28:1,false,0,alpha,boss)
     }
-    const arrival=Math.min(1,(t-g.battleStart)/.34)
+    const elapsed=t-g.battleStart
+    const land=g.fight?.fighters.reduce((n,f)=>Math.max(n,f.landAt??0),0)??0
+    const arrival=Math.min(1,Math.max(0,elapsed-land*.81)/.34)
     const summon=arrival*arrival*(3-2*arrival)
     if(g.fight)for(let f of g.fight.fighters){
       if(!f.mon.hp)continue
-      const appear=f.field?1:summon
+      const descent=f.landAt&&elapsed<f.landAt+.17?falling(elapsed-f.landAt+dropTime,low):undefined
+      const appear=descent?.alpha??(f.side&&!f.field?Math.min(1,elapsed/.34):1)
       const size=f.boss?1.28:f.mon===g.party[0]?1.12:1
-      entity(f,f.mon.id,f.angle,f.state,f.time,!!f.boss||evolved(f.mon),size,false,f.move,appear,f.boss)
+      entity(f,f.mon.id,f.angle,f.state,f.time,!!f.boss||evolved(f.mon),size,false,f.move,appear,f.boss,descent)
     }
     for(const e of g.effects)if(e.kind==='ko'&&e.victim&&e.age<.32){
       const f=e.victim
@@ -667,6 +706,11 @@ export class Renderer{
     }
     if(actors)actors.studio.render(actors.batch)
     for(const draw of shadows)draw()
+    if(g.fight)for(const e of g.effects){
+      if(e.kind==='overture')overture(p,this.at(e.target),e.age,low)
+      if(e.kind==='summon'&&e.victim?.landAt)
+        skyRift(p,this.at(e.target),e.age-e.victim.landAt+dropTime,e.id,colors[e.id],low)
+    }
     // Put broad spell wakes behind the bodies in group fights. Impact
     // sparks still land in front, so the recipient stays identifiable.
     const behind=(e:Effect)=>crowded&&e.kind==='attack'&&!!e.move
@@ -705,9 +749,12 @@ export class Renderer{
     if(!this.scene)for(const a of g.world.props){
       if(a.x+a.w/2<x||a.x-a.w/2>x+this.w||a.y<y||a.y-a.h>y+this.h)continue
       while(k<cast.length&&cast[k].y<a.y)cast[k++].draw()
-      const faded=(a.kind==='tree'||a.kind==='cherry'||a.kind==='house'||a.kind==='stall'||a.kind==='signal'||a.kind==='lighthouse'||a.kind==='windmill')&&
+      const faded=(a.kind==='tree'||a.kind==='cherry'||a.kind==='house'||a.kind==='volcano'||a.kind==='stall'||a.kind==='signal'||a.kind==='lighthouse'||a.kind==='windmill')&&
         (h.y<a.y&&h.y>a.y-a.h-4&&Math.abs(h.x-a.x)<a.w*.47||(!g.starter&&!g.fight&&g.wild.some(w=>!w.away&&w.y<a.y&&w.y>a.y-a.h+4&&Math.abs(w.x-a.x)<a.w*.41&&dist(w,h)<185))||g.fight?.fighters.some(f=>f.y<a.y&&f.y>a.y-a.h&&Math.abs(f.x-a.x)<a.w*.48))
-      if(faded)p.globalAlpha=.23
+      const canopy=a.kind==='tree'||a.kind==='cherry'
+      const behind=(m:Point)=>m.y<a.y+12&&m.y>a.y-a.h-23&&Math.abs(m.x-a.x)<a.w*.5+17
+      if(canopy&&(behind(h)||(!g.starter&&!g.fight&&behind(g.pet))||g.fight?.fighters.some(behind)))p.globalAlpha=.02
+      else if(faded)p.globalAlpha=canopy?.05:.23
       p.drawImage(a.img,round(a.x-a.w/2),a.y-a.h,a.w,a.h)
       if(a.kind==='windmill'){
         p.save();p.translate(a.x,a.y);drawSails(p,low?0:t,undefined,dark);p.restore()
@@ -729,7 +776,7 @@ export class Renderer{
     if(ride&&!ride.land&&g.flight)paintFlight(p,g,g.flight,ride,this.scene?this.lens:undefined,x,y,dark,amber,low)
     const labels:{x:number,y:number,half:number,e:Effect}[]=[]
     for(const e of g.effects){
-      if(e.kind==='step')continue
+      if(e.kind==='step'||e.kind==='overture'||e.kind==='summon'&&e.victim?.landAt)continue
       if(behind(e))continue
       const {target,important}=drawEffect(e)
       if(!e.label||!important||e.kind==='buff')continue
@@ -772,12 +819,15 @@ export class Renderer{
       p.restore()
     }
     if(!low){
-      ambience(p,t,dark,inView,(a,z=0)=>{
+      const project=(a:Point,z=0)=>{
         if(!z)return this.at(a)
         if(!this.scene)return {x:a.x,y:a.y-z,scale:1}
         const q=this.lens.project(a.x,a.y,floor(a.x,a.y)+z)
         return {x:x+q.x,y:y+q.y,scale:q.scale}
-      },obscured,g.world.props,!!g.fight)
+      }
+      if(this.scene&&g.hero.y>975)volcanicAir(p,t,dark,project,g.hero,!!g.fight)
+      if(this.scene&&inView({x:-129,y:-4},90))fountainWater(p,t,dark,project)
+      ambience(p,t,dark,inView,project,obscured,g.world.props,!!g.fight)
       // Feathered sun through the upper canopy
       if(dark<.6){
         // Narrow shafts through gaps in the canopy travel with the world.

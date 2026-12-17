@@ -191,8 +191,8 @@ function spell(p:Ctx,e:Effect){
   p.restore()
 }
 
-const lift=[3,9,5,7,5,0,24,0,0,10,7,12,10,6,16,6,0,15,5,9,16,6,3,7,10,23,54,4,0,6,9,16,24]
-const release=[15,15,16,21,21,2,15,13,9,26,27,25,24,24,24,15,0,19,12,16,24,14,14,8,24,26,29,25,24,3,23,21,24]
+const lift=[3,9,5,7,5,0,24,0,0,10,7,12,10,6,16,6,0,15,5,9,16,6,3,7,10,23,54,4,0,6,9,16,24, 4,2,0, 9,17,28, 8,5,15, 5,0,13, 5,3,12, 4,8,2, 9,17,11, 6,1,13, 14,6,24, 6,3,12, 5,4,17]
+const release=[15,15,16,21,21,2,15,13,9,26,27,25,24,24,24,15,0,19,12,16,24,14,14,8,24,26,29,25,24,3,23,21,24, 19,14,2, 27,29,30, 18,16,22, 16,0,14, 12,7,17, 18,18,28, 22,26,21, 17,2,18, 22,24,30, 17,12,19, 16,13,24]
 
 /** Projected feet, not the sprite center, define the path on the terrain.
  * A separate height function drives the airborne material above its shadow. */
@@ -200,13 +200,13 @@ export function projectile(p:Ctx,e:Effect){
   if(e.kind==='bolt'||e.kind==='link')return spell(p,e)
   const id=e.id,pal=inks[id],move=e.move??(e.special?1:0)
   const key=id*3+move,t=clip(e.age/e.life)
-  const hop=(key===7||key===20)&&e.life<.35
+  const hop=(key===7||key===20||key===49||key===58)&&e.life<.35
   const charge=hop?.01:key===1?.32:key===11?.43:key===19?.46:move===0?.16:move===1?.24:.28
   const wind=clip(t/charge),fly=clip((t-charge)/(1-charge)),end=clip((t-.8)/.2)
   const source=e.caster??e.source,scale=e.scale??1,receiver=e.targetScale??1
-  const tx=e.target.x,ty=e.target.y,air=key!==5&&key!==16
+  const tx=e.target.x,ty=e.target.y,air=key!==5&&key!==16&&key!==35&&key!==43&&key!==55
   const facing=atan2(ty-source.y,tx-source.x)
-  const base=key===1||key===11||key===19?e.source:source
+  const base=key===1||key===11||key===19||key===34||key===38||key===46||key===61?e.source:source
   const angle=atan2(ty-base.y,tx-base.x)
   const ux=cos(angle),uy=sin(angle),nx=-uy,ny=ux
   const muzzle=hop?0:scale*min(13,hypot(tx-base.x,ty-base.y)*.25)
@@ -257,7 +257,7 @@ export function projectile(p:Ctx,e:Effect){
   alpha(1)
   // Match the projected shadow direction used for the combatants.
   const altitude=height(progress)
-  light(p,x+altitude*.52,g+altitude*.32,radius*.81,radius*.28,shadow,.31+id*.025)
+  light(p,x+altitude*.52,g+altitude*.32,radius*.81,radius*.28,shadow,.31+min(id,8)*.025)
   light(p,x,g,radius*1.2,radius*.55,ink,air?.39:.49)
   light(p,x,y,radius,radius,ink,.4)
   if(move)for(let i=1;i<=4;i++){
@@ -704,6 +704,106 @@ export function projectile(p:Ctx,e:Effect){
     }
     stamp(18+7*move,.98)
     if(move===1)arc(p,tx,ty,19*burst,fly*5,4,pal[8],2)
+  }else if(id===11){
+    // Leave a low, tapering streak of molten rock under the hooves.
+    for(const s of [-1,1]){
+      wake(max(0,progress-.52),progress,s*(move===1?13:7),s*3,3,2)
+      if(move===2)for(let j=0;j<4;j++){
+        const f=clip(progress*1.6-j*.22),u=clip(.2+j*.25)
+        const r=s*(9+6*sin(8*u))
+        crystal(p,X(u)+nx*r,G(u)+ny*r,18*sin(PI*f*.85),s*4,pal)
+      }
+    }
+    stamp(25+move*4+8*burst,.96,x,y,tangent,move===2?.57:1)
+  }else if(id===12){
+    for(const s of [-1,1]){
+      wake(max(0,progress-.71),progress,s*(move===1?28:10),s*9,4,move===2?7:3,s*1.57)
+      if(move===2)arc(p,tx,ty,33*burst,s*PI+fly*3,2.7,pal[4],2)
+    }
+    stamp(19+move*5+10*burst,.98)
+  }else if(id===13){
+    // Opposing helical filaments converge at the head of the dart.
+    for(const s of [-1,1]){
+      wake(max(0,progress-.65),progress,s*3,s*(move?13:7),3,s===1?7:2,fly*15)
+      if(move===1)arc(p,tx,ty-6,21*burst,s*PI+fly*5,2.9,pal[4],2)
+      if(move===2)crystal(p,tx+s*14,ty,23*burst,s*8,pal)
+    }
+    stamp(22+move*6+5*burst,.96,x,y,tangent,move===1?.55:1)
+  }else if(id===14){
+    for(const s of [-1,1]){
+      wake(max(0,progress-.52),progress,s*9,s*7,4,3)
+      if(move)arc(p,tx,ty,(24+9*move)*burst,s*PI+fly*3,2.8,pal[4],2)
+    }
+    stamp(23+move*6,.96)
+    if(move===1)for(let i=0;i<11;i++){
+      const f=(i*.39+fly)%1,u=progress-f*.5
+      if(u<0)continue
+      const r=2+5*f
+      alpha(.6*(1-f))
+      rect(p,pal[5],X(u)+sin(i*7)*11-r,G(u)-r-f*29,2*r,2*r)
+    }
+  }else if(id===15){
+    for(let i=-1;i<=1;i++){
+      const arc=move===2?16:9
+      wake(max(0,progress-.45),progress,arc*i,5*i,3,i===0?7:3,i*.7)
+    }
+    stamp(25+move*4,.97)
+    if(move===1)for(let j=0;j<7;j++){
+      const f=progress-j*.09
+      if(f<=0)continue
+      const u=X(f)+sin(4*j)*6,v=G(f)-sin(j*.51)*6
+      rect(p,pal[7],u,v,3,3);rect(p,pal[4],u,v,2,1)
+    }
+  }else if(id===16){
+    for(const s of [-1,1]){
+      const r=move===2?11:move===1?8:4
+      wake(move===2?0:max(0,progress-.55),progress,s*r,s*2,4,move===2?2:7)
+      if(move===2)wake(0,progress,s*r*.55,s*4,2,5,fly*8)
+    }
+    stamp(hop?24:21+move*6,.99)
+  }else if(id===17){
+    for(const s of [-1,1]){
+      wake(max(0,progress-.78),progress,s*12,s*(9+move*6),3,s===1?7:2,t*9)
+      if(move)arc(p,tx,ty-11,23*burst,t*7+s*1.57,2.4,pal[4])
+    }
+    stamp(21+move*7,.98)
+  }else if(id===18){
+    wake(max(0,progress-.52),progress,6,-6,5,7)
+    for(const s of [-1,1]){
+      wake(max(0,progress-.6),progress,s*12,s*7,3,3)
+      if(move===1)for(let i=0;i<5;i++){
+        const d=.16+i*.18,r=sin(PI*clip((progress-d)*3))
+        if(r>0)crystal(p,X(d)+s*8,G(d),14*r,s*5,pal)
+      }
+    }
+    stamp(23+move*4,.97,x,y,tangent,move===1?.59:1)
+  }else if(id===19){
+    for(let i=0;i<3;i++){
+      const d=progress-i*.19
+      if(d<0)continue
+      const r=6+i*4+4*sin(PI*d)
+      arc(p,X(d),Y(d),r,t*5,TAU-.1,pal[i%2?8:5])
+      glint(p,X(d)+cos(t*6)*r,Y(d)+sin(t*6)*r*.45,3,pal[6])
+    }
+    stamp(move===2?33:24,.99)
+  }else if(id===20){
+    for(const s of [-1,1]){
+      let ax=x,ay=y
+      for(let j=1;j<=7;j++){
+        const d=max(0,progress-j*.087),z=s*(6+move*3+5*sin(j*9+fly*22))
+        const b=X(d)+nx*z,c=Y(d)+ny*z
+        streak(p,pal[7],ax,ay,b,c,3);streak(p,pal[5],ax,ay,b,c,1)
+        ax=b;ay=c
+      }
+      if(move===2)arc(p,tx,ty,33*(1-burst),s*1.57+t*5,2.7,pal[8],2)
+    }
+    stamp(19+move*5,.99)
+  }else if(id===21){
+    for(const s of [-1,1]){
+      wake(max(0,progress-.6),progress,s*(8+move*4),s*4,4,2)
+      if(move)crystal(p,tx+s*14,ty+3,18*burst,s*6,pal)
+    }
+    stamp(21+move*6,.98)
   }else{
     const guard=key===17
     if(guard){

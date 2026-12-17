@@ -1,10 +1,11 @@
+import {xiaomi17} from './xiaomi17.mjs'
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {mkdirSync} from 'node:fs'
 
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium'})
 try{
-  const page=await browser.newPage({viewport:{width:844,height:390},hasTouch:true,isMobile:true})
+  const page=await browser.newPage(xiaomi17)
   const errors=[]
   page.on('pageerror',e=>errors.push(String(e)))
   await page.routeWebSocket('**/*',()=>{})

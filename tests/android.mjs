@@ -1,3 +1,6 @@
+import {xiaomi17} from './xiaomi17.mjs'
+import {previousState,assertFreshStart} from './previous-save.mjs'
+import {saveKey} from '../src/save.ts'
 // Smoke-test the actual packaged assets with no connection to a game server.
 // Simulate the native transport and let the bundled Capacitor bridge detect it.
 import assert from 'node:assert/strict'
@@ -28,7 +31,7 @@ assert.equal(config.plugins.SystemBars.hidden,true)
 assert.equal(config.plugins.SystemBars.insetsHandling,'disable')
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium'})
 try{
-  const page=await browser.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true})
+  const page=await browser.newPage({storageState:previousState('https://localhost'),...xiaomi17})
   const errors=[]
   page.on('pageerror',e=>errors.push(String(e)))
   await page.route('**/*',async r=>{
@@ -69,6 +72,7 @@ try{
   assert.equal(await page.locator('.cc-banner').textContent(),'Wildlands')
   assert.equal(await page.locator('#launch').count(),0)
   await tap('create')
+  await assertFreshStart(page)
   await tap('select1')
   await tap('choose')
   await tap('settings')
@@ -109,7 +113,7 @@ try{
   assert.equal(await back(),true)
   await page.reload()
   await page.locator('[data-do=settings]').waitFor()
-  assert.equal(await page.evaluate(()=>JSON.parse(localStorage['wildkin/1']).party.length),1)
+  assert.equal(await page.evaluate(saveKey=>JSON.parse(localStorage[saveKey]).party.length,saveKey),1)
   assert.equal(await page.evaluate(async()=>(await navigator.serviceWorker.getRegistrations()).length),0)
   assert.deepEqual(errors,[])
   console.log(`${files.length} packaged files verified. Offline start, companion choice, Back, simulated update flow, settings and save reload passed.`)

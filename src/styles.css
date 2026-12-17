@@ -311,3 +311,35 @@ kbd{font:700 13px 'Nunito Sans',sans-serif;border:1px solid #e4d6ae88;border-rad
 .passage i{display:block;width:100%;height:100%;background:#ffe5a0;box-shadow:0 0 7px #ffae46;transform-origin:left}
 .passage div:before,.passage div:after{content:'';float:left;transform:translate(-3px,-1px) rotate(45deg);width:4px;height:4px;background:#ffe5a0}
 .passage div:after{float:right;transform:translate(3px,-3px) rotate(45deg)}
+
+/* Shop names follow the building projection, underneath the fixed HUD. */
+.shopSign[hidden]{display:none}
+.shopSign{
+  position:absolute;left:0;top:0;white-space:nowrap;gap:.32em;
+  font:600 clamp(13px,1.56cqw,20px)/1 var(--font);color:#fff4d0;
+  background:linear-gradient(180deg,#22313afb,#0c1922f7);
+  border:1px solid #deb672;box-shadow:0 0 0 2px #241e26e6,0 3px 5px #160f26aa,inset 0 1px #ffefae35;
+  padding:.22em .55em .25em .36em;border-radius:4px;text-shadow:0 2px 2px #000
+}
+.shopSign i{width:1.04em;height:1.04em}
+.shopSign:after{content:'';position:absolute;bottom:-5px;left:calc(50% - 4px);width:7px;height:7px;
+  transform:rotate(45deg);background:var(--enamel);border:1px solid #151829;box-shadow:1px 1px #efc281}
+.shopSign:before{content:'';position:absolute;inset:-8px 0}
+@container(max-width:680px){
+  .shopSign{font-size:12px;padding:4px 5px}
+  .shopSign i{display:none}
+}
+
+.t11{color:#ff9974}.t12{color:#ffc361}.t13{color:#7dffee}.t14{color:#8fd9ff}.t15{color:#ffc45b}
+#overlay .roster:has(button:nth-child(12)){display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;justify-items:center}
+#overlay .roster:has(button:nth-child(12)) button{width:100%;max-width:48px}
+
+.keeperIcon{position:relative;display:block;flex:none}
+.keeperIcon>b{
+  position:absolute;bottom:-1px;right:-2px;display:grid;place-items:center;
+  width:17px;height:17px;border-radius:50%;border:1px solid #fff4b8;
+  box-shadow:0 0 0 1.5px #1a1924,0 1px 5px #18101e;
+  color:#342525;background:linear-gradient(#ffeb9c,#e8a241);
+  font:900 15px/1 'Nunito Sans',sans-serif;text-shadow:none
+}
+.t16{color:#ff994b}.t17{color:#d8b6ff}.t18{color:#c0ef71}.t19{color:#ffdd8a}.t20{color:#ffe66a}.t21{color:#7ce6ff}

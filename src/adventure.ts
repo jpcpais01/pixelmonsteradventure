@@ -4,9 +4,9 @@ import {awardGear,maxRank,owned,type Wallet} from './gear.ts'
 export const arenaLevel=5
 export const capacity=(level:number)=>level>=30?5:level>=12?4:3
 export const ringCenter={x:-1572,y:348}
-export const townGate={x:120,y:73,name:'Enter the arena',panel:'arena'}
+export const townGate={x:-498,y:-103,name:'Arena',panel:'arena',icon:'sword',color:'#ff8a84'}
 export const keepers=[
-  {x:-213,y:10,name:'Mira',zone:'Willowbrook',title:'Bell runners',scene:0,level:2,team:[3,1],
+  {x:-218,y:6,name:'Mira',zone:'Willowbrook',title:'Bell runners',scene:0,level:2,team:[3,1],
     story:'“Our couriers need practice keeping a formation. Can you beat my two fastest runners?”',coins:90,slot:1,tier:1},
   {x:544,y:30,name:'Oren',zone:'Bloomfen',title:'A thorny problem',scene:4,level:8,team:[1,5,0],
     story:'“The orchard is overgrown. Show me how you’d get past a wall of roots and stone.”',coins:140,slot:4,tier:2},
@@ -88,7 +88,7 @@ export function buyMagic(a:Adventure,w:Wallet,job:number,day:number,i:number){
   a.sigils-=offer.cost
   return awardGear(w.gear,job,slot,tier)
 }
-export const petCost=(id:number)=>[260,260,260,360,360,360,520,520,520,420,520][id]
+export const petCost=(id:number)=>[260,260,260,360,360,360,520,520,520,420,520,650,750,710,680,600,860,810,470,510,590,640][id]
 export function buyPet(a:Adventure,w:Wallet,party:Mon[],id:number){
   if(!petCost(id)||!(a.seen&1<<id)||w.coins<petCost(id)||party.some(m=>m.id===id))return false
   w.coins-=petCost(id)

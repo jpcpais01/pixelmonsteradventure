@@ -1,3 +1,4 @@
+import {saveKey} from '../src/save.ts'
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM || '/usr/bin/chromium'})
@@ -48,8 +49,10 @@ try{
   await slider('ambience').press('End')
   await page.setViewportSize({width:360,height:720})
   await slider('ambience').waitFor()
+  await page.waitForFunction(()=>document.body.classList.contains('turned'))
+  await slider('ambience').scrollIntoViewIfNeeded()
   const rect=await slider('ambience').boundingBox()
-  await page.touchscreen.tap(rect.x+rect.width*.66,rect.y+rect.height*.5)
+  await page.touchscreen.tap(rect.x+rect.width*.5,rect.y+rect.height*.66)
   const values=await levels()
   assert.ok(values[1]>=64&&values[1]<=70)
   assert.equal(values[0],49)
@@ -57,11 +60,11 @@ try{
   await snap('MixerMobile')
   await page.keyboard.press('Escape')
   await click('choose')
-  await page.evaluate(()=>{
-    const save=JSON.parse(localStorage['wildkin/1'])
+  await page.evaluate(saveKey=>{
+    const save=JSON.parse(localStorage[saveKey])
     window.onpagehide=null
-    localStorage['wildkin/1']=JSON.stringify({...save,pos:{x:-97,y:113}})
-  })
+    localStorage[saveKey]=JSON.stringify({...save,pos:{x:-55,y:326}})
+  },saveKey)
   await page.reload()
   await page.locator('.battle').waitFor()
   await click('settings')

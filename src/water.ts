@@ -159,5 +159,11 @@ void main(){
  vec3 lit=skyLight(mix(color,vec3(.59,.77,.82),haze),1.);
  float path=1.-smoothstep(.0,.48,abs(pos.x-262.+normal.x*58.+sin(pos.y*.017)*22.)/98.);
  lit+=sky.x*path*vec3(.33,.51,.61)*smoothstep(.48,.74,n.g+.13*m.r)*(1.-shade);
+ if(pos.y>1200.){
+   // A stepped band of broken foam where the river enters salt water.
+   float edge=pos.y+7.*wave+n.r*15.+sin(pos.x*.22)*5.;
+   if(edge>1280. || smoothstep(1220.,1285.,edge)>m.b) discard;
+   lit=mix(lit,vec3(.11,.35,.47)*(1.-.7*sky.x),smoothstep(1200.,1278.,edge)*.87);
+ }
  gl_FragColor=vec4(lit,1.);
 }`

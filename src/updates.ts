@@ -94,7 +94,7 @@ export class AppUpdates {
       state==='available'?((info!.bytes/1048576).toFixed(1)+' MB · Download now and install when you’re ready.'):
       state==='downloading'?'You can return to the game while the download finishes.':
       state==='opened'?'Confirm the update in Android. If you canceled, you can reopen the installer.':
-      'Android may ask you to allow installs from Wildlands. Updating keeps your save.')
+      'Android may ask you to allow installs from Wildlands.')
     const next=info?.ready?'install':info?.available?'download':'check'
     const label=next==='install'?'Install update':next==='download'?'Download APK':'Check again'
     return `<div class="updateCard" role="status">

@@ -56,6 +56,21 @@ const jingles: Partial<Record<Cue, number[]>> = {
   lose: [67,66,62,59], evolve: [55,62,67,71,74,76,79,83,86,91]
 }
 
+// Revoice the existing recordings for the southern creatures and relics. Keep each
+// strike to one main sample so a full team stays within the mixer budget.
+const remixedVoices=[
+  {call:5,rate:.86,attacks:['5','0','7-2'],pitch:[.91,.79,.84]},
+  {call:3,rate:1.16,attacks:['3','0','8-2'],pitch:[1.14,1.21,1.06]},
+  {call:4,rate:1.22,attacks:['8','4','6-2'],pitch:[1.19,1.13,1.14]},
+  {call:7,rate:.93,attacks:['7','2','7-2'],pitch:[.88,.84,1.1]},
+  {call:1,rate:1.08,attacks:['5','7-1','1'],pitch:[1.17,.95,1.24]},
+  {call:5,rate:.76,attacks:['5','7','0'],pitch:[1.15,.84,.78]},
+  {call:4,rate:.91,attacks:['4','8-1','4'],pitch:[1.23,.86,.75]},
+  {call:1,rate:.78,attacks:['1','5','1'],pitch:[.91,.73,.75]},
+  {call:8,rate:1.28,attacks:['8','8-2','8-1'],pitch:[1.31,1.14,1.21]},
+  {call:6,rate:.82,attacks:['6','6-1','6-2'],pitch:[1.14,.91,.85]},
+  {call:7,rate:1.14,attacks:['7','7-1','2'],pitch:[1.18,.85,1.12]}
+]
 type Voice = OscillatorType | PeriodicWave
 
 /** Safe to construct before the first gesture. Audio never gates gameplay. */
@@ -255,6 +270,26 @@ export class Sound {
     noise.start(at, Math.random() * .4, length)
   }
 
+  rift(side:number,id:number,landing:boolean){
+    if(!this.ctx||!this.sfx||document.hidden)return
+    const at=this.ctx.currentTime,pan=Math.max(-.84,Math.min(.84,side))
+    const bus=this.ctx.createGain()
+    const position=this.ctx.createStereoPanner()
+    position.pan.value=pan
+    bus.connect(position).connect(this.effects)
+    const pitch=.87+(id*7%11)*.026
+    if(landing){
+      this.samples?.play('hit',pan,0,.79*pitch,.4)
+      this.tone(bus,at,123*pitch,.24,.135,'sine',.011,49)
+      return
+    }
+    this.samples?.play('dodge',pan,0,.95*pitch,.82)
+    // Two bands of air: a bright intake and a broad descending rush.
+    this.rustle(bus,at,.38,1990*pitch,.12,.07)
+    this.rustle(bus,at+.08,.49,533*pitch,.24,.16)
+    this.tone(bus,at+.05,388*pitch,.49,.038,'sine',.13,84)
+  }
+
   wing(speed:number){
     if(!this.ctx||document.hidden)return
     const at=this.ctx.currentTime
@@ -322,6 +357,12 @@ export class Sound {
 
   strike(species:number,move:0|1|2,pan:number,duration:number,bounce=false){
     if(!this.ctx||!this.sfx||document.hidden)return
+    const voice=remixedVoices[species-11]
+    if(voice){
+      const cue=voice.attacks[move]
+      const delay=bounce||cue.includes('-')?0:Math.max(0,duration-.23/voice.pitch[move])
+      if(this.samples?.play('attack-'+cue,pan,delay,voice.pitch[move],bounce?.4:move?.79:.69))return
+    }
     // Retune meadow and coast recordings for the stag and the ray.
     if(species===9||species===10){
       const stag=species===9
@@ -362,6 +403,8 @@ export class Sound {
       if(at-this.lastHit<.1)return
       this.lastHit=at
     }
+    const voice=remixedVoices[species-11]
+    if(id==='call'&&voice&&this.samples?.play('call-'+voice.call,pan,delay,voice.rate,.74))return
     if(id==='call'&&(species===9||species===10)){
       const stag=species===9
       if(this.samples?.play(stag?'call-1':'call-8',pan,delay,stag?.83:1.19,.84))return

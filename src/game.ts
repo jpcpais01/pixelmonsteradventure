@@ -1,4 +1,7 @@
-import {earnPatrol,capacity,loadAdventure,keepers,townGate,ringCenter,rideXP,type Adventure} from './adventure'
+import {ashPacks,ashLoot} from './volcanic'
+import {storefronts} from './town'
+import {saveKey,previousPreferences} from './save'
+import {earnPatrol,capacity,loadAdventure,keepers,ringCenter,rideXP,type Adventure} from './adventure'
 import {planTrial,resolveTrial,type Trial,type TrialKind} from './trials'
 import {isNight,restDuration,timeLabel} from './clock'
 import {footstrike} from './runner'
@@ -8,11 +11,13 @@ import {signals,nextSignal,coastPacks,coastLoot,spire,mill,prize} from './coastS
 import {cs,sn,tilt,spans} from './depth'
 import {Follow,wander,type Roamer} from './motion'
 import {Keeper,loadSpells,moves,slots,type Spell} from './keeper'
-import {defaultCharacter,loadCharacter,levelOf,perks,bonuses,type Character} from './progression'
+import {talentBudget,canLearn,loadTalents} from './talents'
+import {defaultCharacter,loadCharacter,levelOf,bonuses,type Character} from './progression'
 import {marketDay,newGear,gearPower,loadGear,awardGear,type Gear} from './gear'
 import {newQuests,loadQuests,active,ready,needed,bossReady,onVictory,claim,type QuestState} from './quests'
 import {keyboardHeading} from './direction'
 import { Battle,species,keeperBolt,travelSkill,makeMon,stats,nameOf,awardXP,evolved,type Mon,type Spawn,type CombatEvent,type Fighter } from './combat'
+import {dropTime,riftLife} from './rift'
 import { Sound } from './audio'
 import { World,dist,zone,zones,river,width,type Point } from './world'
 import { clear,clearTrail,route,nearby,findClearing } from './navigation'
@@ -20,36 +25,34 @@ import { sin,cos,random } from './pixels'
 export const starters=[1,0,2].map((id,i)=>({x:(i-1)*74,y:i===1?66:54,mon:makeMon(id)}))
 export const lighthouseDoor={x:spire.x,y:spire.y+19,name:'Visit the lighthouse',panel:'coast'}
 export const places=[
-  {x:57,y:-9,name:'Visit market',panel:'shop'},
-  {x:12,y:-99,name:'Visit market',panel:'shop'},
-  {x:-174,y:-50,name:'Rest at the inn',panel:'inn'},
+  ...storefronts,
   {x:-662,y:-36,name:'Rest at the lodge',panel:'inn'},
-  {x:-76,y:-13,name:'Read signpost',panel:'map'},
+  {x:-276,y:84,name:'Read signpost',panel:'map'},
   lighthouseDoor,
   {x:mill.x,y:mill.y+19,name:'Rest at the windmill',panel:'inn'},
   ...lodges.map(a=>({x:a.x,y:a.y+15,name:'Rest at '+a.name,panel:'inn'})),
-  townGate,...keepers,
+  ...keepers,
   {x:-17,y:380,name:'Read signpost',panel:'map'}
 ]
 // Keep stable pack IDs so earlier saves still suppress the right encounters.
 // [pack, x, y, level, species...] Leave open meadows between territories.
 const habitats=[
-  [0,-116,129,1,3],[2,418,-26,1,2],[3,-355,4,1,0],[4,4,-245,1,5],
-  [5,-280,313,2,0],[6,-66,475,2,2,1],[8,27,1100,3,3],
+  [0,-58,338,1,3],[2,418,-26,1,2],[3,-588,19,1,0],[4,-41,-362,1,5],
+  [5,-338,374,2,0],[6,-66,475,2,2,1],[8,27,1100,3,3],
   [9,516,205,2,1],[11,617,-183,2,1],[12,783,227,3,4],
   [13,474,436,3,2,5],[14,630,996,4,1,3,2],
-  [15,-497,107,2,0,5],[16,-827,168,3,4],[17,-1780,741,3,3,4,0],
+  [15,-579,173,2,0,5],[16,-827,168,3,4],[17,-1780,741,3,3,4,0],
   [18,-532,487,3,1,5],[20,-660,-210,3,5,4],[22,-104,-455,3,4,3],
   [23,124,-357,3,5],[25,-1810,-846,4,0,5],[26,579,-398,4,4,5,3],[27,485,-1086,5,4,5,1],
-  ...coastPacks,...outlyingPacks
+  ...coastPacks,...outlyingPacks,...ashPacks
 ]
 export type Wild=Roamer&{mon:Mon,group:number,away:number}
 type Save={
   adventure:Adventure,
-  survey:number,lights:number,created:boolean,character:Character,xp:number,gear:Gear,quests:QuestState,spells:Spell[],
+  survey:number,lights:number,created:boolean,character:Character,xp:number,talents:number[],gear:Gear,quests:QuestState,spells:Spell[],
   slowBattle?:boolean,mountId?:number,support:number[],party:Mon[],pos:Point,coins:number,potions:number,wins:number,music:boolean,ambience:boolean,sfx:boolean,time:number,close:boolean,low:boolean,loot:number[],defeated:number[]}
 export type Effect={kind:string,caster?:Point,victim?:Fighter,scale?:number,targetScale?:number,source:Point,target:Point,age:number,life:number,id:number,label?:string,special?:boolean,move?:0|1|2}
-export const saveKey='wildkin/1'
+export {saveKey}
 export class Game{
   sound=new Sound()
   world=new World()
@@ -60,7 +63,7 @@ export class Game{
   trial?:Trial
   save:Save={
     adventure:loadAdventure(),
-    survey:0,lights:0,created:false,character:defaultCharacter(),xp:0,gear:newGear(),quests:newQuests(),spells:loadSpells(null),
+    survey:0,lights:0,created:false,character:defaultCharacter(),xp:0,talents:[],gear:newGear(),quests:newQuests(),spells:loadSpells(null),
     support:[],party:[],pos:{x:0,y:0},coins:60,potions:3,wins:0,music:true,ambience:true,sfx:true,time:0,close:false,low:false,loot:[],defeated:[]}
   keys=new Set<string>()
   path:Point[]=[]
@@ -102,8 +105,9 @@ export class Game{
           support:Array.isArray(data.support)?data.support:[],
           xp:Number.isSafeInteger(data.xp)&&data.xp>=0?data.xp:(data.wins??0)*100,spells:loadSpells(data.spells),
           gear:loadGear(data.gear),quests:loadQuests(data.quests)}
-      }
+      }else if(!data)Object.assign(this.save,previousPreferences())
     }catch{}
+    this.save.talents=loadTalents(this.save.character.job,this.level,this.save.talents)
     // A previous save can include the current leader in a support slot.
     this.save.support=[...new Set(this.save.support)].filter(id=>this.party.findIndex(m=>m.id===id)>0).slice(0,this.teamSize-1)
     Object.assign(this.hero,nearby(this.world,this.save.pos))
@@ -126,7 +130,7 @@ export class Game{
       const x=rand()*1660-830,y=rand()*1100-550
       if(this.world.walkable(x,y)&&Math.abs(x-river(y))>width(y)+19)this.loot.push({x,y})
     }
-    for(const [x,y] of [...coastLoot,...caches])this.loot.push(nearby(this.world,{x,y}))
+    for(const [x,y] of [...coastLoot,...caches,...ashLoot])this.loot.push(nearby(this.world,{x,y}))
   }
   private nextSoundscape=0
   private updateSoundscape(){
@@ -137,6 +141,24 @@ export class Game{
   get party(){return this.save.party}
   get starter(){return !this.party.length}
   get level(){return levelOf(this.save.xp)}
+  get talentPoints(){return talentBudget(this.level)-this.save.talents.length}
+  canLearn(id:number){
+    return !this.fight&&!this.flight&&this.save.created&&canLearn(this.save.character.job,this.level,this.save.talents,id)
+  }
+  learnTalent(id:number){
+    if(!this.canLearn(id))return false
+    this.save.talents.push(id)
+    this.sound.play('xp')
+    this.persist()
+    return true
+  }
+  resetTalents(){
+    if(!this.save.created||this.fight||this.flight||!this.save.talents.length)return false
+    this.save.talents=[]
+    this.sound.play('link')
+    this.persist()
+    return true
+  }
   createCharacter(character:Character){
     if(this.save.created)return
     this.save.character=loadCharacter(character)
@@ -222,8 +244,8 @@ export class Game{
     const old=this.level
     this.save.xp+=xp
     const slots=capacity(old)<this.teamSize?this.teamSize+' companions can now fight together':''
-    const unlocked=perks(this.save.character.job).filter(p=>p.level>old&&p.level<=this.level)
-    return [old<this.level?'Keeper Lv. '+this.level:'',slots,...unlocked.map(p=>'Unlocked '+p.name)].filter(Boolean).join(' · ')
+    const points=talentBudget(this.level)-talentBudget(old)
+    return [old<this.level?'Keeper Lv. '+this.level:'',slots,points?'+'+points+' talent point'+(points>1?'s':''):''].filter(Boolean).join(' · ')
   }
   claimQuest(){
     if(this.starter||this.fight)return
@@ -377,7 +399,9 @@ export class Game{
     if(action&&dist(this.hero,to)<('group' in to?100:49))return this.interact(to)
     const speed=this.runSpeed
     this.stop()
-    this.path=route(this.world,this.hero,to)
+    // A shortcut which only samples every other pixel can graze an
+    // obstacle. Trace the same cells that walking will actually cross.
+    this.path=route(this.world,this.hero,to,clearTrail)
     const end=this.path.at(-1)
     if(end){
       this.runSpeed=speed
@@ -432,17 +456,26 @@ export class Game{
       }else{
         let best=-Infinity
         const flank=heading+(allies.length===1?-1:1)*Math.PI/2
-        for(const radius of [54,36,22])for(let n=0;n<16;n++){
+        for(const radius of [69,54,36,22])for(let n=0;n<16;n++){
           const a=flank+n*Math.PI/8
           const p={x:this.hero.x+cos(a)*radius,y:this.hero.y+sin(a)*radius}
           if(!clear(this.world,this.hero,p))continue
           let gap=radius
           for(const other of allies)gap=Math.min(gap,dist(p,other))
           for(const other of this.group)gap=Math.min(gap,dist(p,other))
-          const score=gap+cos(a-flank)*14
+          // Keep the drop lane clear of the keeper, the next fissure and
+          // the field actors even when approaching straight up a path.
+          const lane=(q:Point)=>{
+            const dx=p.x-q.x,dy=p.y-q.y
+            const u=Math.abs(dx*cs-dy*sn),v=(dx*sn+dy*cs)*tilt
+            return Math.max(0,51-u-Math.max(0,-v-28,v-82)*.8)
+          }
+          let overlap=lane(this.hero)
+          for(const other of allies)overlap=Math.max(overlap,lane(other))
+          for(const other of this.group)overlap=Math.max(overlap,lane(other))
+          const score=gap+cos(a-flank)*14-overlap*.69
           if(score>best){best=score;pos=p}
         }
-        this.fx('summon',this.hero,pos,.68,mon.id)
       }
       allies.push({x:pos.x,y:pos.y,mon,field:pos===this.pet?this.pet:undefined,
         idleTime:this.time,heading:Math.atan2(wild.y-pos.y,wild.x-pos.x)})
@@ -479,16 +512,27 @@ export class Game{
   private beginFight(allies:Spawn[],foes:Spawn[],index:number){
     const size=allies.length+foes.length
     const open=this.trial?(x:number,y:number)=>dist({x,y},ringCenter)<150&&this.world.walkable(x,y):this.world.walkable
+    let count=0,last=0
+    for(const a of allies)if(!a.field){
+      a.landAt=last=dropTime+count++*.115
+    }
     this.fight=new Battle(allies,foes,open,e=>this.combatFX(e),size>3?1.08:size===3?.94:.85)
     const target=this.fight.fighters.find(f=>f.mon===foes[index].mon)!
     this.target=target
     const spells=this.save.spells.filter(spell=>!this.trial||spell!=='link')
     this.keeper=new Keeper(spells,target,this.hero,this.runSpeed)
     this.clearRoute()
-    const bonus=bonuses(this.save.character.job,this.save.xp,gearPower(this.save.gear))
+    const bonus=bonuses(this.save.character.job,this.save.xp,gearPower(this.save.gear),this.save.talents)
     this.fight.prepareKeeper(bonus,target,spells.includes('link'))
     this.sound.battle(true);this.sound.play('call',target.mon.id,0,.16)
-    if(allies.length>1)this.sound.play('summon')
+    // The keeper and field actors carry on moving. Keep the first strike
+    // clear of the descent, preserving the interval between each fighter.
+    this.fx('overture',this.hero,this.hero,.86,0)
+    if(count)this.sound.play('summon')
+    for(const f of this.fight.fighters){
+      f.cooldowns[0]+=Math.max(0,last-.48)
+      if(f.landAt)this.fx('summon',this.hero,f,riftLife+f.landAt-dropTime,f.mon.id,'',false,0,f)
+    }
     this.render()
   }
   private release=(spell:Spell,target:Fighter)=>{
@@ -526,7 +570,7 @@ export class Game{
       if(kind==='attack'&&source.signature)this.fx('signature',source,target,duration,source.mon.id,'',true,e.move)
       if(kind==='attack')this.sound.strike(source.mon.id,e.move,pan(e.origin??source),duration,!!e.origin)
     }else{
-      const text=kind==='damage'?(critical?'Crit! ':'')+amount:kind==='dodge'?'Dodge':kind==='heal'?'+'+amount:kind==='buff'?(e.move===2?'Guard':'Power up'):''
+      const text=kind==='damage'?(critical?'Crit! ':'')+amount:kind==='dodge'?'Dodge':kind==='heal'?'+'+amount:kind==='buff'?(e.move===2||source.mon.id===15&&e.move===1?'Guard':'Power up'):''
       this.fx(kind,e.bolt?this.hero:e.origin??source,target,.72,kind==='ko'?target.mon.id:e.bolt?keeperBolt:source.mon.id,text,critical,e.move,target)
       if(kind==='damage'){this.shake=Math.max(this.shake,critical?.15:e.move||e.bolt?.09:0);this.sound.play('hit',0,pan(target))}
     }
@@ -684,7 +728,16 @@ export class Game{
     if(this.time>=this.nextSoundscape)this.updateSoundscape()
     this.shake=Math.max(0,this.shake-dt)
     for(let i=this.effects.length-1;i>=0;i--){
-      const e=this.effects[i];e.age+=dt;if(e.age>e.life)this.effects.splice(i,1)
+      const e=this.effects[i],before=e.age;e.age+=dt
+      if(this.fight&&e.kind==='summon'&&e.victim?.landAt){
+        // Crossings follow the simulation clock, including pauses and ¾ speed.
+        const land=e.victim.landAt
+        const pan=((e.target.x-e.source.x)*cs-(e.target.y-e.source.y)*sn)/82
+        const swoosh=land-dropTime+.14
+        if(before<swoosh&&e.age>=swoosh)this.sound.rift(pan,e.id,false)
+        if(before<land&&e.age>=land)this.sound.rift(pan,e.id,true)
+      }
+      if(e.age>e.life)this.effects.splice(i,1)
     }
     if(this.starter)return
     if(this.flight)return this.fly(this.flight,dt)
@@ -716,7 +769,7 @@ export class Game{
         dx=u*cs+v*sn;dy=v*cs-u*sn
       }
     }
-    while(this.path.length&&dist(hero,this.path[0])<.5)this.path.shift()
+    while(this.path.length&&dist(hero,this.path[0])<1e-6)this.path.shift()
     if(this.path.length){dx=this.path[0].x-hero.x;dy=this.path[0].y-hero.y}
     hero.moving=false
     if(dx||dy){

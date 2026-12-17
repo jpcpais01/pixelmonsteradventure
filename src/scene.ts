@@ -1,3 +1,8 @@
+import {lampMesh} from './lamp'
+import {basaltRims,causewayLights} from './volcanic'
+import {fountainMesh} from './fountain'
+import {volcano} from './volcanoArt'
+import {hall} from './civic'
 import {packScenery} from './scenery'
 import {lighthouse,windmill} from './sunspire'
 import {coastPlants} from './coast'
@@ -9,7 +14,7 @@ import {stall} from './market'
 import {pads,stream,waterShader} from './water'
 import {finishSurface,filterDetail,riverbanks,wildflowers} from './materials'
 import type {Quad} from './mesh'
-import {type World,type Prop,type Point,W,E,H,mapWidth,river,width} from './world'
+import {type World,type Prop,type Point,W,E,H,south,mapHeight,mapWidth,river,width} from './world'
 import {canvas,rect,random} from './pixels'
 import {cs,sn,focal,elevation,spans,type Lens} from './depth'
 import * as forest from './trees'
@@ -40,16 +45,33 @@ void main(){
 // Ground uses a single texel per world unit, while the other materials
 // already contain half-pixel bevels. Limit the ground's filtering footprint
 // to about one screen pixel to preserve the pixel centres when zoomed.
+// Quantize in world coordinates, so the molten highlights don't slide with
+// the camera. The two frequencies travel down the falls and out to sea.
+const lavaShader=`
+uniform float flowTime;
+vec3 incandescent(vec3 lit,vec3 c){
+  if(site.y<1280. || c.r<.60 || (c.r<.925 && c.g>.31) || c.r-c.b<.48 || c.g>c.r*.99) return lit;
+  float heat=smoothstep(.46,.79,c.r-c.b)*smoothstep(.6,.95,c.r);
+  vec3 q=floor(site*1.25)*.8;
+  float s=(q.y-q.z*.94);
+  float phase=s*.26-flowTime*3.1+sin(q.x*.47+s*.16)*1.46;
+  float streak=sin(phase)+sin(q.x*.31+s*.164-flowTime*1.89)*.74;
+  float flare=smoothstep(.8,1.63,streak);
+  vec3 current=c*vec3(1.,1.+streak*.145,1.+streak*.19)+vec3(.11,.23,.17)*flare;
+  return mix(lit,max(current,lit*.82),heat);
+}
+`
 const groundShader=`
 precision highp float;
 ${skyShader}
+${lavaShader}
 varying vec2 uv;
 varying float shade;
 varying float haze;
 uniform sampler2D atlas;
 uniform vec2 sharpness;
 void main(){
- const vec2 texels=vec2(${mapWidth}.0,${H*2}.0);
+ const vec2 texels=vec2(${mapWidth}.0,${mapHeight}.0);
  vec2 beyond=(abs(uv-.5)-.5)*texels;
  float rim=smoothstep(176.,420.,max(beyond.x,beyond.y));
  vec2 p=(1.-abs(1.-abs(uv)))*texels+.5;
@@ -57,11 +79,21 @@ void main(){
  if(uv.x>1.)p.x=texels.x-abs(mod((uv.x-1.)*texels.x+48.,96.)-48.)-.5;
  vec2 samplePosition=floor(p)+clamp((fract(p)-.5)*sharpness,-.5,.5);
  vec3 c=texture2D(atlas,samplePosition/texels).rgb;
- gl_FragColor=vec4(mix(skyLight(mix(c*shade,vec3(.59,.77,.82),haze),1.),vec3(.36,.52,.52)*(1.-.72*sky.x),rim),1.);
+ vec3 lit=incandescent(skyLight(mix(c*shade,vec3(.59,.77,.82),haze),1.),c);
+ if(site.y>1240. && site.z< -4. && c.b-c.r>.13 && c.g-c.r>.09){
+   vec2 water=floor(site.xy);
+   float phase=water.y*.58+water.x*.056-flowTime*1.64;
+   float crest=sin(phase+sin(water.x*.11+water.y*.17))+sin(water.x*.143-water.y*.42+flowTime*.67);
+   float light=smoothstep(1.8,1.98,crest);
+   float surf=smoothstep(.34,.72,c.g);
+   lit+=vec3(.49,.86,.92)*(light*(.10+surf*.4)+crest*.016)*(1.-.72*sky.x);
+ }
+ gl_FragColor=vec4(mix(lit,vec3(.36,.52,.52)*(1.-.72*sky.x),rim),1.);
 }`
 const fragment=`
 precision highp float;
 ${skyShader}
+${lavaShader}
 varying vec2 uv;
 varying float shade;
 varying float haze;
@@ -86,7 +118,7 @@ void main(){
    vec2 delta=(gl_FragCoord.xy*clearing.xy-.5)*vec2(2.48,1.98);
    alpha=mix(opacity,1.,clearing.z*smoothstep(.48,1.05,dot(delta,delta)));
  }
- gl_FragColor=vec4(result,alpha);
+ gl_FragColor=vec4(incandescent(result,c.rgb),alpha);
 }`
 type Img=HTMLCanvasElement
 type Material='ground'|'water'|'surface'|'foliage'|'detail'
@@ -137,6 +169,9 @@ export class Scene{
   private sharpness:WebGLUniformLocation
   private waveFocus:WebGLUniformLocation
   private waveSize:WebGLUniformLocation
+  private nextFlow=0
+  private groundFlow:WebGLUniformLocation
+  private fallFlow:WebGLUniformLocation
   private waveTime:WebGLUniformLocation
   private drawn={pitchSin:0,pitchCos:0,x:Infinity,y:Infinity,z:Infinity,w:0,h:0}
   private lastTime=0
@@ -167,6 +202,8 @@ export class Scene{
     }
     const program=this.program=compile(fragment)
     this.ground=compile(groundShader)
+    this.fallFlow=gl.getUniformLocation(program,'flowTime')!
+    this.groundFlow=gl.getUniformLocation(this.ground,'flowTime')!
     this.groundFocus=gl.getUniformLocation(this.ground,'focus')!
     this.groundSize=gl.getUniformLocation(this.ground,'view')!
     this.sharpness=gl.getUniformLocation(this.ground,'sharpness')!
@@ -266,17 +303,16 @@ export class Scene{
     // fallback that stays inside WebGL 1's 65535 vertex limit.
     const wide=!!gl.getExtension('OES_element_index_uint')
     this.indexBytes=wide?4:2
-    const grid=wide?12:18,nx=wide?420:280,ny=wide?300:200
+    const grid=wide?12:20,nx=wide?420:250,ny=wide?380:230
     const v=new Float32Array((nx+1)*(ny+1)*6)
     const indices=wide?new Uint32Array(nx*ny*6):new Uint16Array(nx*ny*6)
-    const mirror=(u:number,limit:number)=>u>limit?2*limit-u:u< -limit?-2*limit-u:u
     for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){
-      const x=(i-nx/2)*grid+(E-W)/2,y=(j-ny/2)*grid
-      const u=x>E?E:x< -W?-2*W-x:x,w=mirror(y,H),z=elevation(u,w)
+      const x=(i-nx/2)*grid+(E-W)/2,y=(j-ny/2)*grid+(south-H)/2
+      const u=x>E?E:x< -W?-2*W-x:x,w=y>south?south:y< -H?-2*H-y:y,z=elevation(u,w)
       const slope=(elevation(u+5,w+5)-z)/15
-      const edge=Math.max(-x-W,Math.abs(y)-H,0)
+      const edge=Math.max(-x-W,-y-H,0)
       const light=Math.max(.56,Math.min(1.23,1+slope*.65))-Math.min(.5,edge/220)
-      v.set([x,y,z+edge*.22,(x+W)/mapWidth,(y+H)/(2*H),light],(j*(nx+1)+i)*6)
+      v.set([x,y,z+edge*.22,(x+W)/mapWidth,(y+H)/mapHeight,light],(j*(nx+1)+i)*6)
     }
     // Indexed patches share vertices. Reject off-screen patches before drawing.
     for(let y=0;y<ny;y+=10)for(let x=0;x<nx;x+=10){
@@ -321,7 +357,7 @@ export class Scene{
       if(!items)cells.set(key,items=[])
       items.push([img,corners,uv,light])
     }
-    riverbanks(detail);wildflowers(detail,world.walkable);pads(detail);coastPlants(detail,elevation,world.walkable)
+    basaltRims(detail);riverbanks(detail);wildflowers(detail,world.walkable);pads(detail);coastPlants(detail,elevation,world.walkable)
     detailing=true
     for(const [img,cells] of groups){
       const texture=this.texture(img,'detail')
@@ -332,6 +368,7 @@ export class Scene{
     }
     groups.clear()
     detailing=false
+    causewayLights(quad)
     for(let a of spans){ox=a.x;oy=a.y;oz=0;structures.bridge(quad)}
     const treeCache=new Map<Img,Parameters<Quad>[]>()
     const foliage=new Set<Img>(),stones=new Set<Img>()
@@ -363,9 +400,13 @@ export class Scene{
       if(a.kind==='windmill'){windmill(quad);continue}
       if(a.kind==='lighthouse'){lighthouse(quad);continue}
       if(a.kind==='signal'){signalTower(quad,a.img);continue}
-      if(a.kind==='stall'){stall(quad);continue}
+      if(a.kind==='volcano'){volcano(quad,a.species!);continue}
+      if(a.kind==='fountain'){fountainMesh(quad);continue}
+      if(a.kind==='lamp'){lampMesh(quad);continue}
+      if(a.kind==='stall'){stall(quad,a.shop);continue}
       if(a.kind==='ruin'){structures.pillar(a.x*a.x+a.y*a.y,a.img.height-18,a.y<0,quad);continue}
-      if(a.kind==='house'){houses.architecture(a.x===11?1:a.x===-174?0:2,quad);continue}
+      if(a.kind==='house'&&a.shop){hall(a.shop,quad);continue}
+      if(a.kind==='house'){houses.architecture(a.x===11?1:a.x===-198?0:2,quad);continue}
       if(a.kind==='fence'){structures.railing((a.w-9)/27,quad);continue}
       const parts=treeCache.get(a.img)
       if(parts){
@@ -388,7 +429,7 @@ export class Scene{
       for(let row=0;row<5;row++){
         const edge=row*64+25
         const distant=(x:number,y:number)=>{
-          const u=x>E?E:x< -W?-2*W-x:x,v=mirror(y,H)
+          const u=x>E?E:x< -W?-2*W-x:x,v=y>south?south:y< -H?-2*H-y:y
           ox=x;oy=y;oz=elevation(u,v)+edge*.22-15
           scale=.86+rand()*.56
           quad(spruce,[[-w,-h*.23,h],[w,-h*.23,h],[w,0,-12],[-w,0,-12]],undefined,.65-row*.085)
@@ -458,7 +499,7 @@ export class Scene{
     for(const a of target)if(!this.fading.has(a))this.fading.set(a,0)
     let changed=false
     for(const [a,old] of this.fading){
-      const next=target.has(a)?Math.min(1,old+dt/.19):Math.max(0,old-dt/.26)
+      const next=target.has(a)?Math.min(1,old+dt/((a.kind==='tree'||a.kind==='cherry')?.115:.19)):Math.max(0,old-dt/.31)
       if(next!==old)changed=true
       if(next===0)this.fading.delete(a)
       else this.fading.set(a,next)
@@ -476,7 +517,8 @@ export class Scene{
     const eps=.025*l.w/width
     const stationary=!changed&&sameSize&&camera.pitchSin===l.pitchSin&&camera.w===l.w&&camera.h===l.h&&
        Math.abs(camera.x-l.cx)<eps&&Math.abs(camera.y-l.cy)<eps&&Math.abs(camera.z-l.cz)<eps
-    if(stationary&&this.grass.cached){
+    const animateFlow=!low&&l.cy+l.h>1320&&time>=this.nextFlow
+    if(stationary&&this.grass.cached&&!animateFlow){
       if(time>=this.nextGrass){
         this.grass.draw(l,time,actors,low,true)
         this.nextGrass=time+(low ? .055 : .022)
@@ -500,6 +542,8 @@ export class Scene{
     }
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
     gl.useProgram(this.ground)
+    this.nextFlow=time+.095
+    gl.uniform1f(this.groundFlow,low?0:time)
     gl.uniform3f(this.groundFocus,l.cx,l.cy,l.cz)
     gl.uniform4f(this.groundSize,l.w,l.h,l.pitchSin,l.pitchCos)
     gl.uniform2f(this.sharpness,Math.max(1,width/l.w*.8),Math.max(1,height/l.h*.6))
@@ -535,6 +579,7 @@ export class Scene{
     if(multi&&n>1)multi.multiDrawElementsWEBGL(gl.TRIANGLES,counts,0,indexType,starts,0,n)
     else for(let j=0;j<n;j++)gl.drawElements(gl.TRIANGLES,counts[j],indexType,starts[j])
     gl.useProgram(this.program)
+    gl.uniform1f(this.fallFlow,low?0:time)
     gl.uniform1f(this.house,0)
     gl.uniform3f(this.focus,l.cx,l.cy,l.cz)
     gl.uniform4f(this.size,l.w,l.h,l.pitchSin,l.pitchCos);gl.uniform1f(this.alpha,1)
@@ -574,10 +619,15 @@ export class Scene{
         gl.depthFunc(gl.EQUAL)
         const t=this.fading.get(s.prop!)!
         const normal=s.prop?.kind==='ruin'||s.prop?.kind==='stall' ? .47 : .80
-        const range=normal+(.93-normal)*battle
+        const crown=s.prop?.kind==='tree'||s.prop?.kind==='cherry'
+        const range=crown?.985:normal+(.93-normal)*battle
+        // At the edge of a wide fight, a canopy must still clear the far
+        // supports. Only keep peripheral silhouettes on solid architecture.
+        if(crown)gl.uniform3f(this.clearing,1/width,1/height,0)
         gl.uniform1f(this.alpha,1-range*t*t*(3-2*t))
         gl.drawArrays(gl.TRIANGLES,s.start,s.count)
         gl.depthFunc(gl.LEQUAL)
+        if(crown)gl.uniform3f(this.clearing,1/width,1/height,battle)
       }
       gl.disable(gl.BLEND)
     }

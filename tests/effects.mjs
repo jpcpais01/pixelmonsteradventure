@@ -9,6 +9,8 @@ try{
   await page.goto(process.env.DEV_URL||'http://localhost:3000')
   const result=await page.evaluate(async()=>{
     const {projectile,attackFrame}=await import('/src/attacks.ts')
+    const {species}=await import('/src/combat.ts')
+    const n=species.length,techniques=n*3
     const {impact}=await import('/src/impact.ts')
     const c=document.createElement('canvas')
     c.width=c.height=320
@@ -25,10 +27,10 @@ try{
       if(!pixels.some(n=>n>>>24))errors.push({e,stage,error:'Empty frame'})
       frames++
     }
-    // Every Sunspire keyframe needs a unique silhouette in each direction,
+    // Every creature keyframe needs a unique silhouette in each direction,
     // including the two keeper attacks that moved to the end of the atlas.
     const seen=new Set()
-    for(let id=6;id<=12;id++)for(let move=0;move<(id<11?3:1);move++){
+    for(let id=6;id<=n+1;id++)for(let move=0;move<(id<n?3:1);move++){
       for(let i=0;i<16;i++)for(let f=0;f<8;f++){
         const art=attackFrame(id,i,f,move!==0,move)
         const rgba=art.getContext('2d').getImageData(0,0,art.width,art.height)
@@ -39,16 +41,16 @@ try{
         frames++
       }
     }
-    for(let i=0;i<16;i++)for(let k=0;k<35;k++){
+    for(let i=0;i<16;i++)for(let k=0;k<techniques+2;k++){
       const a=i*Math.PI/8
       const e={source:{x:160,y:170},caster:{x:162,y:170},
         target:{x:160+78*Math.cos(a),y:170+78*Math.sin(a)},scale:1.15,targetScale:1.28,
-        id:k<33?Math.floor(k/3):k-22,move:k<33?k%3:0,special:k<33&&k%3>0,kind:k===34?'link':k===33?'bolt':'attack',life:.45}
+        id:k<techniques?Math.floor(k/3):k-techniques+n,move:k<techniques?k%3:0,special:k<techniques&&k%3>0,kind:k===techniques+1?'link':k===techniques?'bolt':'attack',life:.45}
       for(const t of [.18,.55,.91]){
         e.age=e.life*t
         check(e,'flight',()=>projectile(p,e))
       }
-      if(k===20||k===7){
+      if(k===20||k===7||k===49||k===58){
         const branch={...e,life:k===20?.18:.25,age:.08}
         check(branch,'fork',()=>projectile(p,branch))
       }

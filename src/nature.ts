@@ -11,7 +11,7 @@ export function blooms(){
   if(sites)return sites
   const list:Patch[]=[]
   const cluster=(x:number,y:number,size:number,color:number,region=0)=>list.push({x,y,size,color,region})
-  for(const [x,y,size,color] of [[-262,-26,20,1],[-231,-27,15,4],[-109,-27,15,2],[126,-26,19,1],[87,-30,20,4],[-205,85,19,1],[-128,97,18,3],[-122,104,11,1],[146,92,17,2],[346,-54,23,0],[102,153,16,3]]){
+  for(const [x,y,size,color] of [[-262,-26,20,1],[-231,-27,15,4],[-157,-35,15,2],[141,-52,19,1],[95,98,20,4],[-205,85,19,1],[-128,97,18,3],[-122,104,11,1],[146,92,17,2],[346,-54,23,0],[77,164,16,3]]){
     cluster(x,y,size,color)
   }
   // Patches grow in small colonies with one dominant variety. Keep trails,
@@ -259,7 +259,7 @@ function vapour(){
 }
 
 function air(p:Ctx,t:number,dark:number,near:Visible,at:Project,covered:Hidden){
-  const flue={x:-232,y:-100}
+  const flue={x:-256,y:-174}
   if(near(flue,304)){
     // Match the exact flue cap in architecture.ts. The flat map has its
     // own painted cap, 152 px above the inn's base.

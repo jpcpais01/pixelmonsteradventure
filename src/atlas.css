@@ -1,0 +1,94 @@
+/* Fit the complete, asymmetric world in the first view. The gesture area
+   never extends beneath the controls or the close button. */
+#overlay[data-pane=map]>.atlasPanel.frame{
+  --sidebar:clamp(212px,23cqw,254px);
+  display:grid;grid-template-columns:minmax(0,1fr) var(--sidebar);
+  grid-template-rows:auto minmax(0,1fr);align-items:center;
+  gap:14px 20px;zoom:1;padding:20px;
+  width:calc(min(94cqh - 48px,940px)*1.12 + var(--sidebar) + 60px);
+  max-width:100%;max-height:100%
+}
+#overlay[data-pane=map]>.atlasPanel.frame>h2{
+  grid-column:2;grid-row:1;justify-self:start;margin:5px 0 0;
+  white-space:nowrap;font-size:clamp(23px,2.4cqw,30px)
+}
+#overlay .atlasPanel>h2:before,#overlay .atlasPanel>h2:after{display:none}
+.atlasPanel .atlas{
+  position:relative;grid-column:1;grid-row:1/3;
+  box-shadow:0 0 0 2px #09161c,0 0 0 3px #dca76577;
+  border-radius:6px;overflow:hidden;background:#162930
+}
+#overlay .atlasPanel canvas[tabindex]{
+  width:100%;height:auto;display:block;
+  touch-action:none;user-select:none;border:0;outline-offset:-3px
+}
+#overlay .atlasPanel .atlas canvas:active{cursor:grabbing!important}
+.atlasPanel .legend{
+  grid-column:2;grid-row:2;align-self:start;display:grid;gap:16px;
+  justify-items:stretch;color:#bdd1d2;line-height:1.35;
+  overflow:auto;max-height:100%;scrollbar-width:thin;scrollbar-color:#b09968 #0b1821
+}
+.atlasPanel .mapControls{display:grid;gap:10px}
+.atlasPanel .mapZoom{display:grid;grid-template-columns:1fr 1.8fr 1fr;border:1px solid #ba975c;border-radius:6px;overflow:hidden}
+#overlay .mapZoom button{
+  padding:0;background:#0a1c24;border:0;border-radius:0;color:var(--gold);
+  font-size:23px;min-height:42px
+}
+#overlay .mapZoom button[data-map=fit]{border-inline:1px solid #ba975c77;font-size:14px;gap:5px}
+.mapZoom output{color:var(--paper);font-variant-numeric:tabular-nums}
+.mapLinks{display:grid;grid-template-columns:1fr 1.12fr;gap:6px}
+#overlay .mapLinks button{
+  justify-content:start;gap:7px;min-height:39px;padding:4px 8px;
+  color:#e7ede8;font-size:14px;border:1px solid #77918d66;white-space:nowrap
+}
+#overlay .mapLinks button[aria-pressed=false]{background:#071d24;color:#b4c9c7}
+#overlay .mapLinks button[aria-pressed=true]{color:#ffebbd;border-color:#c3a05ea6;background:#28504b}
+#overlay .mapLinks [data-map=survey]{grid-column:1/3}
+.mapLinks i{width:12px;height:12px;color:#ffedb9;font-size:18px;font-style:normal}
+.mapLinks [data-map=locate] i{background:#3187eb;border:2px solid #e6f4ff;border-radius:50%}
+.mapLinks [data-map=quest] i{width:10px;height:10px;transform:rotate(45deg);border:2px solid #ffdc65;background:#674125}
+.mapLinks [data-map=town] i{clip-path:polygon(0 42%,50% 0,100% 42%,89% 42%,89% 100%,60% 100%,60% 64%,40% 64%,40% 100%,11% 100%,11% 42%);background:var(--jade)}
+.mapLinks [data-map=wild] i{background:#ff4d47;border-radius:50%;border:2px solid #ffdfa6}
+.mapHint{font-size:13px;color:var(--mist)}
+#overlay .atlasPanel .mountPicker{margin:0;gap:5px}
+#overlay .atlasPanel .coastLink{width:100%;margin:0;min-height:36px;padding:4px}
+@container game (max-height:600px) and (orientation:landscape){
+  #overlay[data-pane=map]>.atlasPanel.frame{
+    --sidebar:clamp(190px,32cqw,246px);
+    width:calc((100cqh - 49px)*1.12 + var(--sidebar) + 40px);
+    padding:12px 15px 12px 12px;gap:6px 12px
+  }
+  #overlay[data-pane=map]>.atlasPanel.frame>h2{font-size:21px;margin:2px 0 6px}
+  #overlay .atlasPanel .close{top:6px;right:9px;width:32px;height:32px;font-size:20px}
+  .atlasPanel .legend{gap:9px;font-size:12px}
+  .atlasPanel .mapControls{gap:6px}
+  .atlasPanel .mapLinks{gap:4px}
+  #overlay .mapLinks button{min-height:31px;font-size:12px;padding:2px 6px}
+  #overlay .mapZoom button{min-height:31px}
+  #overlay .atlasPanel .coastLink{min-height:31px;font-size:12px}
+  #overlay .atlasPanel .mountPicker{flex-wrap:nowrap;gap:4px;padding-top:0;border-top:0}
+  #overlay .atlasPanel .mountPicker b{display:none}
+  #overlay .atlasPanel .mountPicker button{width:auto;flex:1;min-height:40px;padding:3px;gap:3px;font-size:12px}
+  .atlasPanel .mountPicker small{white-space:normal;margin-top:1px;font-size:10px}
+  .atlasPanel .mountPicker i{width:20px;height:20px}
+  .mapHint{font-size:11px}
+}
+@container game (max-height:359px) or (max-width:620px){
+  .atlasPanel .legend{gap:5px}
+  .atlasPanel .mapControls{gap:4px}
+  #overlay .mapLinks button{min-height:28px}
+  #overlay .mapZoom button{min-height:29px}
+  #overlay .atlasPanel .coastLink{min-height:29px}
+  #overlay .atlasPanel .mountPicker button{line-height:1.1}
+  .atlasPanel .mountPicker i{display:none}
+  .legend:has(.mountPicker) .mapHint{display:none}
+}
+@container game (orientation:portrait){
+  #overlay[data-pane=map]>.atlasPanel.frame{
+    width:min(92cqw,630px);padding:16px;
+    grid-template-columns:1fr;grid-template-rows:auto auto auto;gap:12px
+  }
+  #overlay[data-pane=map]>.atlasPanel.frame>h2{grid-column:1;grid-row:1}
+  .atlasPanel .atlas{grid-column:1;grid-row:2}
+  .atlasPanel .legend{grid-column:1;grid-row:3}
+}

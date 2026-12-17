@@ -3,18 +3,17 @@ import {wood,iron,brass,shade} from './props'
 import type {Quad,Vec} from './mesh'
 
 type UV=[number,number,number,number]
-const silk=[
-  ['#361c30','#68283c','#9e3046','#c83a48','#ee5351','#ff765c','#ff9e7b'],
-  ['#432944','#876050','#c49765','#e6bd80','#f8da9f','#ffecbc','#fffada']
-]
+const silk=['#432944','#876050','#c49765','#e6bd80','#f8da9f','#ffecbc','#fffada']
 const green=['#112634','#184352','#186161','#25827c','#4bb48b','#a5dea4']
-let atlas:HTMLCanvasElement|undefined
-function materials(){
+const atlases=new Map<string,HTMLCanvasElement>()
+function materials(shop:string){
+  const stripe=shop==='magic'?['#261843','#421c64','#572389','#7643b0','#9554d2','#bc80f8','#e5b4ff']:
+    ['#0f2837','#123f45','#096259','#128273','#23af88','#5fd8a3','#9cf4c4']
   const p=canvas(128,128),s=random(74823)
   // Seven sewn panels with raised seams and gathers where the fabric
   // is pulled over the wooden rail. The valance hangs in scallops.
   for(let i=0;i<7;i++){
-    const u=i*9+1,col=silk[i%2]
+    const u=i*9+1,col=i%2?silk:stripe
     for(let x=0;x<9;x++){
       const fold=[-2,-.8,1,.65,.36,0,-.17,-.38,-1.2][x]
       for(let y=0;y<35;y++){
@@ -121,11 +120,40 @@ function materials(){
       if(h>=2)rect(p,green[0],x,87-h,1,2*h-3)
     }
   }
+  // Each guild hangs a different enamel crest above its wares.
+  if(shop==='magic'){
+    for(let i=0;i<3;i++){
+      const u=1+19*i
+      p.clearRect(u,68,17,14)
+      for(const [dx,h] of [[4,7],[12,8],[8,13]]){
+        for(let j=0;j<h;j++){
+          const w=Math.min(j,3,h-j)
+          rect(p,'#331655',u+dx-w,82-h+j,1+2*w)
+          if(w>0){
+            rect(p,i===1?'#3992db':'#ae59e7',u+dx-w+1,82-h+j,2*w-1)
+            rect(p,i===1?'#96f1ff':'#f1bcff',u+dx-w+1,82-h+j,w)
+          }
+        }
+        rect(p,'#fffada',u+dx,83-h,1,3)
+      }
+    }
+    for(let j=-5;j<=5;j++){
+      const w=round((5-Math.abs(j))*.76)
+      rect(p,'#7640b8',82-w,63+j,w*2+1)
+      rect(p,'#d99aff',82-w,63+j,w+1)
+    }
+    rect(p,'#fffad4',81,60,1,4)
+  }else{
+    oval(p,'#154040',82,63,5,5)
+    oval(p,'#ffe9a1',82,65,3,2)
+    for(const [x,y] of [[79,62],[82,60],[85,62]])oval(p,'#fff4c2',x,y,1,1)
+  }
+  atlases.set(shop,p.canvas)
   return p.canvas
 }
 
-export function stall(q:Quad){
-  const img=atlas??(atlas=materials())
+export function stall(q:Quad,shop='pets'){
+  const img=atlases.get(shop)??materials(shop)
   const front=(x:number,y:number,z:number,w:number,h:number,uv:UV,light=1)=>
     q(img,[[x,y,z+h],[x+w,y,z+h],[x+w,y,z],[x,y,z]],uv,light)
   const side=(x:number,y:number,z:number,d:number,h:number,uv:UV,light:number)=>
@@ -171,7 +199,7 @@ export function marketShadow(p:Ctx,x:number,y:number){
 }
 
 /** Flat fallback uses the same atlas and a front-facing affine projection. */
-export function market(){
+export function market(shop:string){
   const p=canvas(64,72)
   const project=([x,y,z]:Vec)=>[32+x,71+y*.72-z*.89]
   stall((img,[a,b,,c],uv)=>{
@@ -179,6 +207,6 @@ export function market(){
     const [x,y]=project(a),[u,v]=project(b),[w,h]=project(c)
     p.setTransform(u-x,v-y,w-x,h-y,x,y)
     p.drawImage(img,...uv,0,0,1,1)
-  })
+  },shop)
   return p.canvas
 }

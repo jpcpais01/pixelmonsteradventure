@@ -17,7 +17,7 @@ export interface Motion {
 }
 const idle=choreography(-1,0,0,false)
 export function motion(id:number,evo:boolean,state:State,time:number,skill:Motion['skill'],bank=0):Motion{
-  const rate=id===3?18:id===4?26:id===8?16:id===10?12:8
+  const rate=id===3||id===12?18:id===4?26:id===8?16:id===10?12:8
   const cycle=state==='idle'?time*rate/16:state==='attack'?Math.min(1,time/.4):state==='hit'?Math.min(1,time/.16):time
   const tick=time*rate%(id===3||id===8?64:id===4?96:32)
   return {state,skill,time,bank,phase:(cycle%1)*Math.PI*2,
@@ -139,7 +139,7 @@ export class Bone {
   }
   // Each cross section has its own centre and two radii. Derive smooth
   // normals from adjacent rings, preserving sharp material breaks and tips.
-  private sweep(color:string,rings:Ring[],u:V,v:V,sides:number,flat:boolean,rotation=0){
+  private sweep(color:string,rings:Ring[],u:V,v:V,sides:number,flat:boolean,rotation=0,caps=true){
     const last=rings.length-1
     const normal=cross(u,v)
     const positions:V[][]=[],normals:V[][]=[]
@@ -192,6 +192,7 @@ export class Bone {
         idx.push(s,s+1,s+2,s+2,s+1,s+3)
       }
     }
+    if(!caps)return
     for(const j of [0,last]){
       if(!rings[j][3]||!rings[j][4])continue
       const mat=this.rig.material(rings[j][5]??color)
@@ -212,6 +213,16 @@ export class Bone {
       rings.push([x,y-ry*cos(t),z,rx*a,rz*a])
     }
     this.loft(color,'y',rings,segments)
+  }
+  // A continuous metal rim, open at the centre, facing along +z.
+  hoop(color:string,x:number,y:number,z:number,r:number,width:number,segments=16){
+    const rings:Ring[]=[]
+    for(let i=0;i<=6;i++){
+      const angle=i%6*PI/3
+      const radius=r+width*cos(angle)
+      rings.push([x,y,z+width*sin(angle),radius,radius])
+    }
+    this.sweep(color,rings,axes[0],axes[1],segments,true,0,false)
   }
   gem(color:string,x:number,y:number,z:number,rx:number,ry:number,rz:number){
     this.loft(color,'y',[[x,y-ry,z,0,0],[x,y,z,rx,rz],[x,y+ry,z,0,0]],4,true)

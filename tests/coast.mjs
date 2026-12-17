@@ -81,7 +81,7 @@ try{
   const atlas=page.locator('.atlas canvas')
   await page.waitForTimeout(360)
   const box=await atlas.boundingBox()
-  await page.mouse.click(box.x+box.width*3270/3980,box.y+box.height*1560/2592)
+  await page.mouse.click(box.x+box.width*3270/3980,box.y+box.height*1560/3552)
   // The keeper's position after the last battle can put the same pin
   // on either side of the flight threshold.
   const trip=await page.evaluate(()=>{

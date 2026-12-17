@@ -38,7 +38,7 @@ try{
       r.scene.multi[k]=function(...args){calls++;return fn.apply(this,args)}
     }
     const rows=[]
-    for(const [scene,x,y] of [['town',-34,64],['meadow',-278,165],['coast',1190,331],['shore',1510,81],['wood',-625,159],['bridge',217,6]]){
+    for(const [scene,x,y] of [['town',-34,64],['meadow',-278,165],['coast',1190,331],['shore',1510,81],['wood',-625,159],['bridge',217,6],['vent',-1100,1684],['crossing',450,1515]]){
       Object.assign(g.hero,{x,y,moving:true})
       g.resetPet()
       r.resize()

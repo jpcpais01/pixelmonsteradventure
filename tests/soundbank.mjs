@@ -1,3 +1,4 @@
+import {saveKey} from '../src/save.ts'
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {soundtrack} from '../scripts/soundtrack.mjs'
@@ -62,12 +63,12 @@ try{
  // Resume saved scenes offline near running water, in the mountains at
  // night and in range of an encounter. This also covers a full reload.
  const move=async(x,y,time)=>{
-   await page.evaluate(({x,y,time})=>{
-     const prior=JSON.parse(localStorage['wildkin/1'])
+   await page.evaluate(({x,y,time,saveKey})=>{
+     const prior=JSON.parse(localStorage[saveKey])
      const save=JSON.stringify({...prior,pos:{x,y},time})
      window.onpagehide=null
-     localStorage['wildkin/1']=save
-   },{x,y,time})
+     localStorage[saveKey]=save
+   },{x,y,time,saveKey})
    await page.reload()
    await click('settings')
    await click('close')

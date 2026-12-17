@@ -1,3 +1,4 @@
+import {basaltHeight,heat} from './volcanic'
 import {crossings} from './bounds'
 import {coastCliff,shore} from './coast'
 import {river,width,type Point} from './world'
@@ -8,8 +9,14 @@ export const yaw=-14*Math.PI/180
 export const cs=cos(yaw),sn=sin(yaw),focal=940
 export const spans=crossings.map(y=>({x:y===7?246:Math.round(river(y)),y}))
 export function elevation(x:number,y:number){
+  if(y<=1112)return oldHeight(x,y)
+  const h=basaltHeight(x,y)
+  if(y>=1296)return h
+  return h+(oldHeight(x,y)-h)*(1-heat(x,y))
+}
+function oldHeight(x:number,y:number){
   const bank=abs(x-river(y))-width(y)
-  const flatTown=smooth((max(abs(x)*.7,abs(y))-168)/120)
+  const flatTown=smooth(max(-x-560,x-240,abs(y)-275)/112)
   // Stagger the two highland shelves. A gentler bend below each shelf
   // lets the foothills interleave with the mixed stands on the slopes.
   const north=-y+39*sin(x/172)+18*sin(x/86+y/164)

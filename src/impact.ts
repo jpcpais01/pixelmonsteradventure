@@ -23,7 +23,7 @@ export function impact(p:Ctx,e:Effect,ground:boolean,low:boolean,strength=1){
     p.scale(1,.54)
     glow(0,0,26+r,p,pal[3],.65*(1-t)**3)
     p.globalAlpha=strength*.5*(1-t)
-    if(id===0||id===5||id===keeperBolt){
+    if(id===0||id===5||id===11||id===15||id===16||id===20||id===keeperBolt){
       oval(p,'#32152e',0,0,round(r*.6),round(r*.41))
       for(let j=0;j<(heavy?7:4);j++){
         const a=angle+j*2.4,x=r*cos(a),y=r*sin(a)
@@ -43,7 +43,7 @@ export function impact(p:Ctx,e:Effect,ground:boolean,low:boolean,strength=1){
         line(p,pal[6],bx,by,x,y)
         if(j%2)line(p,pal[8],bx,by,x*.82-y*.33,y*.82+x*.33)
       }
-    }else if(id===8||id===10){
+    }else if(id===8||id===10||id===13||id===17||id===19){
       // A constellation rotates across the footprint, then comes apart.
       p.globalAlpha=strength*(1-t)**2
       for(let j=0;j<8;j++){
@@ -56,7 +56,7 @@ export function impact(p:Ctx,e:Effect,ground:boolean,low:boolean,strength=1){
       }
     }else{
       // Water rings, eddies and crescents of wind / moonlight.
-      const tide=id===2||id===7
+      const tide=id===2||id===7||id===14||id===21
       for(let j=0;j<(tide?3:2);j++){
         const a=angle+j*PI+t*(id===4?-2:2)
         const rad=tide?r-j*5:r-j*3
@@ -82,7 +82,7 @@ export function impact(p:Ctx,e:Effect,ground:boolean,low:boolean,strength=1){
     }
     oval(p,pal[6],0,-16,round(flash*7*size),round(flash*7*size))
   }
-  const count=low||strength<.6?4:(id===8||id===10)&&e.move===2?7:heavy?13:7
+  const count=low||strength<.6?4:(id===8||id===10||id===13||id===17||id===19)&&e.move===2?7:heavy?13:7
   for(let i=0;i<count;i++){
     const u=t*(1+(i%5)*.12)
     if(u>=1)continue
@@ -102,11 +102,11 @@ export function impact(p:Ctx,e:Effect,ground:boolean,low:boolean,strength=1){
     }
     p.globalAlpha=strength*alpha
     const dx=round(3*cos(a+5*u)),dy=round(3*sin(a+5*u))
-    if(id===1||id===3){
+    if(id===1||id===3||id===12||id===18){
       // Tumbling petals and pale feathers.
       line(p,id===1&&i%3===0?pal[7]:pal[2],x-dx,y-dy,x+dx,y+dy,2)
       line(p,id===1&&i%3===0?pal[9]:pal[5],x,y,x+dx,y+dy)
-    }else if(id===5){
+    }else if(id===5||id===11||id===15||id===16||id===20){
       const h=2+i%4
       line(p,pal[0],x,y,x+dx,y-h,3)
       line(p,pal[2],x,y,x+dx,y-h,2)
@@ -117,13 +117,13 @@ export function impact(p:Ctx,e:Effect,ground:boolean,low:boolean,strength=1){
       line(p,pal[9],x-vx,y-vy,x+dy,y-dx)
       line(p,pal[4],x+dy,y-dx,x+vx,y+vy)
       rect(p,pal[6],x+vx,y+vy,2)
-    }else if(id===7){
+    }else if(id===7||id===14||id===21){
       // Fragments of red coral spin clear of the whitecaps.
       const k=i%3?3:8
       line(p,pal[k-1],x-dx,y-dy,x+dx,y+dy,3)
       line(p,pal[k],x-dx,y-dy,x+dx,y+dy,2)
       rect(p,pal[k+2],x+dx,y+dy,2)
-    }else if(id===8||id===10){
+    }else if(id===8||id===10||id===13||id===17||id===19){
       const h=1+round(3*sin(PI*u))
       rect(p,pal[i%2?8:10],x-1,y-h,2,h*2+1)
       rect(p,pal[6],x-h,y,2*h+1)

@@ -1,9 +1,8 @@
 import {limits,dist,type Point,type World} from './world'
 
 // Find the nearest reachable point to a tap, even if the tap lands on scenery.
-const cell=8,north=Math.floor(limits[1]/cell),west=Math.floor(limits[0]/cell),east=Math.floor(limits[2]/cell),cols=west+east+1,rows=north*2+1
-const clamp=(n:number,m:number)=>Math.max(-m,Math.min(m,Math.round(n)))
-const index=(x:number,y:number)=>(clamp(y/cell,north)+north)*cols+Math.max(-west,Math.min(east,Math.round(x/cell)))+west
+const cell=8,north=Math.floor(limits[1]/cell),west=Math.floor(limits[0]/cell),east=Math.floor(limits[2]/cell),cols=west+east+1,south=Math.floor(limits[3]/cell),rows=north+south+1
+const index=(x:number,y:number)=>(Math.max(-north,Math.min(south,Math.round(y/cell)))+north)*cols+Math.max(-west,Math.min(east,Math.round(x/cell)))+west
 export function clear(world:World,a:Point,b:Point){
   const steps=Math.ceil(dist(a,b)/2)
   for(let i=1;i<=steps;i++){

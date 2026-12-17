@@ -8,12 +8,15 @@ import {signals} from './coastStory'
 import {drawSails} from './sunspire'
 import {spans} from './depth'
 import type {Game} from './game'
-import {canvas,line,oval,random,rect,round,type Ctx} from './pixels'
-import {H,W,mapWidth,limits,river,road,width,type World} from './world'
+import {canvas,oval,random,rect,round,type Ctx} from './pixels'
+import {H,W,mapWidth,mapHeight,limits} from './bounds'
+import {ashMap,heat} from './volcanic'
+import {townSquare} from './town'
+import {river,road,width,type World} from './world'
 
 // One chart pixel covers four world units. The compass and the travel screen
 // share this immutable layer, so moving only costs a blit and a few markers.
-const scale=4, cols=mapWidth/scale, rows=H*2/scale, size=168
+const scale=4, cols=mapWidth/scale, rows=mapHeight/scale, size=168
 const mx=(x:number)=>round((x+W)/scale)
 const my=(y:number)=>round((y+H)/scale)
 const {abs,min,max,sin,cos}=Math
@@ -100,6 +103,11 @@ function house(p:Ctx,x:number,y:number,market:boolean){
   rect(p,'#ffdf84',x-1,y-16,3,3)
 }
 
+function mix(a:number,b:number,t:number){
+  return 0xff000000|((((a&0xff00ff)*(256-t)+(b&0xff00ff)*t)>>>8)&0xff00ff)|
+    ((((a&0xff00)*(256-t)+(b&0xff00)*t)>>>8)&0xff00)
+}
+
 function chart(world:World){
   const p=canvas(cols,rows),map=p.createImageData(cols,rows),data=new Uint32Array(map.data.buffer)
   const rand=random(8472),tints=new Map<number,number[]>()
@@ -107,7 +115,9 @@ function chart(world:World){
     const y=j*scale-H,mid=river(y),r=width(y)
     for(let i=0;i<cols;i++){
       const x=i*scale-W,bank=r-abs(x-mid)
-      const n=sin((i+j)/9)+sin(i/6-j/8)+cos(j/5)+2*rand()-1
+      const ash=y<1112?0:y>=H?256:round(heat(x,y)*256)
+      if(ash===256){data[j*cols+i]=ashMap(x,y);continue}
+      const n=sin((i+j)/9)+sin(i/6-j/8)+cos(j/5)+.6*rand()-.3
       const key=x>=coastEnd?0:cover(x,y,mid)
       let palette=tints.get(key)
       if(!palette){
@@ -117,8 +127,7 @@ function chart(world:World){
       const tone=min(5,max(0,round(2.5+n*.68)))
       const t=round(coastal(x,y)*256)
       const a=palette[tone],b=coast[tone]
-      let c=0xff000000|((((a&0xff00ff)*(256-t)+(b&0xff00ff)*t)>>>8)&0xff00ff)|
-        ((((a&0xff00)*(256-t)+(b&0xff00)*t)>>>8)&0xff00)
+      let c=mix(a,b,t)
       if(x>1500&&x>shore(y)-14)c=x<shore(y)?coast[5]:water[min(5,max(0,round((x-shore(y))/23+n*.32)))]
       else if(x>900&&lavender(x,y)>.4&&sin((x+y*2)*.22)>-.3)c=0xffbc8b9b
       else if(bank>=0)c=water[min(5,max(0,round(bank/8+n*.4)))]
@@ -127,12 +136,16 @@ function chart(world:World){
         const d=road(x,y)+n
         if(d<=3)c=trail[min(4,max(0,round(.6-d/4+rand()*.65)))]
       }
-      data[j*cols+i]=c
+      data[j*cols+i]=ash?mix(c,ashMap(x,y),ash):c
     }
   }
   p.putImageData(map,0,0)
+  p.save();p.translate(mx(0),my(0));p.scale(1/scale,1/scale)
+  townSquare(p)
+  p.restore()
   for(let i=0;i<rows*2;i++){
     const y=round(rand()*rows),v=y*scale-H,x=mx(river(v)+(rand()-.5)*width(v)*1.8)
+    if(v>=limits[1])continue
     rect(p,rand()<.3?'#acffdfaa':'#74e6de77',x,y,1+rand()*2)
   }
   for(const bridge of spans){
@@ -149,6 +162,8 @@ function chart(world:World){
     const x=mx(a.x),y=my(a.y)
     const leaves=a.kind==='cherry'?blossom:a.species===2?spruce:a.species===3?maple:wood
     switch(a.kind){
+      case 'fountain':case 'volcano':case 'planter':
+        p.drawImage(a.img,x-a.w/8,y-a.h/4,a.w/4,a.h/4);break
       case 'tree':case 'cherry': tree(p,x,y,max(6,round(a.w/16)),leaves);break
       case 'bush':if(a.w<34)break;oval(p,leaves[1],x,y-1,4,3);oval(p,leaves[4],x-1,y-2,3,2);break
       case 'lighthouse':case 'windmill':
@@ -159,9 +174,12 @@ function chart(world:World){
         break
       case 'stall':
         rect(p,'#562d21',x-6,y-5,13,7)
-        for(let i=0;i<5;i++)rect(p,i%2?'#fff1c1':'#ce4941',x-5+i*2,y-5,2,5)
+        for(let i=0;i<5;i++)rect(p,i%2?'#fff1c1':a.shop==='pets'?'#22b081':'#9d53cd',x-5+i*2,y-5,2,5)
         break
-      case 'house':house(p,x,y,a.x>0);break
+      case 'house':
+        if(a.shop){p.drawImage(a.img,x-a.w/8,y-a.h/4,a.w/4,a.h/4);break}
+        p.save();p.translate(x,y);p.scale(a.w/a.img.width,a.w/a.img.width)
+        house(p,0,0,a.x===11);p.restore();break
       case 'fence':
         rect(p,'#67492b',x-a.w/8,y,a.w/4,2)
         rect(p,'#ffe5a7',x-a.w/8,y,a.w/4)
@@ -177,12 +195,12 @@ function chart(world:World){
   }
   for(const side of [-1,1]){
     rect(p,'#1928319c',side<0?0:mx(limits[2]),0,mx(-limits[0]),rows)
-    rect(p,'#1928319c',mx(-limits[0]),side<0?0:my(limits[1]),(limits[0]+limits[2])/scale,my(-limits[1]))
+    rect(p,'#1928319c',mx(-limits[0]),side<0?0:my(limits[3]),(limits[0]+limits[2])/scale,my(-limits[1]))
   }
   return p.canvas
 }
 
-function hero(p:Ctx,x:number,y:number,angle:number,small:boolean){
+export function hero(p:Ctx,x:number,y:number,angle:number,small:boolean){
   p.save();p.translate(x,y);p.rotate(angle)
   if(small)p.scale(1.33,1.33)
   p.beginPath()
@@ -194,12 +212,6 @@ function hero(p:Ctx,x:number,y:number,angle:number,small:boolean){
   p.restore()
 }
 
-const labels:[string,number,number][]=[
-  ['Cinder Pass',-1570,-724],['Rimepine Heights',-212,-1130],['Starwatch Head',1280,-671],
-  ['Copperwood',-1500,-168],['Amberwood',-598,-316],['Starfall Ridge',-78,-538],
-  ['Willowbrook',-88,213],['Bloomfen',620,132],['Sunspire Coast',1275,62],
-  ['Foxglove Orchards',-1460,652],['Reedwater',-165,788],['Iris Fields',630,1128],['Heron Downs',1280,662]
-]
 export class Minimap{
   private layer?:HTMLCanvasElement
   private mini=canvas(size,size)
@@ -207,37 +219,21 @@ export class Minimap{
   attach(button:HTMLElement){
     button.prepend(this.mini.canvas)
   }
-  full(){
-    const atlas=canvas(cols,rows)
-    this.paint(atlas,true)
-    return atlas.canvas
-  }
-  update(){this.paint(this.mini,false)}
-  private paint(p:Ctx,full:boolean){
-    const g=this.g,h=g.hero
-    const left=full?0:min(cols-size+14,max(-14,mx(h.x)-size/2))
-    const top=full?0:min(rows-size+14,max(-14,my(h.y)-size/2))
-    if(!full)rect(p,'#253445',0,0,size,size)
-    p.drawImage(this.layer??=chart(g.world),-left,-top)
-    if(full){
-      p.save()
-      p.textAlign='center';p.lineJoin='round';p.lineWidth=5
-      p.font='600 23px "Crimson Pro",serif'
-      p.fillStyle='#ffefc8';p.strokeStyle='#142332d6'
-      for(const [name,x,y] of labels){
-        p.strokeText(name,mx(x),my(y))
-        p.fillText(name,mx(x),my(y))
-      }
-      p.restore()
-    }
-    if(!full&&g.path.length){
+  terrain(){return this.layer??=chart(this.g.world)}
+  update(){
+    const g=this.g,h=g.hero,p=this.mini
+    const left=min(cols-size+14,max(-14,mx(h.x)-size/2))
+    const top=min(rows-size+14,max(-14,my(h.y)-size/2))
+    rect(p,'#253445',0,0,size,size)
+    p.drawImage(this.terrain(),-left,-top)
+    if(g.path.length){
       p.beginPath();p.moveTo(mx(h.x)-left,my(h.y)-top)
       for(const to of g.path)p.lineTo(mx(to.x)-left,my(to.y)-top)
       p.setLineDash([3,3])
       p.lineWidth=2;p.strokeStyle='#2d3351';p.stroke()
       p.lineWidth=1;p.strokeStyle='#fffdba';p.stroke()
     }
-    const small=!full&&(screenBox.width<=680||screenBox.height<=510)
+    const small=(screenBox.width<=680||screenBox.height<=510)
     for(const w of g.wild){
       if(w.away)continue
       const x=mx(w.x)-left,y=my(w.y)-top
@@ -285,7 +281,7 @@ export class Minimap{
         if(!needed(g.save.quests,a.group)||seen.has(a.group))continue
         seen.add(a.group)
         const x=mx(a.x)-left,y=my(a.y)-top
-        if(!full&&(x< -12||y< -12||x>size+12||y>size+12))continue
+        if(x< -12||y< -12||x>size+12||y>size+12)continue
         p.save();p.translate(x,y);p.rotate(Math.PI/4)
         for(const [w,c] of [[11,'#443128'],[9,'#ffde72'],[6,'#48291b']] as const)
           rect(p,c,-w,-w,w*2,w*2)

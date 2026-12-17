@@ -1,0 +1,190 @@
+/* One board. The keeper and the current node stay visible through the build. */
+#overlay[data-pane=profile]>.talentMenu{
+  --sheet-gap:clamp(16px,1.8cqw,24px);
+  --medal:clamp(42px,7cqh,50px);
+  display:grid;grid-template-columns:23% minmax(0,1fr) 23%;
+  grid-template-rows:auto minmax(0,1fr);
+  width:min(1160px,100%);height:min(594px,92cqh);zoom:1;
+  text-align:left;padding:var(--sheet-gap);gap:12px var(--sheet-gap);
+  background:radial-gradient(ellipse at 4% 0%,#285d65a6,transparent 58%),linear-gradient(145deg,#102835,#0a1a28)
+}
+.talentMenu .keeperSheet{
+  grid-area:1/1/3/2;min-width:0;display:flex;flex-direction:column;justify-content:space-between;
+  gap:9px
+}
+#overlay .keeperSheet .scenic{min-height:0;flex:1}
+.keeperSheet .scenic [data-actor]{height:100%;width:100%;max-width:none;object-fit:contain;object-position:center bottom}
+.keeperIdentity{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 8px}
+.keeperIdentity h2{color:var(--paper);font-size:29px;overflow-wrap:anywhere}
+.keeperProgress{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px;font-size:13px;color:var(--mist)}
+.keeperProgress .meter{width:100%}
+.keeperSheet dl{margin:0}
+.keeperSheet dl div,.keeperSheet dt{display:flex;align-items:center;gap:10px}
+.keeperSheet dl div{justify-content:space-between;padding:5px 0}
+.keeperSheet dt{text-transform:capitalize;color:var(--mist)}
+.keeperSheet dt i,.keeperSheet nav i{width:23px}
+.keeperSheet dd{margin:0;font:600 21px/1 var(--font);font-variant-numeric:tabular-nums}
+.keeperSheet nav{display:grid;gap:6px}
+#overlay .keeperSheet nav button{justify-content:start;padding:7px 12px;gap:10px}
+.keeperSheet nav button small{margin-left:auto;color:var(--jade)}
+.talentMenu header{grid-area:1/2/2/4;display:flex;align-items:center;justify-content:space-between;padding-right:44px}
+.talentMenu header h2{font-size:34px}
+.talentMenu header span{display:inline-flex;align-items:center;gap:7px;color:var(--gold);font-size:16px}
+.talentMenu header i{width:24px}
+.talentGraph{
+  grid-area:2/2/3/3;min-width:0;isolation:isolate;
+  display:grid;grid-template-columns:36px repeat(3,minmax(0,1fr));grid-template-rows:40px repeat(5,1fr);
+  padding:10px;border-radius:10px;
+  background:linear-gradient(90deg,#081a23,transparent 30%,#06162066),#0819248c;
+  box-shadow:inset 0 0 0 1px #bdeede12
+}
+.tierTitle,.talentLevel{align-self:center;justify-self:center;color:#9eb9c4;font-size:13px}
+.talentLevel{font-variant-numeric:tabular-nums}
+.branch0,.talentGraph .talentNode:nth-child(4n+2){--branch:#ffb471;--shade:#8e442e}
+.branch1,.talentGraph .talentNode:nth-child(4n+3){--branch:#89d4ff;--shade:#285f98}
+.branch2,.talentGraph .talentNode:nth-child(4n){--branch:#94ebbc;--shade:#207364}
+#overlay .talentGraph h3{
+  font-size:21px;color:var(--branch);text-align:center;align-self:center;
+  position:relative;margin:0 6px;padding-block:4px 10px
+}
+.talentGraph h3:after{content:'';position:absolute;inset:auto 0 0;height:1px;
+  background:linear-gradient(90deg,transparent,var(--branch),transparent)}
+#overlay .talentGraph .talentNode{
+  padding:0 3px;border:0;border-radius:7px;min-height:0;position:relative;
+  background:none;text-align:left;color:var(--paper);justify-content:flex-start;gap:9px
+}
+.talentNode em{font-size:13px;line-height:1.28;font-style:normal;text-wrap:balance}
+.talentNode[data-status=Locked] em{color:#9bb2bf}
+.talentNode span{
+  width:var(--medal);height:var(--medal);padding:6px;flex-shrink:0;
+  display:grid;place-items:center;position:relative;border-radius:50%;
+  border:1px solid var(--branch);
+  background:radial-gradient(circle,var(--shade),#0c1826);
+  box-shadow:0 0 0 2px #071622,inset 0 0 0 2px #0e2332
+}
+.talentNode i{width:100%}
+.talentNode[data-status=Locked] span{border-color:#41596b;background:#122737}
+.talentNode[data-status=Locked] i{filter:saturate(.72) brightness(.87)}
+.talentNode[data-status=Learned] span{border-color:var(--jade);box-shadow:0 0 12px #80ffe330,inset 0 0 0 2px #11232d}
+.talentNode:not(:nth-child(-n+8)):before{
+  content:'';position:absolute;top:-50%;height:100%;left:calc(var(--medal)/2 + 2px);
+  width:2px;background:#385462;z-index:-1
+}
+.talentGraph .talentNode.lit:before{background:var(--branch);box-shadow:0 0 5px var(--branch)}
+.talentNode b{
+  position:absolute;display:grid;place-items:center;right:-2px;bottom:-2px;
+  background:var(--jade);border-radius:50%;width:17px;height:17px;
+  color:#11252c;font-size:12px;text-shadow:none;box-shadow:0 0 0 2px #0a1a26
+}
+.talentNode .locked{background:#10222f}
+.talentNode .locked:after{content:'';width:9px;height:7px;position:absolute;bottom:2px;background:#aec2ce;border-radius:1px}
+.talentNode .locked:before{content:'';width:4px;height:6px;border:1.5px solid #aec2ce;border-radius:5px 5px 0 0;position:absolute;top:3px}
+#overlay .talentNode[aria-pressed=true]{color:var(--gold)}
+.talentNode[aria-pressed=true] span{outline:2px solid var(--gold);outline-offset:3px}
+.talentNode:is([aria-pressed=true],:hover) i{filter:none}
+#overlay .talentNode:hover{filter:brightness(1.16)}
+#overlay .talentNode:active{scale:1}
+.talentDetail{
+  grid-area:2/3/3/4;display:flex;flex-direction:column;align-items:center;gap:12px;
+  text-align:center;min-width:0;border-top:1px solid var(--line);padding-top:8px
+}
+.talentArt{
+  display:grid;place-items:center;flex:1;min-height:0;width:100%;position:relative;
+  background:radial-gradient(ellipse closest-side,var(--shade),transparent)
+}
+.talentArt:before,.talentArt:after{
+  content:'';position:absolute;height:74%;aspect-ratio:1;border:1px solid var(--branch);
+  opacity:.45;border-radius:50%;box-shadow:0 0 0 5px #ffe4ab12
+}
+.talentArt:after{height:60%;transform:rotate(45deg);border-radius:9px;opacity:.38}
+.talentArt i{display:block;position:absolute;height:64%;max-height:136px;aspect-ratio:1;z-index:1;filter:drop-shadow(0 6px 6px #0007)}
+.talentText>small{font-size:13px;color:var(--branch);letter-spacing:.04em}
+#overlay .talentText h3{margin:6px 0 10px;font-size:28px}
+#overlay .talentText p{margin:0;color:#d4e5e9;font-size:15px;line-height:1.45}
+.talentActions{display:grid;justify-items:stretch;width:100%;gap:8px}
+.talentActions>small{font-size:13px;color:var(--mist)}
+.talentActions strong{color:var(--gold);display:block;font-size:21px}
+.talentActions strong[data-status=Learned]{color:var(--jade)}
+#overlay .talentActions [data-do=confirmReset],#overlay .talentText .missingSpell{
+  border:none;background:none;min-height:36px;padding:3px 4px;color:var(--jade);font-size:14px
+}
+#overlay .talentActions [data-do=confirmReset]{color:var(--mist)}
+#overlay .talentActions .prerequisite{color:var(--gold);padding:5px 8px}
+.talentActions>div{display:flex;justify-content:space-evenly;gap:4px}
+#overlay .talentActions>div button{flex:1;padding-inline:5px}
+@media (prefers-reduced-motion:no-preference){
+ .talentNode[aria-pressed=true] span{animation:markNode .2s ease-out}
+ .talentArt i{animation:openNode .22s ease-out}
+}
+@keyframes markNode{from{outline-offset:8px;outline-color:transparent}}
+@keyframes openNode{from{opacity:.5;scale:.84}}
+@container game (max-width:1100px){
+  #overlay[data-pane=profile]>.talentMenu{grid-template-columns:26% minmax(0,1fr) 28%}
+  #overlay .talentGraph .talentNode{justify-content:center}
+  .talentNode:not(:nth-child(-n+8)):before{left:calc(50% - 1px)}
+  .talentNode em{display:none}
+}
+@container game (max-height:560px) or (max-width:790px){
+  #overlay[data-pane=profile]>.talentMenu{
+    --sheet-gap:clamp(10px,1.8cqw,17px);--medal:clamp(32px,11cqh,48px);
+    grid-template-columns:25% minmax(0,1fr) 27%;gap:7px var(--sheet-gap);
+    height:min(100%,520px);padding:11px var(--sheet-gap);font-size:13px
+  }
+  .talentMenu .keeperSheet{gap:5px}
+  .keeperIdentity h2{font-size:20px}
+  .keeperIdentity small,.keeperProgress{font-size:12px}
+  .keeperSheet dl div{padding:2px 0}
+  .keeperSheet dt i,.keeperSheet nav i{width:18px}
+  .keeperSheet dd{font-size:17px}
+  #overlay .keeperSheet nav button{min-height:34px;padding:4px 8px;gap:6px}
+  .keeperSheet nav button small{font-size:12px}
+  .talentMenu header{padding-right:46px;min-height:34px}
+  .talentMenu header h2{font-size:24px}
+  .talentMenu header span{font-size:14px}
+  .talentMenu header i{width:20px}
+  .talentGraph{grid-template-columns:26px repeat(3,minmax(0,1fr));grid-template-rows:28px repeat(5,1fr);padding:5px 6px}
+  #overlay .talentGraph h3{font-size:17px;margin:0;padding:2px 0 6px}
+  .talentNode span{padding:4px}
+  .talentNode b{width:14px;height:14px;font-size:10px}
+  .talentNode[aria-pressed=true] span{outline-offset:2px}
+  .talentDetail{gap:5px;padding-top:4px}
+  .talentText>small{font-size:12px}
+  #overlay .talentText h3{font-size:21px;margin:1px 0 4px}
+  #overlay .talentText p{font-size:13px;line-height:1.28}
+  #overlay .talentActions button{font-size:14px;min-height:32px;padding:4px 6px}
+  #overlay .talentActions button.primary{font-size:17px}
+  #overlay .talentActions [data-do=confirmReset],#overlay .talentText .missingSpell{min-height:26px;font-size:12px}
+  .talentActions small{font-size:11px}
+  .talentActions{gap:4px}
+  .talentActions strong{font-size:17px}
+}
+@container game (max-height:350px) or (max-width:670px){
+  #overlay[data-pane=profile]>.talentMenu{--sheet-gap:10px;--medal:32px;gap:4px var(--sheet-gap)}
+  .keeperSheet dt i,.keeperSheet nav i{display:none}
+  .keeperIdentity{display:block;line-height:1.1}
+  .keeperIdentity small,.keeperProgress{font-size:11px}
+  .keeperSheet dl div{padding:0}
+  .keeperSheet nav{gap:4px}
+  #overlay .keeperSheet nav button{min-height:30px}
+  .talentMenu header h2{font-size:21px}
+  .talentMenu header span{font-size:12px}
+  .talentMenu header i{width:17px}
+  .talentGraph{grid-template-columns:19px repeat(3,minmax(0,1fr));padding-inline:3px}
+  #overlay .talentGraph h3{font-size:14px}
+  .tierTitle,.talentLevel{font-size:11px}
+  #overlay .talentText p{font-size:12px}
+  .talentText>small{font-size:11px}
+  #overlay .talentActions button{font-size:12px}
+  #overlay .talentActions button.primary{font-size:15px}
+}
+@container game (orientation:portrait){
+  #overlay[data-pane=profile]>.talentMenu{
+    grid-template-columns:1fr 1fr;grid-template-rows:auto auto 1fr;
+    height:min(830px,100%);--medal:40px
+  }
+  .talentMenu header{grid-area:1/1/2/3}
+  .talentMenu .keeperSheet{grid-area:2/1/3/2}
+  .keeperSheet .scenic{max-height:140px}
+  .talentDetail{grid-area:2/2/3/3}
+  .talentGraph{grid-area:3/1/4/3;min-height:300px}
+}

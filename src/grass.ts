@@ -2,7 +2,7 @@ import {shore,lavender} from './coast'
 import {skyShader} from './lighting'
 import {canvas,random,rect,oval,type Ctx} from './pixels'
 import {cover,turf,coastal,variation} from './biome'
-import {H,W,mapWidth,road,river,width,type World,type Point} from './world'
+import {H,W,mapHeight,mapWidth,road,river,width,type World,type Point} from './world'
 import {cs,sn,focal,elevation,tilt,type Lens} from './depth'
 
 const {sin,cos,min,max,abs,round,sqrt}=Math
@@ -93,10 +93,10 @@ type Tuft={
 function scatter(world:World,ground:Ctx){
   const s=random(8234191),tufts:Tuft[]=[]
   // Sample the painted light map once, including cast shadows of buildings.
-  const small=canvas(mapWidth/4,H/2)
+  const small=canvas(mapWidth/4,mapHeight/4)
   small.imageSmoothingEnabled=true
-  small.drawImage(ground.canvas,0,0,mapWidth/4,H/2)
-  const ambient=small.getImageData(0,0,mapWidth/4,H/2).data
+  small.drawImage(ground.canvas,0,0,mapWidth/4,mapHeight/4)
+  const ambient=small.getImageData(0,0,mapWidth/4,mapHeight/4).data
   function plant(x:number,y:number,energy:number){
     const edge=road(x,y)
     if(x>900&&(x>shore(y)-53||lavender(x,y)>.33))return
@@ -407,7 +407,7 @@ export class Grass{
       p.u=a.x*cs-a.y*sn;p.d=a.x*sn+a.y*cs
       const wave=(a as {shock?:number}).shock
       p.r=wave!==undefined?12+wave*29:j===0?10:9
-      p.force=wave!==undefined?1.35*(1-wave):id===3||id===4||id===8 ? .33 : id===2 ? .64 : 1
+      p.force=wave!==undefined?1.35*(1-wave):id===3||id===4||id===8||id===10||id===12||id===16||id===17||id===19||id===20 ? .33 : id===2 ? .64 : 1
       j++
     }
     this.actors.length=j

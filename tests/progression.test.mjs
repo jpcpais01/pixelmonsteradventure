@@ -1,8 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Battle, makeMon } from '../src/combat.ts'
-import { bonuses, defaultCharacter, loadCharacter, jobs, keeperStats, levelOf, perks, progressOf } from '../src/progression.ts'
+import { bonuses, defaultCharacter, loadCharacter, jobs, keeperStats, levelOf, progressOf } from '../src/progression.ts'
 
+import {tree,canLearn,loadTalents,talentBudget,nextTalent} from '../src/talents.ts'
+const core=[1,4,7,10,13]
 const thresholds = [1520, 3220, 5020]
 const total = stats => Object.values(stats).reduce((sum, n) => sum + n, 0)
 
@@ -59,7 +61,7 @@ test('every equipment point gives a stat and affects combat without changing unl
   }
 })
 
-test('all nine class perks unlock at their listed levels, persist, and stay class-exclusive', () => {
+test('class perks require purchases and level gates, and stay class-exclusive', () => {
   const changes = [
     [{ openingGuard: 2 }, { lowHealthGuard: 2 }, { retaliation: .30 }],
     [{ bolt: 1.35 }, { renewal: .08 }, { overcharge: .60 }],
@@ -74,11 +76,12 @@ test('all nine class perks unlock at their listed levels, persist, and stay clas
   for (const job of [0,1,2]) {
     const expected = { ...baseline }
     function check(xp) {
-      const b = bonuses(job, xp, 272)
+      const b = bonuses(job, xp, 272, core)
       for (const [k,v] of Object.entries(expected)) assert.equal(b[k], v)
     }
-    assert.equal(perks(job).length, 3)
-    for (const [i, perk] of perks(job).entries()) {
+    const neutral=bonuses(job,5020,272)
+    for(const [k,v] of Object.entries(baseline))assert.equal(neutral[k],v)
+    for (const [i, perk] of core.slice(2).map(id=>tree(job)[id]).entries()) {
       names.add(perk.name)
       assert.ok(perk.description.length)
       assert.equal(perk.level, levelOf(thresholds[i]))
@@ -109,7 +112,7 @@ function encounter(job, seed = .5) {
   const ally = { x: -70, y: 0, mon: makeMon(0, 6) }
   const sim = new Battle([ally], foes, () => true, e => events.push(e), 1, () => seed)
   const [partner, target, second] = sim.fighters
-  const effects = bonuses(job, 5020, 136)
+  const effects = bonuses(job, 5020, 136, core)
   sim.prepareKeeper(effects, target, false)
   return { sim, events, partner, target, second, effects }
 }
@@ -153,4 +156,99 @@ test('malformed character data cannot choose a missing sprite palette or inject 
   assert.deepEqual(loadCharacter({job:8,hair:-1,skin:9,style:1.5,name:'<>&'}),defaultCharacter())
   const hero={name:'Alva',job:2,hair:5,skin:4,style:3}
   assert.deepEqual(loadCharacter(hero),hero)
+})
+
+test('all trees enforce point budgets, class paths, levels and valid saved IDs',()=>{
+  assert.equal(talentBudget(1),1)
+  assert.equal(nextTalent(1),5)
+  assert.equal(nextTalent(60),undefined)
+  assert.equal(talentBudget(900),9)
+  for(const job of [0,1,2]){
+    assert.equal(tree(job).length,15)
+    const all=tree(job).map(t=>t.id)
+    assert.equal(loadTalents(job,99,all).length,9)
+    assert.deepEqual(loadTalents(job,99,[null,2,2,4,8,-1,'5',15,2.4]),[2])
+    assert.deepEqual(loadTalents(job,99,null),[])
+    for(const branch of [0,1,2]){
+      const chosen=[]
+      for(const node of tree(job).filter(t=>t.branch===branch)){
+        assert.equal(canLearn(job,node.level-1,chosen,node.id),false)
+        assert.equal(canLearn(job,node.level,chosen,node.id),true)
+        if(chosen.length)assert.equal(canLearn(job,node.level,[],node.id),false)
+        chosen.push(node.id)
+        assert.equal(canLearn(job,node.level,chosen,node.id),false)
+        assert.deepEqual(loadTalents(job,node.level,[...chosen].reverse()),chosen)
+        const effects=bonuses(job,5020,0,chosen)
+        assert.notDeepEqual(effects,bonuses(job,5020,0,chosen.slice(0,-1)),node.name)
+        assert.equal(total(keeperStats(job,5020,0,chosen))-total(keeperStats(job,5020,0)),20)
+      }
+    }
+  }
+})
+
+function branchBattle(job,branch,roll=.5){
+  const events=[]
+  const sim=new Battle([{x:-31,y:0,mon:makeMon(0,6)}],[{x:31,y:0,mon:makeMon(5,6)}],
+    ()=>true,e=>events.push(e),1,()=>roll)
+  const [ally,foe]=sim.fighters
+  const path=tree(job).filter(t=>t.branch===branch).map(t=>t.id)
+  sim.prepareKeeper(bonuses(job,5020,0,path),foe,false)
+  ally.cooldowns[0]=foe.cooldowns[0]=8
+  return {sim,ally,foe,events}
+}
+
+test('Siegebreaker shatters and roots on contact while Afterglow launches two timed shots',()=>{
+  const {sim,foe}=branchBattle(0,0)
+  foe.guardTime=5
+  sim.cast('bolt')
+  sim.update(.26)
+  assert.ok(foe.guardTime>4)
+  sim.update(.12)
+  assert.equal(foe.guardTime,0)
+  assert.ok(foe.rootTime>1.8)
+  const mage=branchBattle(1,0)
+  mage.sim.cast('bolt')
+  mage.sim.update(.39)
+  const first=mage.foe.mon.hp
+  assert.ok(mage.foe.markTime>2.8)
+  mage.sim.update(.3)
+  assert.ok(mage.foe.mon.hp<first)
+  assert.equal(mage.events.filter(e=>e.kind==='bolt').length,2)
+})
+
+test('Banner and Spring unlock new spell interactions on purchased paths only',()=>{
+  const {sim,ally}=branchBattle(0,2)
+  ally.mon.hp-=33
+  ally.markTime=ally.rootTime=2
+  ally.cooldowns[1]=ally.cooldowns[2]=5
+  sim.cast('heal')
+  assert.equal(ally.markTime+ally.rootTime,0)
+  sim.cast('buff')
+  assert.equal(ally.cooldowns[1]+ally.cooldowns[2],0)
+  assert.equal(ally.guardTime,2)
+  assert.equal(sim.buffTime,8)
+  const mage=branchBattle(1,2)
+  mage.ally.mon.hp-=60
+  assert.equal(mage.sim.spellCooldown('heal',12),10)
+  mage.sim.cast('heal')
+  assert.equal(mage.ally.guardTime,2)
+  mage.ally.mon.hp-=45
+  const before=mage.ally.mon.hp
+  mage.ally.cooldowns[0]=0
+  mage.sim.update(1.4)
+  assert.ok(mage.ally.mon.hp>before)
+})
+
+test('Wind turns a dodge into guard while Ambush turns a critical hit into a mark',()=>{
+  const wind=branchBattle(2,2,0)
+  wind.foe.cooldowns[0]=0
+  wind.sim.update(1.4)
+  assert.ok(wind.events.some(e=>e.kind==='dodge'))
+  assert.ok(wind.ally.guardTime>0)
+  const ambush=branchBattle(2,0,.01)
+  ambush.ally.cooldowns[0]=0
+  ambush.foe.rootTime=3
+  ambush.sim.update(1.4)
+  assert.ok(ambush.events.some(e=>e.critical))
+  assert.ok(ambush.foe.markTime>0)
 })
