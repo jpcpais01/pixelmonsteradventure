@@ -1,3 +1,4 @@
+import {formations,ringSpawn} from './formation'
 import {capacity,dailyBoss,bossNames,keepers,arenaLevel,ringCenter,eventScore,settle} from './adventure'
 import {awardGear,marketDay} from './gear'
 import {makeMon,stats,nameOf,species,type Mon,type Spawn,type Fighter} from './combat'
@@ -62,13 +63,17 @@ export function planTrial(g:Game,kind:TrialKind,id=0):Trial|undefined{
       ids=[id,...team.slice(2).map((_,i)=>(id+2+i*3)%species.length)]
       break
   }
-  const position=(i:number,size:number,side:number)=>({
-    x:ringCenter.x+side*(52+Math.abs(i-(size-1)/2)*15),
-    y:ringCenter.y+(i-(size-1)/2)*44
-  })
   // Sparring uses fresh copies. Healing and defeat cannot change field HP.
-  const allies=team.map((p,i)=>({...position(i,n,-1),mon:{...party[p],hp:stats(party[p]).hp}}))
-  const foes:Spawn[]=ids.map((s,i)=>({...position(i,ids.length,1),mon:makeMon(s,enemyLevel),boss:i?undefined:boss}))
+  const lineup=g.lineup
+  const allies=team.map(p=>({
+    ...ringSpawn(ringCenter,save.formation[lineup.indexOf(p)],-1),
+    mon:{...party[p],hp:stats(party[p]).hp}
+  }))
+  const pattern=formations[kind==='arena'?a.arenaWins%formations.length:0].cells
+  const foes:Spawn[]=ids.map((s,i)=>({
+    ...ringSpawn(ringCenter,ids.length===1?4:pattern[i],1),
+    mon:makeMon(s,enemyLevel),boss:i?undefined:boss
+  }))
   if(kind==='bond')foes[0].celestial=guardian(id,level,n)
   const {x,y,angle}=g.hero
   return {kind,id,day,team,allies,foes,home:{x,y,angle}}

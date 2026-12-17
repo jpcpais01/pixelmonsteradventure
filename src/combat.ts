@@ -343,6 +343,7 @@ export type Spawn = Point & {
   // Optional seconds from battle start to touchdown. Field actors move immediately.
   landAt?:number
   heading?:number
+  station?:{forward:number,lateral:number}
 }
 export type Fighter = Spawn & {
   maxHP: number
@@ -516,10 +517,40 @@ export class Battle {
     for (const u of this.units) if (!u.side) u.nextThink = 0
   }
 
+  private heading:number
+  private facingX=1
+  private facingY=0
+  private readonly ranks=[0,1].map(()=>({count:0,x:0,y:0,forward:0,lateral:0}))
+
+  // Rebuild a moving frame from living members once per simulation tick.
+  // Removing the mean station keeps asymmetric teams from drifting sideways.
+  private regroup(){
+    const [a,b]=this.ranks
+    for(const r of this.ranks)r.count=r.x=r.y=r.forward=r.lateral=0
+    for(const u of this.units){
+      if(!u.mon.hp||!u.station)continue
+      const r=this.ranks[u.side]
+      r.count++;r.x+=u.x;r.y+=u.y
+      r.forward+=u.station.forward;r.lateral+=u.station.lateral
+    }
+    for(const r of this.ranks)if(r.count){
+      r.x/=r.count;r.y/=r.count
+      r.forward/=r.count;r.lateral/=r.count
+    }
+    // Hold the opening axis during deployment and close intermingled
+    // combat. A lone flanker crossing the line shouldn't flip both teams.
+    if(this.elapsed>1.3&&a.count&&b.count&&dist(a,b)>82*this.scale){
+      const turn=bearing(a,b)-this.heading
+      this.heading+=Math.max(-.72,Math.min(.72,Math.atan2(Math.sin(turn),Math.cos(turn))))*STEP
+    }
+    this.facingX=Math.cos(this.heading);this.facingY=Math.sin(this.heading)
+  }
+
   constructor(
     allies: Spawn[], enemies: Spawn[], walkable: Walkable,
-    onEvent: (e: CombatEvent) => void = () => {}, scale = 1, random: () => number = Math.random,
+    onEvent: (e: CombatEvent) => void = () => {}, scale = 1, random: () => number = Math.random, heading=0,
   ) {
+    this.heading=heading
     this.scale = scale
     this.emit = onEvent
     this.random = random
@@ -603,6 +634,7 @@ export class Battle {
       }
       this.resolve()
       if (this.result) return
+      this.regroup()
       for (const u of this.units) {
         u.previousX = u.x
         u.previousY = u.y
@@ -957,6 +989,24 @@ export class Battle {
       const lateral = u.flank * species[id].strafe * (waypoint ? 0 : d > reach * 1.4 ? .4 : 1)
       vx = Math.cos(a) * forward - Math.sin(a) * lateral
       vy = Math.sin(a) * forward + Math.cos(a) * lateral
+      // Bias free movement, never a committed attack or a terrain detour.
+      // Lateral spacing matters more than depth while closing into reach.
+      const rank=this.ranks[u.side]
+      if(u.station&&rank.count>1&&!waypoint){
+        const sign=u.side?-1:1
+        const dx=(rank.x-u.x)/scale,dy=(rank.y-u.y)/scale
+        const depth=dx*this.facingX+dy*this.facingY+sign*(u.station.forward-rank.forward)*56
+        const width=dy*this.facingX-dx*this.facingY+sign*(u.station.lateral-rank.lateral)*70
+        const length=Math.hypot(depth,width)
+        if(length>12){
+          const strength=Math.min(.52,(length-12)/90)/length
+          const push=depth*strength*(d>reach?.33:.78),slide=width*strength
+          const x=push*this.facingX-slide*this.facingY,y=push*this.facingY+slide*this.facingX
+          if(this.open(u.x+x*24*scale,u.y+y*24*scale)){
+            vx+=x;vy+=y
+          }
+        }
+      }
       // Circle back into the fray instead of kiting against the map edge.
       if (!waypoint && d < reach * 1.5) {
         const ax = (this.home.x - u.x) / scale

@@ -29,11 +29,6 @@
 .seeds i{width:32px}
 #overlay .journey p{font-size:14px;line-height:1.42}
 #overlay .journey .primary{padding:9px 24px}
-#overlay .teamLayout .wideTeam{grid-template-columns:repeat(var(--slots),minmax(0,1fr));gap:3px}
-.wideTeam .teamSlot>span{padding-inline:1px;min-width:0}
-.wideTeam .teamSlot strong{font-size:clamp(13px,2.2cqw,19px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#overlay .teamControls:has(.actions button:nth-child(4)) .actions{flex-wrap:wrap;gap:4px}
-#overlay .teamControls:has(.actions button:nth-child(4)) button{flex:auto;min-height:34px;font-size:14px}
 .techniques>div{position:relative;padding-left:44px!important}
 .techniques i{position:absolute;left:0;top:50%;transform:translateY(-50%);width:38px;aspect-ratio:1;border:1px solid #afa06c6e;border-radius:6px;background:#071527}
 .techniques i canvas{image-rendering:pixelated}
@@ -63,8 +58,6 @@
  .journeyRow span,.standings span,.standings small{font-size:12px;white-space:normal}
  .board span{grid-template-columns:32px 1fr 40px 58px}
  #overlay .journeyRow button{min-width:60px;font-size:12px;padding:5px}
- .wideTeam .teamSlot small{letter-spacing:0;font-size:9px}
- .wideTeam .teamSlot strong{font-size:13px}
 }
 @container game (max-width:685px){.journey nav i{display:none}}
 @container game (max-width:540px){

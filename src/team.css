@@ -1,87 +1,110 @@
-/* The battle lineup stays visible while browsing the collection. */
-#overlay[data-pane=party] .panel{width:min(738px,100%);--team-gap:16px}
-.teamLayout .scenic{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));height:clamp(170px,28cqh,228px);padding:0 10px 12px;gap:8px}
-.teamLayout .scenic:before{background:linear-gradient(180deg,#07132417 0%,#05182512 39%,#041724ec 78%)}
-.teamLayout .scenic>canvas:first-child{object-position:center 67%}
-#overlay .teamLayout .teamSlot,#overlay .teamLayout .vacancy{height:100%;min-height:0;min-width:0;display:flex;flex-direction:column;justify-content:end;align-items:center;padding:0;gap:0;border:0;background:none;box-shadow:none}
-.teamSlot [data-actor]{height:calc(100% - 65px);width:100%;object-fit:contain;object-position:bottom;filter:drop-shadow(0 3px 4px #00111aa6)}
-.teamSlot>span{display:grid;width:min(100%,160px);gap:3px;padding:5px 12px 8px;text-shadow:0 1px 3px #010811}
-.teamSlot small,.vacancy small{font-size:11px;letter-spacing:1.9px;text-transform:uppercase;color:#b1e0db}
-.teamSlot.captain small{color:var(--gold)}
-.teamSlot.captain small:before{content:'✦ ';color:#ffe7a7}
-.teamSlot[aria-pressed=true]>span{background:linear-gradient(transparent,#facc7821);box-shadow:0 2px var(--gold);color:var(--gold)}
-.teamSlot[aria-pressed=true] [data-actor]{filter:drop-shadow(0 0 6px #ffcf7bab)}
-.teamSlot strong{font-size:21px}
-.teamSlot .meter{height:5px;width:78%;margin:auto}
-#overlay .teamLayout .vacancy{gap:9px;padding-bottom:24px}
-.vacancy span{display:grid;place-items:center;width:53px;aspect-ratio:1;border:1px dashed #ffe2a6ad;border-radius:50%;background:#0b2936be;font:600 36px/1 var(--font);color:var(--gold)}
-.vacancy small{color:var(--paper);text-shadow:0 2px 3px #000}
-.teamPicker .loadoutTitle{margin:var(--team-gap) 0 10px}
-.teamChoices{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
-#overlay .teamChoices button{position:relative;min-width:0;min-height:0;flex:0 1 min(calc((100% - 57px)/8),72px);aspect-ratio:1;display:grid;place-items:center;padding:2px;border-radius:7px;background:var(--card);border:1px solid transparent}
+/* Tactics board. Keep the roster and the formation in view together. */
+#overlay[data-pane=party] .panel{
+  width:min(940px,100%);--board:clamp(242px,43cqh,385px);--space:16px;
+  padding:22px 26px;--portrait:59px
+}
+#overlay[data-pane=party] .fieldTitle{margin:0 0 var(--space);min-height:40px}
+.tactics{position:absolute;right:72px;top:21px;display:flex;gap:6px}
+#overlay .tactics button{font-size:15px;min-height:38px;padding:5px 13px;color:var(--mist)}
+#overlay .tactics [aria-pressed=true]{color:var(--gold);border-color:#e3ba73a8;background:#ffca631a}
+.tactics span{display:grid;grid-template-columns:repeat(3,4px);gap:2px}
+.tactics i{background:currentColor;opacity:.2;height:4px;border-radius:1px}
+.tactics .dot{opacity:1}
+.teamLayout{display:grid;grid-template-columns:minmax(0,1.52fr) minmax(0,1fr);gap:22px}
+.ranks{display:grid;grid-template-columns:repeat(3,1fr);font-size:12px;letter-spacing:1.75px;text-transform:uppercase;line-height:28px;color:var(--mist)}
+.ranks span:last-child{color:var(--gold)}
+.teamLayout .deployment{
+  display:grid;grid-template:repeat(3,minmax(0,1fr))/repeat(3,minmax(0,1fr));
+  height:var(--board);gap:5px;padding:7px;border-radius:9px
+}
+.deployment:before{background:linear-gradient(180deg,#0b213447,#0515249e);box-shadow:inset 0 0 40px #020f1bba}
+.deployment>canvas:first-child{object-position:center 70%}
+#overlay .deployment button{
+  position:relative;height:100%;min-height:0;min-width:0;padding:0;display:grid;place-items:center;
+  gap:0;background:#05152447;border:1px solid #e3f7ed42;border-radius:5px
+}
+#overlay .deployment .vacancy{border-style:dashed}
+.vacancy span{color:#f4f6ead1;font:600 26px/1 var(--font);text-shadow:0 2px 6px #000}
+#overlay .deployment .teamSlot{background:linear-gradient(#04203626,#0c212dbb)}
+#overlay .deployment button[aria-pressed=true]{
+  background:radial-gradient(ellipse at 50% 70%,#ffc5675c,#ffb54117 80%),#05142161;
+  border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold),inset 0 0 16px #fbc16852
+}
+#overlay .deployment button:enabled:hover{border-color:var(--gold);background-color:#feca612e}
+.teamSlot [data-actor]{position:absolute;width:100%;height:calc(100% - 17px);object-fit:contain;top:-3px;filter:drop-shadow(0 3px 4px #00111aa6)}
+.teamSlot b{position:absolute;top:4px;left:8px;color:var(--gold);text-shadow:0 1px 5px #071620}
+.teamSlot strong{position:absolute;bottom:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 18px/1 var(--font);color:var(--paper);text-shadow:0 1px 3px #010811}
+.teamSlot .meter{position:absolute;bottom:5px;height:5px;width:52%}
+.teamHint{color:var(--mist);font-size:14px;line-height:1.3;margin-top:10px}
+.teamPicker{min-width:0}
+#overlay .teamPicker .loadoutTitle{margin:0 0 9px;min-height:28px;font-size:22px;gap:8px}
+.teamChoices{
+  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;
+  max-height:var(--board);overflow-y:auto;scrollbar-width:thin;padding:3px;overscroll-behavior:contain
+}
+#overlay .teamChoices button{
+  position:relative;min-width:0;min-height:0;width:100%;max-height:var(--portrait);aspect-ratio:1;
+  padding:2px;border-radius:7px;background:var(--card);border:1px solid var(--line)
+}
 .teamChoices i{display:block;width:100%;height:100%}
 .teamChoices canvas{display:block;image-rendering:pixelated}
-#overlay .teamChoices .onTeam{background:#72d3bf18;border-color:#79d3b944}
-.teamChoices b{position:absolute;bottom:-2px;right:-2px;border-radius:50%;display:grid;place-items:center;width:19px;height:19px;background:#83e3c2;color:#123238;font:900 13px/1 'Nunito Sans',sans-serif;box-shadow:0 0 0 2px #0e282c}
+#overlay .teamChoices .onTeam{background:#72d3bf18;border-color:#79d3b970}
+.teamChoices b{position:absolute;bottom:-2px;right:-2px;border-radius:50%;display:grid;place-items:center;width:18px;height:18px;background:#83e3c2;color:#123238;font:900 13px/1 'Nunito Sans',sans-serif;box-shadow:0 0 0 2px #0e282c}
 .teamChoices button:first-child b{background:var(--gold)}
 #overlay .teamChoices button[aria-pressed=true]{border-color:#ffe8b1;box-shadow:0 0 0 1px #e3b9767d;background:#264847}
-.teamPicker p{color:var(--mist);font-size:14px;margin:12px auto 0}
-.teamControls{display:flex;gap:10px;justify-content:space-between;align-items:center;border-top:1px solid var(--line);margin-top:var(--team-gap);padding-top:var(--team-gap)}
-.teamControls .actions{margin:0;gap:8px;flex:auto;max-width:65%}
-.teamControls .actions button:not(.close){padding-inline:7px}
+.fainted canvas{opacity:.55;filter:grayscale(.85)}
+#overlay .teamPicker p{color:var(--mist);font-size:14px;margin:12px auto 0;text-align:left}
+.teamControls{display:flex;gap:10px;justify-content:space-between;align-items:center;border-top:1px solid var(--line);margin-top:var(--space);padding-top:var(--space)}
+#overlay .teamControls .actions{margin:0;gap:8px;flex:auto;max-width:60%}
+#overlay .teamControls .actions button{padding-inline:7px}
 .teamSelection{display:flex;align-items:center;text-align:left;gap:10px}
 .teamSelection strong,.teamSelection small{display:block}
-.teamSelection small{margin-top:3px}
+.teamSelection strong{font:600 24px/1.1 var(--font)}
+.teamSelection em{color:var(--jade);font:700 12px 'Nunito Sans',sans-serif;margin-left:10px}
+.teamSelection small{margin-top:3px;color:var(--mist)}
 .teamSelection i{width:38px;aspect-ratio:1}
-@container game (orientation:landscape) and (max-height:590px){
-  #overlay[data-pane=party] .panel{--team-gap:10px;width:min(804px,100%);padding:14px 20px}
-  #overlay[data-pane=party] h2{margin-bottom:10px;font-size:26px}
-  .teamLayout{display:grid;grid-template-columns:1.62fr 1fr;gap:16px}
-  .teamLayout .scenic{height:clamp(164px,50cqh,232px);padding:0 6px 8px;gap:5px}
-  .teamSlot>span{padding:4px 7px 6px}
-  .teamSlot strong{font-size:18px}
-  .teamSlot small,.vacancy small{letter-spacing:1px;font-size:10px}
-  .teamSlot [data-actor]{height:calc(100% - 55px)}
-  .teamPicker{display:flex;flex-direction:column;justify-content:center}
-  .teamPicker .loadoutTitle{margin:0 0 10px;font-size:18px;gap:6px}
-  .teamPicker p{font-size:13px;margin:10px auto 0;line-height:1.35}
-  #overlay .teamChoices button{flex-basis:min(calc((100% - 33px)/5),59px)}
-  .teamChoices b{font-size:11px;width:15px;height:15px}
-  .teamSelection strong{font-size:21px}
-  .teamSelection small{font-size:12px}
-  .teamControls .actions button:not(.close){font-size:15px}
-}
-@container game (max-width:660px) and (orientation:landscape){
-  .teamLayout{gap:10px;grid-template-columns:1.5fr 1fr}
-  .teamPicker .loadoutTitle{font-size:16px}
+@container game (max-height:590px) or (max-width:780px){
+  #overlay[data-pane=party] .panel{--space:7px;--board:clamp(123px,calc(92cqh - 123px),309px);width:min(812px,100%);padding:10px 16px;--portrait:45px}
+  #overlay[data-pane=party] .fieldTitle{min-height:32px;font-size:22px;gap:6px}
+  .tactics{top:9px;right:60px;gap:4px}
+  #overlay .tactics button{font-size:13px;min-height:34px;padding:3px 9px;gap:5px}
+  .tactics span{grid-template-columns:repeat(3,3px);gap:1px}
+  .tactics i{height:3px}
+  .teamLayout{gap:14px}
+  .ranks{font-size:10px;line-height:19px;letter-spacing:1px}
+  .teamLayout .deployment{padding:4px;gap:3px}
+  .teamSlot [data-actor]{height:calc(100% - 10px);top:-4px}
+  .teamSlot b{font-size:12px;left:4px;top:1px}
+  .teamSlot strong{bottom:5px;font-size:14px}
+  .teamSlot .meter{bottom:2px;height:3px;padding:0}
+  .teamHint{font-size:12px;margin-top:4px}
+  #overlay .teamPicker .loadoutTitle{min-height:19px;font-size:17px;margin-bottom:3px;gap:4px}
   .teamPicker .loadoutTitle span{font-size:12px}
-  .teamSlot strong{font-size:16px}
-  .teamSelection i{width:27px}
+  .teamChoices{gap:5px}
+  .teamChoices b{font-size:10px;width:13px;height:13px}
+  #overlay .teamPicker p{font-size:12px;margin:7px auto 0;line-height:1.25}
   .teamSelection{gap:6px}
+  .teamSelection i{width:27px}
   .teamSelection strong{font-size:18px}
-  .teamControls .actions button:not(.close){font-size:14px;padding-inline:3px}
+  .teamSelection small{font-size:12px;margin-top:0}
+  .teamSelection em{font-size:10px;margin-left:5px}
+  #overlay .teamControls .actions{gap:5px}
+  #overlay .teamControls .actions button{font-size:14px;min-height:36px;padding:4px}
 }
-@container game (max-width:580px) and (orientation:portrait){
-  #overlay[data-pane=party] .panel{--team-gap:8px}
-  .teamLayout .scenic{height:150px;padding:0 4px 8px;gap:3px}
-  .teamSlot>span{padding:4px}
-  .teamSlot strong{font-size:16px}
-  .teamSlot small,.vacancy small{letter-spacing:0;font-size:10px}
-  #overlay .teamChoices button{flex-basis:calc((100% - 33px)/5)}
+@container game (max-height:365px){
+  .teamSlot [data-actor]{top:-6%;left:-3%;width:48%;height:111%}
+  .teamSlot strong{bottom:40%;left:40%;width:59%;font-size:12px}
+  .teamSlot .meter{bottom:23%;width:41%;left:49%}
+  .teamSlot b{top:-3px;left:2px;font-size:10px}
+}
+@container game (max-width:560px){
+  .tactics{position:static;justify-content:center;margin:0 auto 6px}
+  .teamLayout{grid-template-columns:100%;gap:8px}
+  .teamChoices{grid-template-columns:repeat(6,minmax(0,1fr));max-height:145px}
   .teamControls{flex-direction:column}
-  .teamControls .actions{width:100%;max-width:100%}
+  #overlay .teamControls .actions{width:100%;max-width:100%}
 }
 
-#overlay[data-pane=party] .teamControls .actions:has(.swapTarget){flex-wrap:nowrap;gap:6px;justify-content:end}
-#overlay[data-pane=party] .teamControls .actions .swapTarget{padding:2px;flex:0 1 48px;min-height:0;aspect-ratio:1}
-#overlay[data-pane=party] .teamControls .actions [data-do=cancelSwap]{flex:0 1 112px;min-width:62px}
-@container game (orientation:landscape) and (max-height:590px){
- #overlay .teamChoices:has(button:nth-child(10)) button{flex-basis:min(calc((100% - 41px)/6),54px)}
-}
-@container game (orientation:portrait) and (max-width:580px){
- .teamChoices{gap:5px}
- #overlay .teamChoices button{flex-basis:min(calc((100% - 31px)/7),52px)}
-}
 .t9{color:#ffcb78}.t10{color:#f9ade2}
 .mountPicker{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px}
 .mountPicker b{font:600 17px var(--font);color:var(--paper);margin-right:4px}

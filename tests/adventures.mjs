@@ -44,6 +44,7 @@ try{
     }
     const finish=()=>{
       const f=g.fight
+      onBoard()
       check(f&&!f.linkTarget&&!g.keeper.spells.includes('link'),'link in ring')
       const before=JSON.parse(localStorage[saveKey])
       for(let i=0;i<90;i++)g.update(1/60)
@@ -55,6 +56,18 @@ try{
     }
     g.startTrial('arena');check(!g.fight,'level gate')
     const results=[]
+    g.setFormation(2)
+    g.placeMember(1,4)
+    const cells=[3,4,8,0,6]
+    const {ringCenter}=await import('/src/adventure.ts')
+    const onBoard=()=>{
+      const fighters=g.fight.fighters
+      check(fighters.every(f=>f.station&&g.world.walkable(f.x,f.y)),'obstructed trial formation')
+      for(const [i,f] of fighters.filter(f=>!f.side).entries()){
+        check(f.station.forward===cells[i]%3-1&&f.station.lateral===Math.floor(cells[i]/3)-1,'lost trial formation')
+        check(f.x<ringCenter.x&&Math.sign(f.y-ringCenter.y)===f.station.lateral,'trial deployment')
+      }
+    }
     for(const [xp,n] of [[420,3],[1200,4],[3400,5]]){
       g.save.xp=xp
       if(n>3)g.setSupport(n-1)

@@ -56,10 +56,43 @@ try{
   })
   console.log(result)
   assert.deepEqual(result.bad,[])
-  assert.equal(result.sites,166+10+4+5) // wild homes, compasses, lodges, arena and keepers
+  assert.equal(result.sites,116+10+4+5) // wild homes, compasses, lodges, arena and keepers
   assert.ok(result.times.every(t=>t>28&&t<55))
   assert.equal(result.coins,660)
   assert.equal(result.survey,1023)
   assert.equal(result.habitats,8)
   assert.ok(result.blends>12000)
+
+  // Exercise different approach angles on actual terrain, including narrow
+  // passes. A deployed support should never land inside another combatant.
+  const placements=await page.evaluate(async()=>{
+    const {Game}=await import('/src/game.ts')
+    const {nearby}=await import('/src/navigation.ts')
+    const {makeMon}=await import('/src/combat.ts')
+    const {formations}=await import('/src/formation.ts')
+    localStorage.clear()
+    const g=new Game()
+    Object.assign(g.save,{created:true,xp:3400,party:[0,1,2,3,4].map(i=>makeMon(i,20)),support:[1,2,3,4]})
+    let count=0
+    for(const {name,cells} of formations)for(const w of g.wild){
+      const t=w.group*2.39
+      Object.assign(g.hero,nearby(g.world,{x:w.x-80*Math.cos(t),y:w.y-80*Math.sin(t)}))
+      Object.assign(g.pet,nearby(g.world,{x:g.hero.x-42*Math.cos(t),y:g.hero.y-42*Math.sin(t)}))
+      g.save.formation=cells
+      g.startBattle(w)
+      const fighters=g.fight.fighters
+      for(const f of fighters){
+        if(f.field){
+          if(f.x!==f.field.x||f.y!==f.field.y)throw Error('Field actor jumped')
+        }else if(!f.side){
+          if(!g.world.walkable(f.x,f.y)||fighters.some(a=>a!==f&&Math.hypot(f.x-a.x,f.y-a.y)<26))
+            throw Error(name+' blocked drop at group '+w.group)
+          count++
+        }
+      }
+      g.effects=[];g.fight=null
+    }
+    return count
+  })
+  assert.equal(placements,116*3*4)
 }finally{await browser.close()}

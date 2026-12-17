@@ -69,7 +69,7 @@ try{
   console.log(result)
   assert.ok(result.crossing.contacts>50)
   assert.equal(result.crossing.inversions+result.crossing.reversals,0)
-  assert.equal(result.spawns,166)
+  assert.equal(result.spawns,116)
   assert.equal(result.packs,90)
   assert.equal(result.species,22)
   assert.equal(result.largest,3)

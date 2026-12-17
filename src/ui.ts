@@ -1,3 +1,4 @@
+import {formations} from './formation'
 import {gatePanel} from './gatePanel'
 import {CollectionMenu,mountPreview} from './collection'
 import {petIcon} from './pets'
@@ -104,40 +105,52 @@ function mountPicker(g:Game){
   }).join('')
   return `<div class="mountPicker" role="group" aria-label="Travel mount"><b>Travel mount</b>${options}</div>`
 }
-function teamPanel(g:Game,scene:number,swap:boolean){
-  const lineup=g.lineup,party=g.party,who=g.detail,m=party[who]
+function teamPanel(g:Game,scene:number,placing:boolean){
+  const lineup=g.lineup,party=g.party,who=g.detail,m=party[who],cells=g.save.formation
   const active=lineup.includes(who),full=lineup.length===g.teamSize
-  const stage=(g.teamSize===3?[1,0,2]:g.teamSize===4?[1,0,2,3]:[3,1,0,2,4]).map(slot=>{
-    const i=lineup[slot],unit=party[i]
-    if(!unit)return `<button class="vacancy" data-do="fill${slot}" aria-label="Choose a support"><span>+</span><small>Support</small></button>`
+  const presets=formations.map(({name,cells:pattern},index)=>{
+    const dots=Array.from({length:9},(_,i)=>`<i class="${pattern.slice(0,g.teamSize).includes(i)?'dot':''}"></i>`).join('')
+    const chosen=pattern.every((cell,slot)=>cells[slot]===cell)
+    return `<button data-do="preset${index}" aria-pressed="${chosen}"><span aria-hidden="true">${dots}</span>${name}</button>`
+  }).join('')
+  const ranks=['Rear','Middle','Front']
+  const stage=Array.from({length:9},(_,cell)=>{
+    const slot=cells.indexOf(cell),i=lineup[slot],unit=party[i]
+    const location=ranks[cell%3]+' · '+['upper','centre','lower'][Math.floor(cell/3)]
+    const action=`data-do="cell${cell}"`
+    if(!unit)return `<button class="vacancy" ${action} aria-label="Move to ${location}" ${!active&&full?'disabled':''}><span>+</span></button>`
     const name=nameOf(unit),role=slot?'Support':'Leader'
-    return `<button data-do="slot${slot}" class="teamSlot ${slot?'':'captain'}" aria-label="${role} · ${name}" aria-pressed="${i===who}">
-      ${actor(unit)}<span><small>${role}</small><strong>${name}</strong>${meter(unit.hp,stats(unit).hp,'hp')}</span>
+    return `<button ${action} class="teamSlot ${!unit.hp?'fainted':''}" aria-label="${role} · ${name} · ${location}" aria-pressed="${i===who}">
+      ${actor(unit)}${slot?'':'<b>★</b>'}<strong>${name}</strong>${meter(unit.hp,stats(unit).hp,'hp')}
     </button>`
   }).join('')
   const choices=party.map((unit,i)=>{
     const slot=lineup.indexOf(i),role=slot<0?'Reserve':slot===0?'Leader':'Support'
     return `<button data-do="detail${i}" aria-label="${nameOf(unit)} · ${role}" title="${nameOf(unit)} · ${role}"
-      aria-pressed="${i===who}" class="${slot>=0?'onTeam':''}">
+      aria-pressed="${i===who}" class="${slot>=0?'onTeam':''} ${unit.hp?'':'fainted'}">
       ${face(unit)}${slot>=0?`<b>${slot?'✓':'★'}</b>`:''}</button>`
   }).join('')
-  const buttons=swap?
-    btn('cancelSwap','Cancel')+lineup.slice(1).map((idx,n)=>
-      `<button class="swapTarget" title="Swap out ${nameOf(party[idx])}" data-do="swap${n}">${face(party[idx])}</button>`).join(''):
-    btn('companion','Details')+(who===0?btn('enhance','Enhance')+btn('close','Done','primary'):
-      btn('lead','Set leader','',!m.hp)+btn(active?'remove':full?'swap':'add',
-        active?'Remove':full?'Swap in':'Add to team',active?'':'primary',!active&&!m.hp))
-  return `<div class="teamLayout">
-    <div class="scenic ${g.teamSize>3?'wideTeam':''}" style="--slots:${g.teamSize}" data-land="${scene}">${stage}</div>
-    <div class="teamPicker">
-      ${rowTitle('Companions',lineup.length+' / '+g.teamSize+' active')}
-      <div class="teamChoices">${choices}</div>
-      ${party.length>g.teamSize?'':`<p>${party.length===1?'Visit the Star Gate to recruit your first support.':'Your team joins battles automatically.'}</p>`}
-    </div>
+  const buttons=btn('companion','Details')+(who===0?btn('enhance','Enhance')+btn('close','Done','primary'):
+      btn('lead','Set leader','',!m.hp)+btn(active?'remove':full?'cancelPlace':'add',
+        active?'Remove':full?'Cancel':'Add to team',active||full?'':'primary',!active&&!m.hp))
+  const hint=!active?(full?'Tap a support to replace it.':'Tap an open position to deploy.')
+    :placing?'Tap a position to move or swap.':'Select a creature, then tap a position.'
+  return `<div class="tactics" role="group" aria-label="Formations">${presets}</div>
+    <div class="teamLayout">
+      <div class="teamBoard">
+        <div class="ranks">${ranks.map((rank,i)=>`<span>${rank}${i===2?' →':''}</span>`).join('')}</div>
+        <div class="scenic deployment" data-land="${scene}">${stage}</div>
+        <div class="teamHint" aria-live="polite">${hint}</div>
+      </div>
+      <div class="teamPicker">
+        ${rowTitle('Companions',lineup.length+' / '+g.teamSize+' active')}
+        <div class="teamChoices">${choices}</div>
+        ${party.length>g.teamSize?'':`<p>${party.length===1?'Recruit companions at the Star Gate.':'Your team joins battles automatically.'}</p>`}
+      </div>
     </div><div class="teamControls">
       <div class="teamSelection" aria-live="polite">${pic('type'+m.id)}<div>
-        <strong>${swap?'Swap out':nameOf(m)}</strong>
-        <small>${swap?'For '+nameOf(m):'Lv. '+m.level+' · '+m.hp+' / '+stats(m).hp+' HP'}</small>
+        <strong>${nameOf(m)}<em>${who===0?'Leader':active?'Support':'Reserve'}</em></strong>
+        <small>Lv. ${m.level} · ${m.hp} / ${stats(m).hp} HP</small>
       </div></div>${actions(buttons)}
     </div>`
 }
@@ -314,7 +327,7 @@ export class UI{
   private appUpdates=new AppUpdates()
   private chapter?:number
   private note=0
-  private swapping=false
+  private placing=false
   private albumPage=0
   private talents=new TalentMenu()
   private collection=new CollectionMenu()
@@ -368,7 +381,7 @@ export class UI{
   draw(){
     const g=this.g
     const previous=this.modal.dataset.pane
-    if(g.pane!=='party')this.swapping=false
+    if(g.pane!=='party')this.placing=false
     if(g.pane!==previous)this.albumPage=0
     if((g.pane==='enhance'||g.pane==='retinue')&&g.pane!==previous)this.collection.open(g)
     if(g.pane==='profile'&&previous!=='profile')this.talents.open(g)
@@ -390,7 +403,7 @@ export class UI{
         return
       }
       const stripOffset=previous===g.pane?this.modal.querySelector('.albumStrip')?.scrollLeft:undefined
-      const offers=this.modal.querySelector('.petOffers,.donors')?.scrollTop
+      const offers=this.modal.querySelector('.petOffers,.donors,.teamChoices')?.scrollTop
       const scroll=previous===g.pane?this.modal.firstElementChild?.scrollTop:0
       this.modal.innerHTML=g.pane==='coast'?coastPanel(g):['archive','quests','chapter'].includes(g.pane)?
         questPanel(g,g.pane==='archive',g.pane==='chapter'?this.chapter:undefined):this.panel()
@@ -411,7 +424,7 @@ export class UI{
             strip.scrollLeft=x+(selected.offsetWidth-strip.clientWidth)/2
         }
       }
-      const pets=this.modal.querySelector('.petOffers,.donors')
+      const pets=this.modal.querySelector('.petOffers,.donors,.teamChoices')
       if(pets&&offers)pets.scrollTop=offers
       if(scroll)this.modal.firstElementChild!.scrollTop=scroll
       if(g.pane==='map')this.map()
@@ -576,7 +589,7 @@ export class UI{
         break
       case 'party':
         heading='Battle team'
-        body=teamPanel(g,here,this.swapping)
+        body=teamPanel(g,here,this.placing)
         break
       case 'journal':case 'companion':
         heading=g.pane==='journal'?'Creature album':'Companions'
@@ -617,7 +630,6 @@ export class UI{
     if(this.g.pane==='enhance')return this.g.paneTo('companion')
     if(this.g.pane==='retinue')return this.g.paneTo('bag')
     if(this.g.pane==='companion')return this.g.paneTo('party')
-    if(this.swapping){this.swapping=false;return this.draw()}
     this.g.sound.play('tap')
     this.g.paneTo()
   }
@@ -688,21 +700,19 @@ export class UI{
     if(action==='backTeam')return g.paneTo('party')
     if(g.pane==='party'){
       if(action==='companion')return g.paneTo('companion')
-      if(action==='swap'||action==='cancelSwap'){
-        this.swapping=action==='swap'
-        return this.draw()
+      if(/^cell[0-8]$/.test(action)){
+        const member=g.lineup[s.formation.indexOf(i)]
+        if(member!==undefined&&!this.placing&&g.lineup.includes(g.detail)){
+          this.placing=true;g.detail=member
+          return this.draw()
+        }
+        this.placing=false
+        return g.placeMember(g.detail,i)
       }
-      this.swapping=false
-      if(action.startsWith('fill')){
-        const reserve=g.party.findIndex((m,index)=>m.hp>0&&!g.lineup.includes(index))
-        if(reserve<0)return g.notify(g.party.length===g.lineup.length?'Recruit a companion at the Star Gate first':'Restore a companion with a potion first')
-        if(!g.lineup.includes(g.detail))return g.setSupport(g.detail)
-        g.detail=reserve
-        return this.draw()
-      }
+      this.placing=action.startsWith('detail')
+      if(/^preset[0-2]$/.test(action))return g.setFormation(i)
+      if(action==='cancelPlace'){g.detail=0;return this.draw()}
       if(action==='add'||action==='remove')return g.setSupport(g.detail)
-      if(/^swap[0-3]$/.test(action))return g.setSupport(g.detail,i)
-      if(action.startsWith('slot')){g.detail=g.lineup[i];return this.draw()}
     }
     if(action==='lead')return g.lead(g.detail)
     if(action==='potion')return g.usePotion(g.detail)

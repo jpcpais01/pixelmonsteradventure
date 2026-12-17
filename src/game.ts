@@ -1,3 +1,4 @@
+import {formations,loadFormation,moveSlot,station} from './formation'
 import {pets,updatePet} from './pets'
 import {loadAuras,auraStats,rarityOf,type AuraState} from './auras'
 import {stable,legacyMounts,mountStats,type Mount} from './mounts'
@@ -44,9 +45,9 @@ const habitats=[
   [5,-338,374,2,0],[6,-66,475,2,2,1],[8,27,1100,3,3],
   [9,516,205,2,1],[11,617,-183,2,1],[12,783,227,3,4],
   [13,474,436,3,2,5],[14,630,996,4,1,3,2],
-  [15,-579,173,2,0,5],[16,-827,168,3,4],[17,-1780,741,3,3,4,0],
-  [18,-532,487,3,1,5],[20,-660,-210,3,5,4],[22,-104,-455,3,4,3],
-  [23,124,-357,3,5],[25,-1810,-846,4,0,5],[26,579,-398,4,4,5,3],[27,485,-1086,5,4,5,1],
+  [15,-579,173,2,0],[16,-827,168,3,4],[17,-1780,741,3,3,4,0],
+  [18,-532,487,3,1,5],[20,-660,-210,3,5],[22,-104,-455,3,4],
+  [23,124,-357,3,5],[25,-1810,-846,4,0,5],[26,579,-398,4,4,5],[27,485,-1086,5,4,5,1],
   ...coastPacks,...outlyingPacks,...ashPacks
 ]
 export type Wild=Roamer&{mon:Mon,group:number,away:number}
@@ -54,7 +55,7 @@ type Save={
   vitality:number,adventure:Adventure,
   survey:number,lights:number,created:boolean,character:Character,xp:number,talents:number[],gear:Gear,quests:QuestState,spells:Spell[],
   xpBank:number,auras:AuraState,stable:number[],pets:number[],petId:number,
-  slowBattle?:boolean,mountId?:number,support:number[],party:Mon[],pos:Point,coins:number,potions:number,wins:number,music:boolean,ambience:boolean,sfx:boolean,time:number,close:boolean,low:boolean,loot:number[],defeated:number[]}
+  slowBattle?:boolean,mountId?:number,formation:number[],support:number[],party:Mon[],pos:Point,coins:number,potions:number,wins:number,music:boolean,ambience:boolean,sfx:boolean,time:number,close:boolean,low:boolean,loot:number[],defeated:number[]}
 export type Effect={kind:string,caster?:Point,victim?:Fighter,scale?:number,targetScale?:number,source:Point,target:Point,age:number,life:number,id:number,label?:string,special?:boolean,move?:0|1|2}
 export {saveKey}
 export class Game{
@@ -69,7 +70,7 @@ export class Game{
     vitality:2,adventure:loadAdventure(),
     survey:0,lights:0,created:false,character:defaultCharacter(),xp:0,talents:[],gear:newGear(),quests:newQuests(),spells:loadSpells(null),
     xpBank:0,auras:loadAuras(),stable:[],pets:[0],petId:0,
-    support:[],party:[],pos:{x:0,y:0},coins:60,potions:3,wins:0,music:true,ambience:true,sfx:true,time:0,close:false,low:false,loot:[],defeated:[]}
+    formation:loadFormation(),support:[],party:[],pos:{x:0,y:0},coins:60,potions:3,wins:0,music:true,ambience:true,sfx:true,time:0,close:false,low:false,loot:[],defeated:[]}
   keys=new Set<string>()
   path:Point[]=[]
   stick={x:0,y:0}
@@ -111,6 +112,7 @@ export class Game{
           xpBank:Number.isSafeInteger(data.xpBank)&&data.xpBank>0?data.xpBank:0,
           stable:legacyMounts(data),
           pets:[0,...[1,2].filter(id=>Array.isArray(data.pets)&&data.pets.includes(id))],
+          formation:loadFormation(data.formation),
           support:Array.isArray(data.support)?data.support:[],
           xp:Number.isSafeInteger(data.xp)&&data.xp>=0?data.xp:(data.wins??0)*100,spells:loadSpells(data.spells),
           gear:loadGear(data.gear),quests:loadQuests(data.quests)}
@@ -373,13 +375,39 @@ export class Game{
     if(this.starter)return []
     return [0,...this.save.support.map(id=>this.party.findIndex(m=>m.id===id)).filter(i=>i>0)]
   }
+  setFormation(preset:number){
+    if(this.fight||this.flight||!formations[preset])return
+    this.save.formation=[...formations[preset].cells]
+    this.sound.play('tap');this.persist();this.render()
+  }
+  placeMember(i:number,cell:number){
+    if(this.fight||this.flight||!Number.isInteger(cell)||cell<0||cell>8||!this.party[i])return
+    const lineup=this.lineup,slot=lineup.indexOf(i)
+    if(slot<0){
+      const other=this.save.formation.indexOf(cell)
+      if(other===0)return this.notify('Use Set leader to change your leader')
+      if(other>0&&other<lineup.length)return this.setSupport(i,other-1)
+      if(lineup.length>=this.teamSize)return this.notify('Choose a support to replace')
+      if(!this.party[i].hp)return this.notify('Use a potion first')
+      moveSlot(this.save.formation,lineup.length,cell)
+      return this.setSupport(i)
+    }
+    moveSlot(this.save.formation,slot,cell)
+    this.sound.play('tap');this.persist();this.render()
+  }
   setSupport(i:number,replace?:number){
     if(this.fight||this.flight||i<=0||!this.party[i])return
     const supports=this.save.support,m=this.party[i],slot=supports.indexOf(m.id)
-    if(slot>=0)supports.splice(slot,1)
+    if(slot>=0){
+      // Compact the roster without moving the remaining creatures.
+      const cells=this.save.formation
+      const [removed]=cells.splice(slot+1,1)
+      cells.splice(supports.length,0,removed)
+      supports.splice(slot,1)
+    }
     else if(!m.hp)return this.notify('Use a potion first')
-    else if(supports.length<this.teamSize-1)supports.push(m.id)
     else if(replace!==undefined&&supports[replace]!==undefined)supports[replace]=m.id
+    else if(supports.length<this.teamSize-1)supports.push(m.id)
     else return
     this.sound.play('tap')
     this.persist();this.render()
@@ -498,56 +526,41 @@ export class Game{
 
     const allies:Spawn[]=[]
     const heading=Math.atan2(wild.y-this.hero.y,wild.x-this.hero.x)
+    const lineup=this.lineup,posts=this.save.formation.map(station)
+    const forward=cos(heading),across=sin(heading)
+    const walking=team[0]===0&&dist(this.pet,this.hero)<200&&this.world.walkable(this.pet.x,this.pet.y)
+    const anchor=walking?this.pet:this.hero
+    const front=walking?posts[0]:{forward:1,lateral:0}
+    const occupied:Point[]=[this.hero,...this.group]
     for(const index of team){
-      const mon=this.party[index]
-      // Keep the walking leader in place and summon the rest on open
-      // flanks. Search closer to the keeper on narrow paths and bridges.
-      let pos:Point=this.hero
-      if(index===0&&dist(this.pet,this.hero)<200&&this.world.walkable(this.pet.x,this.pet.y)){
-        pos=this.pet
-      }else{
-        let best=-Infinity
-        const flank=heading+(allies.length===1?-1:1)*Math.PI/2
-        for(const radius of [69,54,36,22])for(let n=0;n<16;n++){
-          const a=flank+n*Math.PI/8
-          const p={x:this.hero.x+cos(a)*radius,y:this.hero.y+sin(a)*radius}
-          if(!clear(this.world,this.hero,p))continue
-          let gap=radius
-          for(const other of allies)gap=Math.min(gap,dist(p,other))
-          for(const other of this.group)gap=Math.min(gap,dist(p,other))
-          // Keep the drop lane clear of the keeper, the next fissure and
-          // the field actors even when approaching straight up a path.
-          const lane=(q:Point)=>{
-            const dx=p.x-q.x,dy=p.y-q.y
-            const u=Math.abs(dx*cs-dy*sn),v=(dx*sn+dy*cs)*tilt
-            return Math.max(0,51-u-Math.max(0,-v-28,v-82)*.8)
-          }
-          let overlap=lane(this.hero)
-          for(const other of allies)overlap=Math.max(overlap,lane(other))
-          for(const other of this.group)overlap=Math.max(overlap,lane(other))
-          const score=gap+cos(a-flank)*14-overlap*.69
-          if(score>best){best=score;pos=p}
-        }
-      }
-      allies.push({x:pos.x,y:pos.y,mon,field:pos===this.pet?this.pet:undefined,
+      const mon=this.party[index],post=posts[lineup.indexOf(index)]
+      const depth=(post.forward-front.forward)*48,width=(post.lateral-front.lateral)*60
+      const goal={x:anchor.x+forward*depth-across*width,y:anchor.y+across*depth+forward*width}
+      const pos=index===0&&walking?this.pet:this.dropSite(this.hero,goal,occupied,anchor)
+      occupied.push(pos)
+      allies.push({x:pos.x,y:pos.y,mon,station:post,field:pos===this.pet?this.pet:undefined,
         idleTime:this.time,heading:Math.atan2(wild.y-pos.y,wild.x-pos.x)})
     }
-    const foes:Spawn[]=this.group.map(w=>{
+    const foes:Spawn[]=this.group.map((w,i)=>{
       const boss=this.boss(w)
       const level=this.foeLevel(w)
-      return {x:w.x,y:w.y,mon:makeMon(w.mon.id,level),boss,field:w,idleTime:this.time+w.group}
+      return {x:w.x,y:w.y,station:station(formations[0].cells[i]),mon:makeMon(w.mon.id,level),boss,field:w,idleTime:this.time+w.group}
     })
     // From the orchard onward, wide lineups draw reinforcements. Keep the
     // original field actors and quest IDs intact for targeting and saves.
     if(this.save.quests.index>=7&&needed(this.save.quests,wild.group)&&team.length>3){
       while(foes.length<team.length){
         const i=foes.length,base=foes[i%this.group.length]
-        const pos=nearby(this.world,{x:wild.x+42*cos(i*2.4),y:wild.y+42*sin(i*2.4)})
-        foes.push({...pos,mon:makeMon((wild.mon.id+i*3)%species.length,Math.max(1,base.mon.level-1))})
+        const post=station(formations[0].cells[i])
+        const depth=(1-post.forward)*48,width=-post.lateral*60
+        const goal={x:wild.x+forward*depth-across*width,y:wild.y+across*depth+forward*width}
+        const pos=this.dropSite(wild,goal,occupied)
+        occupied.push(pos)
+        foes.push({...pos,station:post,mon:makeMon((wild.mon.id+i*3)%species.length,Math.max(1,base.mon.level-1))})
       }
     }
     for(const f of this.group)this.save.adventure.seen|=1<<f.mon.id
-    this.beginFight(allies,foes,this.group.indexOf(wild))
+    this.beginFight(allies,foes,this.group.indexOf(wild),heading)
   }
   retryId=-1
   guardianId=-1
@@ -565,17 +578,43 @@ export class Game{
     this.battleStart=this.time;this.observing=undefined
     this.captureLog=[];this.recruit=undefined;this.retryId=-1
     this.effects=[];this.stop();this.pane=''
-    Object.assign(this.hero,{x:ringCenter.x-125,y:ringCenter.y,angle:0})
+    Object.assign(this.hero,{x:ringCenter.x-135,y:ringCenter.y+26,angle:0})
     this.beginFight(t.allies,t.foes,0)
   }
-  private beginFight(allies:Spawn[],foes:Spawn[],index:number){
+  // Prefer the exact formation, then search reachable ground when a tree,
+  // bridge, field actor or another rift is in the way.
+  private dropSite(origin:Point,goal:Point,occupied:Point[],anchor=origin){
+    let best=Infinity,site=origin
+    const consider=(p:Point)=>{
+      let cost=dist(p,goal)
+      if(cost>=best||dist(p,origin)>164)return
+      for(const q of occupied){
+        const dx=p.x-q.x,dy=p.y-q.y
+        const u=Math.abs(dx*cs-dy*sn),v=(dx*sn+dy*cs)*tilt
+        cost+=Math.max(0,42-Math.hypot(dx,dy))*10
+        cost+=Math.max(0,44-u-Math.max(0,-v-28,v-82)*.8)*.48
+      }
+      if(cost<best&&(clear(this.world,origin,p)||anchor!==origin&&clear(this.world,anchor,p))){site=p;best=cost}
+    }
+    consider(goal)
+    if(best>0)for(const radius of [18,36])for(let n=0;n<8;n++){
+      const a=n*Math.PI/4
+      consider({x:goal.x+cos(a)*radius,y:goal.y+sin(a)*radius})
+    }
+    if(best>36)for(const radius of [30,54,78,110,138,160])for(let n=0;n<16;n++){
+      const a=n*Math.PI/8
+      consider({x:origin.x+cos(a)*radius,y:origin.y+sin(a)*radius})
+    }
+    return site
+  }
+  private beginFight(allies:Spawn[],foes:Spawn[],index:number,heading=0){
     const size=allies.length+foes.length
     const open=this.trial?(x:number,y:number)=>dist({x,y},ringCenter)<150&&this.world.walkable(x,y):this.world.walkable
     let count=0,last=0
     for(const a of allies)if(!a.field){
       a.landAt=last=dropTime+count++*.115
     }
-    this.fight=new Battle(allies,foes,open,e=>this.combatFX(e),size>3?1.08:size===3?.94:.85)
+    this.fight=new Battle(allies,foes,open,e=>this.combatFX(e),size>3?1.08:size===3?.94:.85,Math.random,heading)
     const target=this.fight.fighters.find(f=>f.mon===foes[index].mon)!
     this.target=target
     const spells=this.save.spells

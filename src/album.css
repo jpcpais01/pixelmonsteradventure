@@ -127,7 +127,3 @@
 #overlay .albumStrip:has(button:nth-child(17)) button{
   flex:0 0 clamp(33px,4.4cqw,48px);scroll-snap-align:center;touch-action:pan-x
 }
-@container game (orientation:landscape) and (max-height:590px){
-  #overlay .teamChoices:has(button:nth-child(19)){gap:4px}
-  #overlay .teamChoices:has(button:nth-child(19)) button{flex-basis:min(calc((100% - 21px)/6),37px)}
-}
