@@ -1,1 +1,10 @@
-{}
+{
+  "apiKey": "AIzaSyDEj-BuTCL7Hcf6ORrfDNSRzq2PRND_zgw",
+  "authDomain": "wildlands-85d8c.firebaseapp.com",
+  "databaseURL": "https://wildlands-85d8c-default-rtdb.europe-west1.firebasedatabase.app",
+  "projectId": "wildlands-85d8c",
+  "storageBucket": "wildlands-85d8c.firebasestorage.app",
+  "messagingSenderId": "239833525849",
+  "appId": "1:239833525849:web:ea241d7441b4fc3a0b4b48",
+  "webClientId": "239833525849-q9k4nepgj3gea0jnbij1dnhiv7td6ga5.apps.googleusercontent.com"
+}
