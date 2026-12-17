@@ -1,6 +1,7 @@
 import {version} from '../package.json'
 import type {Game} from './game'
 
+type UpdateHost=Pick<Game,'fight'|'flight'|'pane'|'paneTo'|'render'|'persist'>
 interface Release {version:string,bytes:number,available:boolean,ready:boolean}
 interface UpdatePlugin {
   check():Promise<Release>
@@ -21,12 +22,12 @@ export class AppUpdates {
 
   private get busy(){return ['checking','downloading','installing'].includes(this.phase)}
 
-  open(g:Game){
+  open(g:UpdateHost){
     if(!this.busy&&!this.release?.ready)void this.run('check',g)
     g.paneTo('updates')
   }
 
-  async run(action:'check'|'download'|'install',g:Game){
+  async run(action:'check'|'download'|'install',g:UpdateHost){
     if(this.busy||g.fight||g.flight)return
     if(action==='install'&&!this.release?.ready)return
     if(action==='download'&&!this.release?.available)return
@@ -80,7 +81,7 @@ export class AppUpdates {
 
   private progressText(){return this.percent===100?'Verifying APK…':this.percent+'%'}
 
-  panel(){
+  panel(back='Settings'){
     const info=this.release
     const latest=info?.available?'v'+info.version:''
     const state=this.phase
@@ -102,7 +103,7 @@ export class AppUpdates {
       <div><small>Installed · v${version}</small><h3>${titles[state]}</h3></div>
       ${state==='downloading'?`<div class="updateProgress"><progress aria-label="Download" max="100" value="${this.percent}"></progress><output>${this.progressText()}</output></div>`:''}
       <p>${message}</p></div>
-      <footer class="actions"><button data-do="close">Settings</button>
+      <footer class="actions"><button data-do="close">${back}</button>
       ${this.busy?'':`<button class="primary" data-do="${next}Update">${label}</button>`}</footer>`
   }
 }

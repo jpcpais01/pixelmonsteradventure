@@ -92,7 +92,7 @@ export function installDisplay(){
   }
   let retries=1
   function first(e:MouseEvent){
-    if(!e.isTrusted||(e.target as Element)?.closest('input,[data-do="fullscreen"]'))return
+    if(!e.isTrusted||(e.target as Element)?.closest('input,#login,[data-do="fullscreen"]'))return
     disarm()
     if(optedOut||!needsRequest())return
     void expand().then(ok=>{

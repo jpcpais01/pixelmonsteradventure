@@ -18,7 +18,7 @@ import {finishSurface,filterDetail,riverbanks,wildflowers} from './materials'
 import type {Quad} from './mesh'
 import {type World,type Prop,type Point,W,E,H,south,mapHeight,mapWidth,river,width} from './world'
 import {canvas,rect,random} from './pixels'
-import {cs,sn,focal,elevation,spans,type Lens} from './depth'
+import {cs,sn,focal,elevation,spans,tilt,type Lens} from './depth'
 import * as forest from './trees'
 import * as houses from './architecture'
 import * as structures from './structures'
@@ -600,7 +600,7 @@ export class Scene{
     gl.uniform1f(this.house,0)
     gl.uniform3f(this.focus,l.cx,l.cy,l.cz)
     gl.uniform4f(this.size,l.w,l.h,l.pitchSin,l.pitchCos);gl.uniform1f(this.alpha,1)
-    const battle=Math.min(1,Math.max(0,(l.pitchSin-Math.SQRT1_2)*11))
+    const battle=Math.min(1,Math.max(0,(l.pitchSin-tilt)*10))
     gl.uniform3f(this.clearing,1/width,1/height,battle)
     this.bind(this.propBuffer)
     const flush=()=>{

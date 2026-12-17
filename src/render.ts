@@ -25,7 +25,7 @@ import type {Character} from './progression'
 import {starterPortrait} from './starterPortraits'
 import {wildPortrait} from './wildPortraits'
 import {Scene} from './scene'
-import {Lens,floor,cs,sn,spans} from './depth'
+import {Lens,floor,cs,sn,spans,fieldPitch} from './depth'
 import {deck} from './props'
 import {bridgeFront} from './structures'
 import type {Quad} from './mesh'
@@ -137,7 +137,7 @@ export class Renderer{
     measureDisplay()
     const w=screenBox.width,h=screenBox.height
     const base=Math.max(w/960,h/620,Math.min(w/267,h/336,Math.max(1.45,w/686,h/461)))
-    const field=base*(this.close?1.52:1),battle=Math.min(base,w/435,h/350)
+    const field=base*(this.close?1.46:.925),battle=Math.min(base*1.21,w/396,h/314)
     this.groundWidth=round(w/field);this.groundHeight=round(h/field)
     this.battleWidth=round(w/battle);this.battleHeight=round(h/battle)
     this.buffers(!!this.game.fight)
@@ -173,7 +173,7 @@ export class Renderer{
     const mix=this.battleMix
     const count=g.fight?.fighters.length??0
     if(g.fight&&g.fight!==this.viewBattle){
-      this.opening=count>6?13:count>3?11:8
+      this.opening=count>6?14:count>3?12:10
       this.spread=0
       this.battleAnchor={x:g.hero.x,y:g.hero.y}
     }
@@ -183,7 +183,7 @@ export class Renderer{
       // last survivor would leave the guardian's transformation offscreen.
       this.lens.pitch(gatePitch-(g.save.low||this.reduced.matches?0:11*(1-smooth((g.time-g.battleStart)/1.65))))
       // Reserve space above the far rim for the guardian's crown and bar.
-      this.h=Math.max(398,this.battleHeight)
+      this.h=Math.max(420,this.battleHeight)
       this.w=this.battleWidth*(this.h/this.battleHeight)
       this.scale=screenBox.width/this.w
       this.x=ringCenter.x-this.w/2;this.y=ringCenter.y-this.h/2-17
@@ -191,7 +191,7 @@ export class Renderer{
       this.lens.cz=0
       return
     }
-    this.lens.pitch(45+mix*this.opening)
+    this.lens.pitch(fieldPitch+mix*this.opening)
     const town=Math.max(0,Math.min(1,(254-Math.max(g.hero.y,-g.hero.y-45,g.hero.x,-g.hero.x-383))/98))
     if(!g.fight)this.townZoom=town
     const pullback=!g.starter&&!this.close?this.townZoom*(1-mix)*(1-(flight?.height??0)):0
@@ -224,7 +224,7 @@ export class Renderer{
         // Ease outward when a skirmish spreads. Hold that framing through
         // knockouts so a retreat or a dash never causes zoom pumping.
         const spanX=right-left+Math.abs(du),spanY=(bottom-top+Math.abs(dv))*height
-        const fit=Math.min(.39,Math.max((spanX+96)/(this.battleWidth*.77),
+        const fit=Math.min(.62,Math.max((spanX+96)/(this.battleWidth*.77),
           (spanY+128)/(this.battleHeight*.84))-1)
         this.spread+=Math.max(0,fit-this.spread)*(1-Math.exp(-dt*3))
         const ax=(u+du*.5)*c+(v+dv*.5)*s,ay=(v+dv*.5)*c-(u+du*.5)*s
@@ -626,7 +626,7 @@ export class Renderer{
       const dx=this.scene?cs*sun.x-sn*sun.y:sun.x
       const dy=this.scene?this.lens.pitchSin*(sn*sun.x+cs*sun.y)-this.lens.pitchCos*slope:sun.y
       const length=1.13/(1+slope)
-      const slot=actors?.add({id,ascension,skin,angle,time,state:stag?'wings':state,travel:stag,evo,skill:move,tint,bank,pitch:this.scene?(id===-1?this.lens.pitchSin:.4539905+.10*this.battleMix):undefined,site:alpha>.98&&grounded===1?{x,y,scale}:undefined},actor,dt,character,gear)??0
+      const slot=actors?.add({id,ascension,skin,angle,time,state:stag?'wings':state,travel:stag,evo,skill:move,tint,bank,pitch:this.scene?(id===-1?this.lens.pitchSin:.49+.115*this.battleMix):undefined,site:alpha>.98&&grounded===1?{x,y,scale}:undefined},actor,dt,character,gear)??0
       shadows.push(()=>{
         p.save()
         p.translate(groundX,foot)

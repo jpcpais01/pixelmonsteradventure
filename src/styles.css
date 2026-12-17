@@ -295,7 +295,7 @@ kbd{font:700 13px 'Nunito Sans',sans-serif;border:1px solid #e4d6ae88;border-rad
   .panel:has(.mixer) p{font-size:13px;margin:6px auto 10px}
   .volume-row{padding:4px 0 0}
 }
-#version{pointer-events:none;position:absolute;z-index:10;bottom:max(2px,var(--safe-bottom));right:max(5px,var(--safe-right));color:#fffde2bd;text-shadow:0 1px 2px #141b27,0 0 3px #0e162a;font:9px/1 monospace;letter-spacing:.3px}
+#version{pointer-events:none;position:absolute;z-index:210;bottom:max(2px,var(--safe-bottom));right:max(5px,var(--safe-right));color:#fffde2bd;text-shadow:0 1px 2px #141b27,0 0 3px #0e162a;font:9px/1 monospace;letter-spacing:.3px}
 
 /* Leave the horizon clear during the flight. */
 .passage{

@@ -1,10 +1,26 @@
 import {xiaomi17} from './xiaomi17.mjs'
 import {previousState,assertFreshStart} from './previous-save.mjs'
-import {saveKey} from '../src/save.ts'
+import {slotKey} from '../src/save.ts'
+import {initializeApp} from 'firebase/app'
+import {getAuth,connectAuthEmulator,GoogleAuthProvider,signInWithCredential} from 'firebase/auth'
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM || '/usr/bin/chromium'})
-const url=process.env.GAME_URL||'http://localhost:4173'
+const url='http://127.0.0.1:3033'
+const auth=getAuth(initializeApp({projectId:'demo-wildlands',apiKey:'demo'}))
+connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true})
+async function signIn(page){
+ const email='quest'+Date.now()+'@example.com'
+ const token=JSON.stringify({sub:email,email,email_verified:true})
+ const {user}=await signInWithCredential(auth,GoogleAuthProvider.credential(token))
+ await page.goto(url)
+ const [picker]=await Promise.all([page.waitForEvent('popup'),page.locator('#login').click()])
+ await picker.waitForLoadState()
+ assert.match(picker.url(),/127.0.0.1:9099/)
+ await picker.getByText(email,{exact:true}).first().click()
+ await page.locator('#launch').waitFor({state:'hidden',timeout:85000})
+ return slotKey('demo-wildlands_'+user.uid)
+}
 const errors=[]
 try{
  const ctx=await browser.newContext({storageState:previousState(url),viewport:{width:1440,height:900}})
@@ -19,17 +35,16 @@ try{
      .filter(a=>Number.isFinite(a.effect?.getTiming().iterations)).map(a=>a.finished)))
    await page.screenshot({path:process.env.SHOTS+'/'+name+'.png'})
  }
- await page.goto(url)
+ const saveKey=await signIn(page)
  await page.locator('#terrain').waitFor()
  await page.evaluate(()=>document.fonts.ready)
- await page.waitForFunction(()=>navigator.serviceWorker.controller!==null)
- console.log('Offline cache ready')
+ console.log('Joined Willow Vale')
  await page.locator('[data-choice=job][value="2"]').click()
  await page.locator('.cc-name input').fill('Lyra')
  await page.locator('.cc-style [data-turn="1"]').click()
  await snap('Creation')
  await click('create')
- await assertFreshStart(page)
+ await assertFreshStart(page,saveKey)
  assert.equal((await save()).character.job,2)
  assert.equal((await save()).character.name,'Lyra')
  await snap('Willowbrook')
@@ -109,12 +124,19 @@ try{
  await page.locator('.outcome [data-do=recruit]').click()
  await click('detail1')
  await click('lead')
+ if(await page.locator('#overlay.show').count())await page.keyboard.press('Escape')
+ await click('settings')
+ await click('account')
+ await click('cloud-save')
+ await page.getByText(/saved to your Google account/i).waitFor()
  await ctx.setOffline(true)
+ await page.locator('#launch').waitFor()
+ await ctx.setOffline(false)
  await page.reload()
+ await page.locator('#launch').waitFor({state:'hidden',timeout:85000})
  await page.locator('.companion').waitFor()
  assert.match(await page.locator('.companion').innerText(),/Gale/)
- console.log('Reloaded offline with new leader')
- await ctx.setOffline(false)
+ console.log('Reconnected with new leader')
  await click('map')
  const map=page.locator('.atlas canvas')
  const box=await map.boundingBox()
@@ -127,7 +149,7 @@ try{
  assert.equal((await save()).low,true)
  const mobile=await browser.newPage(xiaomi17)
  mobile.on('pageerror',e=>errors.push(String(e)))
- await mobile.goto(url)
+ await signIn(mobile)
  await mobile.locator('[data-do=create]').tap()
  await mobile.locator('.tag').first().waitFor()
  await mobile.locator('[data-do=select2]').last().tap()

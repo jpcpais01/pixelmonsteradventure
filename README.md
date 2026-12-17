@@ -1,6 +1,6 @@
 # Wildlands · Willow Vale
 
-An offline-capable creature RPG in TypeScript with optional Google cloud saves and a shared world for up to ten players. The roads from Willowbrook run west to Copperwood, through Cinder Pass and Rimepine Heights, south to Reedwater and Iris Fields, and east to Sunspire Coast. Continue south into Ashfall Reach and cross Ember Strait to the Crown Isles. All 22 species evolve at level 4 and ascend at level 12.
+An online creature RPG in TypeScript with Google cloud saves and a shared world for up to ten players. The roads from Willowbrook run west to Copperwood, through Cinder Pass and Rimepine Heights, south to Reedwater and Iris Fields, and east to Sunspire Coast. Continue south into Ashfall Reach and cross Ember Strait to the Crown Isles. All 22 species evolve at level 4 and ascend at level 12.
 
 Find Mosshelm, Bellume and Voltgear among the trees of Amberwood. Look for Tideglass on Sunspire Coast, Forgeheart in Ashfall Reach and Ashveil in the Crown Isles. Approach a wild creature to add it to your album. Travel to the Star Gate in Willowbrook and defeat its Astral guardian to recruit it.
 
@@ -8,13 +8,15 @@ Find Mosshelm, Bellume and Voltgear among the trees of Amberwood. Look for Tideg
 
 The Star Gate has a larger courtyard in Willowbrook. Its carved base, nested rings and crystals use the town's WebGL renderer. Guardian encounters take place on a floating 3D platform with a raised rim, crystal spires and a moving sky. The game retains a fallback for devices without WebGL.
 
-Use **Sign in** during creation or **Settings → Account & multiplayer** in town. Link your device save once, then use **Load cloud** on another device. Guest progress stays separate. Progress is written locally first, then synced periodically, on backgrounding when possible, and with **Save now**. Wait for save confirmation before switching devices. Two conflicting saves require a choice. Loading a cloud save replaces local account progress. Choosing the device save replaces cloud progress. Signing out leaves the account's cached local save on the device so use trusted devices only.
+Sign in with Google on the title screen. An internet connection and a place in Willow Vale are required to play. Returning players automatically load the current campaign and join the shared world. The scenery on the title screen is drawn in code and animated in a dedicated worker. Browsers without worker canvas support and players who prefer reduced motion get a still scene.
 
-Choose a companion and press **Join world** to share your keeper name, level, appearance, leader and position with other signed-in players. Tap the online count to wave, travel to another keeper’s last known location or leave. Battles, quests, creatures and rewards are individual. A disconnect releases your place. Stale slots can be reclaimed after 45 seconds. This is a social exploration mode with client-simulated progression. It does not provide authoritative combat, trading or cheat prevention.
+Your progress is checkpointed on the device and synced periodically, on backgrounding when possible, and with **Save now** in **Settings → Account & multiplayer**. Wait for save confirmation before switching devices and sign out to free your place. If another device has saved a newer revision, reconnect to load it. Use trusted devices because signing out leaves a local checkpoint.
+
+Choose a companion to share your keeper name, level, appearance, leader and position with other signed-in players. Tap the online count to wave, travel to another keeper’s last known location or sign out. Battles, quests, creatures and rewards are individual. A disconnect releases your place. Stale slots can be reclaimed after 45 seconds. This is a social exploration mode with client-simulated progression. It does not provide authoritative combat, trading or cheat prevention.
 
 ### Enable Firebase once
 
-Open the [guided setup page](https://pixelmonsteradventure.vercel.app/firebase-setup.html) alongside the [Firebase console](https://console.firebase.google.com/). The page bundles the rules and release certificate fingerprints and generates the JSON locally. It is also available at `/firebase-setup.html` after `npm run build` and `npm run preview`. The empty configuration ships with guest play enabled.
+Open the [guided setup page](https://pixelmonsteradventure.vercel.app/firebase-setup.html) alongside the [Firebase console](https://console.firebase.google.com/). The page bundles the rules and release certificate fingerprints and generates the JSON locally. It is also available at `/firebase-setup.html` after `npm run build` and `npm run preview`. A valid configuration is required.
 
 1. Create a dedicated Firebase project. Enable Google under Authentication, select a support email and authorize `pixelmonsteradventure.vercel.app` and any other web domains you use.
 2. Create the default Standard Firestore database in production mode. Publish [firestore.rules](firestore.rules) in its Rules tab. Each Google user owns one private document at `players/{uid}`. Each write must advance its revision by one.
@@ -25,17 +27,17 @@ Open the [guided setup page](https://pixelmonsteradventure.vercel.app/firebase-s
 
 ### Local online checks
 
-Use Node 24, Java 21, Chromium and the Firebase CLI. Run `firebase emulators:start --only auth,firestore,database --project demo-wildlands` from this directory. In a separate shell start `VITE_FIREBASE_EMULATORS=1 npm run dev -- --port 3033`. Run `node --experimental-strip-types tests/online.mjs` and then `node --experimental-strip-types tests/cloud.mjs` against the idle emulators. They check access control, conflicting writes, room capacity, disconnects, movement, guest isolation and restoration with simulated Google accounts. Run `PREVIEW_URL=http://localhost:4173 node tests/setup.mjs` against the production preview on port 4173 to verify the setup page.
+Use Node 24, Java 21, Chromium and the Firebase CLI. Run `firebase emulators:start --only auth,firestore,database --project demo-wildlands` from this directory. In a separate shell start `VITE_FIREBASE_EMULATORS=1 npm run dev -- --port 3033`. Run `node --experimental-strip-types tests/online.mjs` and then `node --experimental-strip-types tests/cloud.mjs` against the idle emulators. They check access control, conflicting writes, room capacity, disconnects, movement, campaign reset and restoration with simulated Google accounts. Run `PREVIEW_URL=http://localhost:4173 node tests/setup.mjs` against the production preview on port 4173 to verify the setup page.
 
 ## Android
 
 **[Download Wildlands.apk](https://raw.githubusercontent.com/jpcpais01/pixelmonsteradventure/android-downloads/Wildlands.apk)** · [Release notes](https://github.com/jpcpais01/pixelmonsteradventure/releases/latest)
 
-**Version 0.14.0 keeps your 0.11 through 0.13.1 campaign, including recruited creatures, equipment, XP and discoveries.** Install over the previous APK. Open the APK on an Android phone with a current Android System WebView. Android may ask for permission to install from the browser or file manager. The app includes the game, artwork and audio for offline play. Rotate either way in landscape. Swipe from the edge to reveal system controls. Back closes a menu or backgrounds the game.
+**Version 0.15.0 starts a fresh campaign for everyone.** Install over the previous APK. Open the APK on an Android phone with a current Android System WebView. Android may ask for permission to install from the browser or file manager. The game assets are bundled with the app. Sign in with Google to play online. Rotate either way in landscape. Swipe from the edge to reveal system controls. Back closes a menu or backgrounds the game.
 
-Guest saves on Android and the web are separate. Link a Google account to carry your campaign between them. Versions older than 0.11 use the retired campaign slot. Updating directly from those versions starts a new campaign. Audio, camera, reduced effects and battle speed preferences carry over. Uninstalling or clearing app storage can remove saves.
+The web and Android builds share the same campaign. Google sign-ins are preserved. The new campaign uses a separate device slot and ignores legacy cloud progress. Your first new cloud save replaces your old record. The release does not bulk-delete Firestore documents.
 
-Starting with 0.10.2, open **Settings → Check for updates** outside battle. A check contacts the public GitHub download branch. Choose **Download APK**, then **Install update**. On Android 8 or later, the first install may ask you to allow Wildlands to install apps. Return to Wildlands and confirm the system installer. Earlier builds need the direct download above once.
+Use **Check for updates** on the sign-in screen in 0.15.0 or later. Starting with 0.10.2, open **Settings → Check for updates** outside battle. A check contacts the public GitHub download branch. Choose **Download APK**, then **Install update**. On Android 8 or later, the first install may ask you to allow Wildlands to install apps. Return to Wildlands and confirm the system installer. Earlier builds need the direct download above once.
 
 ### Build for Android
 
@@ -70,7 +72,7 @@ npm ci
 npm run dev
 ```
 
-Open [localhost on port 3000](http://localhost:3000). For a production build with offline caching, use the following commands.
+Open [localhost on port 3000](http://localhost:3000). For a production build with asset caching, use the following commands.
 
 ```sh
 npm run build
@@ -81,7 +83,7 @@ npm run preview -- --port 4173
 
 Import the directory that contains `package.json` as a Vite project. Use Node.js 24, the build command `npm run build` and the output directory `dist`. Serve the app at the domain root. No server, API keys or environment variables are required.
 
-The production service worker caches the game on first successful load over HTTPS or localhost. Allow that load to finish before going offline. Use the browser's install or Add to Home Screen command. Updates take over after all tabs using the previous version close.
+The production service worker caches the game on first successful load over HTTPS or localhost. Cached assets speed up future visits. Gameplay still requires a connection. Use the browser's install or Add to Home Screen command. Updates take over after all tabs using the previous version close.
 
 Progress lives in the current browser's local storage under `wildkin/2`. The 0.11.0 reset leaves the old `wildkin/1` slot inactive. Only preferences carry over. Changing domains or clearing site data affects access to saves. Encounters save when they resolve. Refreshing during a battle resumes the previous saved exploration state.
 
@@ -130,7 +132,7 @@ Open **Battle team → Details → Enhance** or choose a recruited creature in t
 
 ## Adventures
 
-After choosing a companion, tap the crossed swords or press **G**. Progress stays with the current offline save.
+After choosing a companion, tap the crossed swords or press **G**. Progress stays with the current account.
 
 - **Arena** opens at keeper level 5. Visit the red pennant on the west side of town or open the Arena tab. Select three to five healthy companions. Your keeper casts alongside them. Ring battles start at full HP and return you to your starting location with field HP intact. Each win earns a sigil. Later story packs also call reinforcements when facing four or five companions.
 - **Side quests** take you to Mira, Oren, Sela and Finn for duels with gear rewards. After a duel, visit that keeper to accept a daily patrol. Track it again from Side quests. Each cleared patrol awards one sigil.
@@ -170,7 +172,7 @@ Run `npm run audio:plan` to see which files are present and what remains. The br
 1. For new recordings, configure a private `ELEVENLABS_API_KEY` environment secret with Music Generation and Sound Effects permissions for `api.elevenlabs.io`. Never use a `VITE_` prefix or commit the key. Local authoring also supports a Git-ignored `.env.local`.
 2. Run `npm run audio:generate -- tap` to generate one sound or `npm run audio:generate` to produce the remaining set. These commands consume ElevenLabs credits. Existing masters and downloaded originals are reused. After an interrupted request, check provider history for a completed recording before resuming.
 3. For existing ElevenLabs files, place the MP3 originals in `audio-input/`, named by cue ID (for example `river.mp3`). Run `npm run audio:import` to master them without making network calls. The `npm run audio:remaster` command overwrites masters from local sources, including the creature mixes. Preserve the current mixes before remastering.
-4. Check the mix in the game and run `npm run build`. Vite hashes the masters in `src/sounds/`, and the service worker caches them for offline playback. Commit only the finished MP3s for release. Keep originals and credentials private.
+4. Check the mix in the game and run `npm run build`. Vite hashes the masters in `src/sounds/`, and the service worker caches them for faster playback. Commit only the finished MP3s for release. Keep originals and credentials private.
 
 ## Verification and captures
 
@@ -214,7 +216,8 @@ Run `npm run audio:plan` to see which files are present and what remains. The br
 | `npm run test:battle-view` | Development | Check camera pitch, portrait tracking, pace controls, KO handling and fallback rendering. Includes synthetic five-a-side battles. |
 | `npm run test:encounter` | Development | Check camera continuity, keeper momentum and creature positions at 30, 60 and 120 Hz. Set `SHOTS` to save results and `CLIP=1` to capture the first 90 frames. |
 | `npm run test:team` | Development | Check roster editing, formation presets, swaps, saved positions, automatic battles and targeting. Use `XIAOMI=1` for Xiaomi 17 landscape. |
-| `npm run test:play` | Production preview | Create a keeper, recruit a companion, claim gear, visit the market, reload offline, cross the river and test touch controls. |
+| `npm run test:title` | Production preview | Check login and measure worker draws during a main-thread stall. |
+| `npm run test:play` | Firebase emulators and Vite on port 3033 | Create a keeper, recruit a companion, claim gear, visit the market, reconnect, cross the river and test touch controls. |
 | `npm run test:volume` | Production preview | Verify slider gain, mute restore, touch and keyboard controls and saved preferences. |
 | `npm run test:audio` | Production preview with all 56 MP3s | Decode the full bank offline and check scene changes, combat and mute controls. |
 | `node tests/team.mjs` | Production preview | Exercise a three-on-three encounter from a seeded test save. |

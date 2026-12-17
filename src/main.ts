@@ -1,146 +1,177 @@
-import {installDisplay,localPoint,measureDisplay,nativeAndroid} from './display'
+import {installDisplay,measureDisplay,nativeAndroid} from './display'
 import './styles.css'
+import './dialogs.css'
+import {AppUpdates} from './updates'
 import {version} from '../package.json'
-import {FrameClock,simulate} from './clock'
-import {Game,starters,places} from './game'
-import {Renderer} from './render'
-import {UI} from './ui'
-import {dist} from './world'
+import type {Backend} from './firebase'
 
-document.getElementById('version')!.textContent='v'+version
-measureDisplay();installDisplay()
-// Let the title paint before the synchronous terrain and sprite generation.
-await new Promise<void>(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)))
-measureDisplay()
-const g=new Game()
-if(!g.save.created)g.pane='creation'
-const r=new Renderer(g),ui=new UI(g,r)
-const stick=document.createElement('div')
-stick.id='stick';stick.innerHTML='<span></span>';document.body.append(stick)
-let touch:{x:number,y:number,id:number,drag:boolean}|undefined
-function cancel(){
-  touch=undefined
-  g.stick={x:0,y:0}
-  stick.style.display='none'
-}
-function point(x:number,y:number){
-  const pos=r.world(x,y)
-  const score=(a:{x:number,y:number})=>dist({x,y:y+18*r.scale},r.screen(a))/r.scale
-  if(g.starter){
-    const i=starters.findIndex(a=>score(a)<34)
-    if(i!==-1)g.select(i)
-    return
-  }
-  if(g.fight)return
-  const obj=g.wild.find(w=>!w.away&&score(w)<28)??places.find(a=>{
-    if(score(a)<26)return true
-    if(a.panel==='starGate')return Math.abs(pos.x-a.x)<55&&pos.y<a.y&&pos.y>a.y-122
-    const stall=a.panel==='magic'
-    if(!stall&&!['shop','inn','coast','guild','arena','journal'].includes(a.panel))return false
-    return Math.abs(pos.x-a.x)<(stall?32:55)&&pos.y<a.y&&pos.y>a.y-(stall?84:132)
-  })
-  g.go(obj??pos,!!obj)
-}
-r.view.onpointerdown=e=>{
-  if(g.pane||touch||g.flight)return
-  g.sound.unlock()
-  r.view.setPointerCapture(e.pointerId)
-  touch={id:e.pointerId,...localPoint(e),drag:false}
-}
-r.view.onpointermove=e=>{
-  if(g.pane||!touch||touch.id!==e.pointerId||g.starter||g.fight)return
-  const pos=localPoint(e)
-  const dx=pos.x-touch.x,dy=pos.y-touch.y,d=Math.hypot(dx,dy)
-  if(d<9&&!touch.drag)return
-  touch.drag=true
-  stick.style.cssText='display:block;left:'+touch.x+'px;top:'+touch.y+'px'
-  const f=Math.min(1,35/d)
-  ;(stick.firstChild as HTMLElement).style.transform='translate('+dx*f+'px,'+dy*f+'px)'
-  g.stick=d<8?{x:0,y:0}:{x:dx/d,y:dy/d}
-}
-r.view.onpointercancel=cancel
-r.view.onpointerup=e=>{
-  if(!touch||touch.id!==e.pointerId)return
-  if(!touch.drag&&!g.pane){const {x,y}=localPoint(e);point(x,y)}
-  cancel()
-}
-window.onkeydown=e=>{
-  if(g.pane==='creation'||g.flight)return
-  if(e.metaKey||e.ctrlKey||e.altKey||e.key==='Tab')return
-  const k=e.key.toLowerCase()
-  if(e.target instanceof HTMLInputElement&&e.target.type==='range'&&k!=='escape')return
-  if(e.target instanceof HTMLButtonElement&&(k==='enter'||k===' '))return
-  if(k.startsWith('arrow')||k===' ')e.preventDefault()
-  if(e.repeat)return
-  g.sound.unlock()
-  if(k==='escape')return g.pane?ui.close():g.paneTo('settings')
-  if(['e','enter',' '].includes(k)){
-    if(g.pane)return ui.close()
-    return g.interact()
-  }
-  if(g.pane||g.fight)return
-  const menus:Record<string,string>={b:'bag',g:'arena',j:'journal',m:'map',c:'party',l:'guide',q:'quests',i:'equipment'}
-  if(menus[k])return ui.action(menus[k])
-  if(k==='z'&&!g.starter&&!g.fight)return ui.action('closeView')
-  if(g.starter){
-    if(k==='a'||k==='arrowleft')g.select(g.selected-1)
-    if(k==='d'||k==='arrowright')g.select(g.selected+1)
-  }else if(!g.fight)g.keys.add(k)
-}
-window.onkeyup=e=>g.keys.delete(e.key.toLowerCase())
-window.onblur=()=>{g.keys.clear();cancel();g.persist()}
-let resizing=false
-window.onresize=()=>{
-  if(resizing)return
-  resizing=true
-  requestAnimationFrame(()=>{
-    resizing=false
-    if(!measureDisplay())return
-    cancel();r.resize();ui.draw();r.paint(0)
-  })
-}
-window.onpagehide=()=>g.persist()
-const clock=new FrameClock()
-document.addEventListener('visibilitychange',()=>{
-  clock.reset()
-  if(document.hidden&&nativeAndroid){cancel();g.keys.clear();g.persist()}
-  if(document.hidden&&g.fight&&!g.pane)g.paneTo('settings')
-  requestFrame()
-})
-let hud=0,queued=false
-function requestFrame(){
-  if(queued||g.pane||document.hidden)return
-  queued=true
-  requestAnimationFrame(tick)
-}
-// Keep the scene completely idle behind menus. Each animated menu owns
-// its small preview canvas and stops when the panel is detached.
-g.render=()=>{
-  if(g.flight||g.fight)cancel()
-  ui.draw()
-  if(g.pane)clock.reset()
-  else requestFrame()
-}
-function tick(now:number){
-  queued=false
-  if(document.hidden||g.pane)return
-  requestFrame()
-  // Share one time scale across physics, animation and camera easing.
-  const dt=clock.tick(now,g.save.low)*g.battleRate
-  if(!dt)return
-  simulate(dt,g)
-  r.paint(dt)
-  ui.positionSigns()
-  if(now>hud){ui.update();hud=now+(g.flight?32:g.fight?100:g.hero.moving?40:280)}
-}
-r.paint(0)
-document.getElementById('launch')?.remove()
-requestFrame()
-// Native assets are updated atomically by the package installer.
+const el=(id:string)=>document.getElementById(id)!
+const launch=el('launch'),login=el('login'),retry=el('retry'),logout=el('switch')
+const status=el('launchStatus'),meter=launch.querySelector<HTMLElement>('.passageMeter')!
+const updateButton=el('titleUpdate'),installer=el('installer') as HTMLDialogElement
 if(nativeAndroid){
+  const updates=new AppUpdates()
+  const host={
+    fight:null,flight:undefined,pane:'',
+    persist(){},
+    paneTo(name=''){this.pane=name;this.render()},
+    render(){installer.innerHTML=updates.panel('Back')}
+  }
+  updateButton.onclick=()=>{updates.open(host);installer.showModal()}
+  installer.onclose=()=>{host.pane='';installer.replaceChildren()}
+  installer.onclick=e=>{
+    const action=(e.target as HTMLElement).closest('button')?.dataset.do
+    if(action==='close')installer.close()
+    if(action==='checkUpdate')void updates.run('check',host)
+    if(action==='downloadUpdate')void updates.run('download',host)
+    if(action==='installUpdate')void updates.run('install',host)
+  }
   window.addEventListener('wildkin-back',e=>{
-    if(!g.pane||g.pane==='creation')return
-    e.preventDefault()
-    ui.close()
+    if(installer.open){e.preventDefault();installer.close()}
   })
-}else if(import.meta.env.PROD&&'serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js')
+}
+launch.hidden=false
+const motion=!matchMedia('(prefers-reduced-motion: reduce)').matches
+el('version').textContent='v'+version
+measureDisplay();installDisplay()
+window.onresize=measureDisplay
+if(!nativeAndroid&&import.meta.env.PROD&&'serviceWorker' in navigator)void navigator.serviceWorker.register('/sw.js')
+
+let running=false,transition=0,timeout=0
+let worker:Worker|undefined
+let api:Backend|undefined
+function block(locked:boolean){
+  el('world').inert=el('overlay').inert=locked
+  el('hud').inert=locked||el('overlay').classList.contains('show')
+}
+block(true)
+
+async function paintTitle(){
+  let canvas=launch.querySelector('canvas')!
+  // A transferred canvas cannot be reused after its worker exits.
+  if(launch.hidden){
+    const fresh=canvas.cloneNode() as HTMLCanvasElement
+    canvas.replaceWith(fresh);canvas=fresh
+  }
+  if(typeof Worker!=='undefined'&&canvas.transferControlToOffscreen){
+    let layer:Worker|undefined
+    try{
+      const renderer=layer=worker=new Worker(new URL('./valeWorker.ts',import.meta.url),{type:'module'})
+      const offscreen=canvas.transferControlToOffscreen()
+      await new Promise<void>((resolve,reject)=>{
+        const id=setTimeout(reject,4000)
+        renderer.onerror=()=>{clearTimeout(id);reject()}
+        renderer.onmessage=()=>{clearTimeout(id);resolve()}
+        renderer.postMessage({canvas:offscreen,run:motion},[offscreen])
+      })
+      return
+    }catch{
+      if(worker!==layer)return
+      worker?.terminate()
+      worker=undefined
+      const fresh=document.createElement('canvas')
+      fresh.setAttribute('aria-hidden','true')
+      canvas.replaceWith(fresh);canvas=fresh
+    }
+  }
+  const {landscape}=await import('./vale')
+  landscape(canvas)(0)
+}
+const backdrop=paintTitle().then(()=>launch.classList.add('ready')).catch(()=>{})
+const afterPaint=()=>new Promise<void>(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)))
+async function step(text:string,progress:number){
+  if(installer.open)installer.close()
+  updateButton.hidden=login.hidden=retry.hidden=logout.hidden=true
+  meter.hidden=false
+  launch.classList.remove('problem')
+  status.textContent=text
+  meter.style.setProperty('--loaded',String(progress))
+  await afterPaint()
+}
+function menu(text:string,signIn=false){
+  clearTimeout(timeout)
+  updateButton.hidden=!nativeAndroid
+  meter.hidden=true
+  launch.classList.toggle('problem',!signIn)
+  login.hidden=!signIn
+  retry.hidden=signIn
+  logout.hidden=signIn||!api?.uid
+  status.textContent=text
+}
+function report(online:boolean,reason:string){
+  if(online&&running)return
+  running=online
+  const token=++transition
+  clearTimeout(timeout)
+  if(online){
+    void step('Welcome to Willow Vale',1)
+    setTimeout(()=>{
+      if(token!==transition)return
+      launch.classList.add('reveal')
+      setTimeout(()=>{
+        if(token!==transition)return
+        launch.hidden=true
+        worker?.terminate()
+        worker=undefined
+        block(false)
+      },motion?690:110)
+    },motion?360:0)
+  }else{
+    block(true)
+    if(launch.hidden&&motion)void paintTitle().catch(()=>{})
+    launch.hidden=false
+    launch.classList.remove('reveal')
+    if(reason==='Signing out…'){void step(reason,.98);return}
+    if(reason){menu(reason);return}
+    void step(navigator.onLine?'Joining Willow Vale…':'Connection lost. Reconnecting…',.94)
+    timeout=window.setTimeout(()=>menu('Still waiting for Willow Vale. Check your connection.'),12000)
+  }
+}
+function failure(error:unknown){
+  const e=error as {code?:string,message?:string}
+  const msg:Record<string,string>={
+    'permission-denied':'Unable to access your cloud save. Check the Firebase permissions.',
+    'invalid':'This cloud save could not be opened safely.',
+    'setup':'Willow Vale is unavailable. Check your connection and retry.',
+    'auth/unauthorized-domain':'This domain needs to be authorized in Firebase.',
+    'auth/popup-blocked':'Allow the Google sign-in window and try again.',
+    'auth/popup-closed-by-user':'Sign in to enter Willow Vale.'
+  }
+  const canLogin=!!api&&!api.uid&&navigator.onLine
+  menu(msg[e.code??e.message??'']??(canLogin?'Google sign-in cancelled or unavailable. Try again.':'Unable to reach Willow Vale. Check your connection.'),canLogin)
+}
+async function enter(){
+  if(!api?.uid)return
+  const profile=api.profile
+  await step('Finding your keeper…',.18)
+  timeout=window.setTimeout(()=>menu('Waiting for your cloud save. Check your connection.'),15000)
+  const [cloud,{play}]=await Promise.all([api.read(),import('./play'),backdrop])
+  clearTimeout(timeout)
+  if(!api.uid||api.profile!==profile)throw Error('signed-out')
+  await play(api,cloud,step,report)
+}
+login.onclick=async()=>{
+  if(!api)return
+  try{
+    // Open the account chooser in the original click gesture.
+    const action=api.login()
+    void step('Signing in…',.12)
+    await action
+    await enter()
+  }catch(e){failure(e)}
+}
+retry.onclick=()=>location.reload()
+logout.onclick=async()=>{
+  try{await api?.logout()}finally{location.reload()}
+}
+async function boot(){
+  timeout=window.setTimeout(()=>menu('Connection timed out. Check your network.'),15000)
+  try{
+    api=await (await import('./firebase')).connect()
+    await backdrop
+    clearTimeout(timeout)
+    if(api.uid)await enter()
+    else menu('Multiplayer  ·  Progress saved to your Google account',true)
+  }catch(e){failure(e)}
+}
+void boot()

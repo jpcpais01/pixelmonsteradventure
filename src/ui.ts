@@ -335,7 +335,7 @@ export class UI{
   private mini:Minimap
   private showing:Game['fight']=null
   private updates:((game:Game)=>void)[]=[]
-  private account:Account
+  readonly account:Account
   constructor(public g:Game,public r:Renderer){
     this.account=new Account(g)
     this.mini=new Minimap(g)
@@ -612,7 +612,7 @@ export class UI{
         body=`<div class="settingsBody">
           <div class="mixer"><h3>Sound</h3>${channels.map(key=>volumeRow(g,key)).join('')}</div>
           <div class="prefs"><h3>Gameplay</h3>${[['footsteps','Footsteps',g.sound.footsteps],['closeView','Close camera (Z)',s.close],['low','Reduced effects',s.low]].map(([k,l,v])=>`<button data-do="${k}" role="switch" aria-checked="${v}">${l}<span>${v?'On':'Off'}</span></button>`).join('')}</div></div>
-          ${g.fight?'<p>Progress saves after battle.</p>':btn('account',g.profile?'Account & multiplayer · Cloud saves':'Account & multiplayer  ›','accountLink')}${actions(btn('guide','Field notes')+(nativeAndroid&&!g.fight?btn('updates','Check for updates'):'')+(canExpand?btn('fullscreen',expanded()?'Exit fullscreen':'Fullscreen'):'')+btn('close','Resume','primary'))}`;break
+          ${g.fight?'<p>Progress saves after battle.</p>':btn('account','Account & multiplayer · Cloud saves','accountLink')}${actions(btn('guide','Field notes')+(nativeAndroid&&!g.fight?btn('updates','Check for updates'):'')+(canExpand?btn('fullscreen',expanded()?'Exit fullscreen':'Fullscreen'):'')+btn('close','Resume','primary'))}`;break
       case 'coastReward':{
         heading='The light returns'
         const [cape,...gains]=g.result.split('\n')

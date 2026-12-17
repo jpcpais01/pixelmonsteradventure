@@ -1,6 +1,6 @@
 {
   "name": "wildlands",
-  "version": "0.14.1",
+  "version": "0.15.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -28,6 +28,7 @@
     "test:meadow": "node tests/meadow.mjs",
     "test:motion": "node tests/motion.mjs",
     "test:team": "node tests/team.mjs",
+    "test:title": "node tests/title.mjs",
     "test:play": "node tests/play.mjs",
     "audio:plan": "node scripts/elevenlabs.mjs plan",
     "audio:generate": "node --use-env-proxy --env-file-if-exists=.env.local scripts/elevenlabs.mjs generate",

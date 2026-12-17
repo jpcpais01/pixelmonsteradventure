@@ -4,7 +4,8 @@ import {coastCliff,shore} from './coast'
 import {river,width,type Point} from './world'
 const {abs,min,max,sin,cos}=Math
 const smooth=(n:number)=>{const a=min(1,max(0,n));return a*a*(3-2*a)}
-export const tilt=Math.SQRT1_2
+export const fieldPitch=50
+export const tilt=sin(fieldPitch*Math.PI/180)
 export const yaw=-14*Math.PI/180
 export const cs=cos(yaw),sn=sin(yaw),focal=940
 export const spans=crossings.map(y=>({x:y===7?246:Math.round(river(y)),y}))
@@ -46,7 +47,7 @@ export function floor(x:number,y:number){
 }
 export class Lens{
   cx=0;cy=0;cz=0;w=1;h=1
-  pitchSin=tilt;pitchCos=tilt
+  pitchSin=tilt;pitchCos=cos(fieldPitch*Math.PI/180)
   pitch(degrees:number){
     const radians=degrees*Math.PI/180
     this.pitchSin=sin(radians);this.pitchCos=cos(radians)

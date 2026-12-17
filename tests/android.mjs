@@ -1,6 +1,5 @@
 import {xiaomi17} from './xiaomi17.mjs'
-import {previousState,assertFreshStart} from './previous-save.mjs'
-import {saveKey} from '../src/save.ts'
+import {previousState} from './previous-save.mjs'
 // Smoke-test the actual packaged assets with no connection to a game server.
 // Simulate the native transport and let the bundled Capacitor bridge detect it.
 import assert from 'node:assert/strict'
@@ -66,22 +65,22 @@ try{
 
   const tap=action=>page.locator('[data-do="'+action+'"]').last().tap()
   const back=()=>page.evaluate(()=>window.dispatchEvent(new Event('wildkin-back',{cancelable:true})))
+  const webClientId='123-test.apps.googleusercontent.com'
+  await page.route('https://raw.githubusercontent.com/**/public/firebase-config.json',route=>route.fulfill({
+    headers:{'Access-Control-Allow-Origin':'*'},json:{webClientId,apiKey:'demo',appId:'1:123:web:abcd',
+      databaseURL:'https://demo-valley-default-rtdb.firebaseio.com',authDomain:'demo-valley.firebaseapp.com',projectId:'demo-valley'}
+  }))
   await page.goto('https://localhost/')
-  await page.locator('.cc-banner').waitFor()
+  await page.locator('#login').waitFor()
   assert.equal(await page.title(),'Wildlands')
-  assert.equal(await page.locator('.cc-banner').textContent(),'Wildlands')
-  assert.equal(await page.locator('#launch').count(),0)
-  await tap('create')
-  await assertFreshStart(page)
-  await tap('select1')
-  await tap('choose')
-  await tap('settings')
+  assert.equal(await page.locator('.creation,#terrain').count(),0)
   assert.equal(await page.locator('[data-do=fullscreen]').count(),0)
   const card=page.locator('.updateCard')
   const capture=async name=>{
     if(process.env.SHOTS)await page.screenshot({path:join(process.env.SHOTS,name+'.png')})
   }
-  await capture('settings')
+  await page.waitForTimeout(600)
+  await capture('Title')
   await tap('updates')
   assert.match(await card.textContent(),/connection/)
   await tap('checkUpdate')
@@ -109,20 +108,11 @@ try{
   assert.match(await card.textContent(),/Installer opened/)
   assert.equal(await page.evaluate(()=>window.updatesTest.downloads),2)
   assert.equal(await back(),false)
-  assert.equal(await back(),false)
   assert.equal(await back(),true)
-  await page.reload()
-  await page.locator('[data-do=settings]').waitFor()
-  assert.equal(await page.evaluate(saveKey=>JSON.parse(localStorage[saveKey]).party.length,saveKey),1)
   assert.equal(await page.evaluate(async()=>(await navigator.serviceWorker.getRegistrations()).length),0)
   assert.deepEqual(errors,[])
   // Android uses the release configuration and the native Google picker.
   // Simulate cancellation, without contacting any production provider.
-  const webClientId='123-test.apps.googleusercontent.com'
-  await page.route('https://raw.githubusercontent.com/**/public/firebase-config.json',route=>route.fulfill({
-    headers:{'Access-Control-Allow-Origin':'*'},json:{webClientId,apiKey:'demo',appId:'1:123:web:abcd',
-      databaseURL:'https://demo-valley-default-rtdb.firebaseio.com',authDomain:'demo-valley.firebaseapp.com',projectId:'demo-valley'}
-  }))
   await page.evaluate(()=>{
     Capacitor.PluginHeaders=[{name:'GoogleAccount',methods:[{name:'signIn',rtype:'promise'}]}]
     Capacitor.nativePromise=async(plugin,method,options)=>{
@@ -130,13 +120,11 @@ try{
       throw Error('Cancelled')
     }
   })
-  await tap('settings')
-  await tap('account')
   await tap('cloud-login')
-  await page.getByText(/Google sign-in failed or was cancelled/).waitFor()
+  await page.getByText(/Google sign-in cancelled or unavailable/).waitFor()
   assert.deepEqual(await page.evaluate(()=>window.picker),{plugin:'GoogleAccount',method:'signIn',options:{clientId:webClientId}})
-  assert.equal(await page.evaluate(()=>localStorage.getItem('wildkin/2/active')),null)
+  assert.equal(await page.locator('.creation,#terrain').count(),0)
   assert.deepEqual(errors,[])
   console.log('Native Google sign-in bridge and cancellation passed.')
-  console.log(`${files.length} packaged files verified. Offline start, companion choice, Back, simulated update flow, settings and save reload passed.`)
+  console.log(`${files.length} packaged files verified. Login requirement, Back and simulated update flow passed.`)
 }finally{await browser.close()}

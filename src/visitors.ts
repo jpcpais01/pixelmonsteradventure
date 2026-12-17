@@ -18,7 +18,7 @@ export function packet(g:Game,wave:number){
     const item=gear.items[index]
     return item?item.tier+1:0
   }).join('')
-  const status=g.trial||g.fight?1:g.flight?2:0
+  const status=!lead?3:g.trial||g.fight?1:g.flight?2:0
   return {
     avatar:JSON.stringify([name,job,style,hair,skin,outfit,g.level,lead?.id??0,(lead?.level??0)>=4]),
     pose:[home.x,home.y,home.angle*100,g.pet.x,g.pet.y,g.pet.angle*100,status].map(Math.round).join(','),
@@ -34,6 +34,7 @@ export function receive(old:Visitor|undefined,data:{avatar:string,pose:string,si
       typeof outfit!=='string'||!/^[0-4]{8}$/.test(outfit)||!Number.isInteger(id)||!species[id]||
       !Number.isInteger(level)||level<1||level>9999||typeof name!=='string')return
     const [tx,ty,a,px,py,b,status]=coords,ta=a/100,pa=b/100
+    if(status===3)return // Reserved while the keeper chooses a companion.
     if([tx,px].some(x=>x< -limits[0]||x>limits[2])||[ty,py].some(y=>y< -limits[1]||y>limits[3]))return
     const character=loadCharacter({name,job,style,hair,skin})
     const gear:Gear={items:[],equipped:[]}

@@ -219,13 +219,16 @@ export class Sound {
     this.sync()
   }
 
+  private paused=false
+  setPaused(value:boolean){this.paused=value;this.sync()}
+
   private sync = () => {
     const ctx = this.ctx
     if (!ctx) return
     for(const key of channels)this.adjust(key)
     this.samples?.update(this.music,this.ambience,this.fight)
     if(this.sfx)this.samples?.warm()
-    if (document.hidden || !(this.music || this.sfx || this.ambience)) {
+    if (this.paused || document.hidden || !(this.music || this.sfx || this.ambience)) {
       window.clearInterval(this.timer)
       this.timer = undefined
       void ctx.suspend().catch(() => {})

@@ -27,7 +27,7 @@ export class WorldRoom {
   constructor(db:Database,uid:string,g:Game,changed:()=>void){
     this.db=db;this.uid=uid;this.g=g;this.changed=changed
   }
-  get joined(){return !!this.seat}
+  get joined(){return !!this.seat&&this.connected}
   get started(){return this.timer!==undefined}
   get now(){return Date.now()+this.offset}
   join(){
@@ -113,6 +113,10 @@ export class WorldRoom {
   }
   private tick(){
     if(!this.seat){void this.claim();return}
+    if(Date.now()-this.last>lease){
+      this.fail('Your place expired. Reconnect to Willow Vale.')
+      return
+    }
     if(this.sending||!this.connected)return
     const next=packet(this.g,this.waveAt)
     const patch:Record<string,unknown>={}

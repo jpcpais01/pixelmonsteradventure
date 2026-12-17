@@ -3,6 +3,7 @@ import {getAuth,connectAuthEmulator,GoogleAuthProvider,signInWithPopup,signInWit
 import {getFirestore,connectFirestoreEmulator,doc,getDoc,runTransaction,serverTimestamp} from 'firebase/firestore/lite'
 import {getDatabase,connectDatabaseEmulator} from 'firebase/database'
 import {registerPlugin} from '@capacitor/core'
+import {encodeCloud,decodeCloud} from './save'
 import {nativeAndroid} from './display'
 import {WorldRoom} from './realtime'
 import type {Game} from './game'
@@ -67,9 +68,12 @@ export async function connect(){
     },
     async read(){
       const snap=await getDoc(player())
-      return snap.exists()?snap.data() as Snapshot:undefined
+      if(!snap.exists())return {state:'',revision:0}
+      const {state,revision}=snap.data() as Snapshot
+      return {state:decodeCloud(state),revision}
     },
     async write(state:string,revision:number){
+      state=encodeCloud(state)
       const ref=player()
       return runTransaction(store,async tx=>{
         const old=await tx.get(ref)

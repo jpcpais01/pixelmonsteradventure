@@ -126,7 +126,7 @@ export function paintVault(node:HTMLCanvasElement){
   glow(168,226,65,p,'#95b8ff',.57)
 }
 
-export const gatePitch=48
+export const gatePitch=58
 const platforms=new Map<boolean,HTMLCanvasElement>()
 // Project the carved deck and its vertical skirt in the same camera as
 // the actors. A stationary lens lets the masonry be reused frame to frame.

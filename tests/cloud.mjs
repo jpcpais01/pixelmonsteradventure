@@ -6,6 +6,8 @@ import {mkdirSync} from 'node:fs'
 import {initializeApp,deleteApp} from 'firebase/app'
 import {getAuth,connectAuthEmulator,GoogleAuthProvider,signInWithCredential} from 'firebase/auth'
 import {getDatabase,connectDatabaseEmulator,goOffline} from 'firebase/database'
+import {getFirestore,connectFirestoreEmulator,doc,getDoc,setDoc,serverTimestamp} from 'firebase/firestore/lite'
+import {decodeCloud,saveKey,slotKey} from '../src/save.ts'
 import {WorldRoom} from '../src/realtime.ts'
 const app=initializeApp({projectId:'demo-wildlands',apiKey:'demo',databaseURL:'https://demo-wildlands-default-rtdb.firebaseio.com'})
 const auth=getAuth(app),db=getDatabase(app)
@@ -22,7 +24,6 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/
 for(const key of ['HTTP_PROXY','HTTPS_PROXY','http_proxy','https_proxy'])delete process.env[key]
 let page=await browser.newPage(xiaomi17)
 page.setDefaultTimeout(40000)
-page.on('requestfailed',r=>console.log('failed',r.url().split('?')[0]))
 const tap=async id=>page.locator('[data-do="'+id+'"]').last().tap()
 const shot=async label=>{
   if(!process.env.SHOTS)return
@@ -32,68 +33,74 @@ const shot=async label=>{
 }
 const errors=[]
 page.on('pageerror',e=>{errors.push(e.message);console.log(String(e))})
-page.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,170))})
-try{
-  await page.goto(url)
-  await page.locator('.creation').waitFor()
-
-  await tap('create');await tap('select1');await tap('choose')
-  await tap('settings');await tap('account')
-  await page.locator('[data-do=cloud-login]').waitFor()
-
-  const popup=page.waitForEvent('popup')
-  await tap('cloud-login')
-  const chooser=await popup
+const legacy=initializeApp(app.options,'old')
+const legacyAuth=getAuth(legacy),store=getFirestore(legacy)
+connectAuthEmulator(legacyAuth,'http://127.0.0.1:9099',{disableWarnings:true})
+connectFirestoreEmulator(store,'127.0.0.1',8080)
+const email='willow'+Date.now()+'@example.com'
+const id=JSON.stringify({sub:email,email,email_verified:true})
+const old=await signInWithCredential(legacyAuth,GoogleAuthProvider.credential(id))
+const record=doc(store,'players',old.user.uid),profile=slotKey('demo-wildlands_'+old.user.uid)
+const previous=JSON.stringify({created:true,character:{name:'Legacy'},xp:5000,party:[{id:7,level:14,hp:30}],pos:{x:12,y:13}})
+await setDoc(record,{revision:1,updated:serverTimestamp(),state:previous})
+const signIn=async()=>{
+  await page.locator('#login').waitFor()
+  assert.equal(await page.locator('.creation,#terrain').count(),0)
+  const [chooser]=await Promise.all([page.waitForEvent('popup'),tap('cloud-login')])
   await chooser.waitForLoadState()
   assert.match(chooser.url(),/127.0.0.1:9099/)
-  await chooser.getByText('Add new account',{exact:false}).first().click({timeout:5000})
-  const email='willow'+Date.now()+'@example.com'
-  await chooser.locator('#email-input').fill(email)
-  await chooser.locator('#sign-in').click()
+  await chooser.getByText(email,{exact:true}).first().click()
   console.log('Google test account selected')
-  await page.locator('[data-do=cloud-copy]').waitFor()
-  await shot('Choose')
-  await Promise.all([page.waitForNavigation(),tap('cloud-copy')])
-  await page.locator('[data-do=settings]').waitFor()
-  const profile=await page.evaluate(()=>localStorage['wildkin/2/active'])
-  assert.match(profile,/^demo-wildlands_/)
+}
+try{
+  await page.addInitScript(previous=>{localStorage['wildkin/2']=previous},previous)
+  await page.goto(url)
+  await page.locator('#launch.ready').waitFor()
+  await signIn()
+  await shot('Loading')
+  await page.locator('#launch').waitFor({state:'hidden',timeout:85000})
+  await page.locator('.creation').waitFor()
+  await page.locator('.cc-name input').fill('Lyra')
+  await tap('create');await tap('select1');await tap('choose')
+  const save=()=>page.evaluate(k=>JSON.parse(localStorage[k]),profile)
+  assert.equal((await save()).xp,0)
+  assert.equal((await save()).character.name,'Lyra')
+  console.log('Reset legacy device and cloud campaign, auto-joined')
+  room.join()
   await tap('settings');await tap('account')
+  await page.locator('[data-do=cloud-roster]').waitFor()
+  assert.equal(await page.locator('[data-do=cloud-leave],[data-do=cloud-copy]').count(),0)
   await tap('cloud-save')
   await page.getByText(/saved to your Google account/i).waitFor()
-  room.join()
-  await tap('cloud-join')
-  await page.locator('[data-do=cloud-wave]').waitFor()
-  await page.locator('[data-do=cloud-roster]').waitFor()
+  const state=(await getDoc(record)).data().state
+  assert.equal(JSON.parse(decodeCloud(state)).party.length,1)
   await shot('Joined')
   room.wave()
   await tap('cloud-wave')
   await shot('Wave')
+  await page.context().setOffline(true)
+  await page.locator('#launch').waitFor()
+  assert.equal(await page.locator('#hud').evaluate(el=>el.inert),true)
+  await page.context().setOffline(false)
+  await page.locator('#launch').waitFor({state:'hidden'})
   await tap('account')
-  await tap('cloud-leave')
   await tap('cloud-logout')
   await Promise.all([page.waitForNavigation(),tap('cloud-signout')])
-  await page.locator('[data-do=settings]').waitFor()
-  assert.equal(await page.evaluate(()=>localStorage.getItem('wildkin/2/active')),null)
-  assert.ok(await page.evaluate(()=>JSON.parse(localStorage['wildkin/2']).party.length===1))
+  await page.locator('#login').waitFor()
+  console.log('Saved, met another player, paused offline, resumed, signed out')
   await page.close()
   page=await browser.newPage(xiaomi17)
   page.on('pageerror',e=>errors.push(e.message))
   await page.goto(url)
-  await page.locator('.creation').waitFor()
-  await tap('account')
-  await page.locator('[data-do=cloud-login]').waitFor()
-  await shot('SignIn')
-  const [restored]=await Promise.all([page.waitForEvent('popup'),tap('cloud-login')])
-  await restored.getByText(email,{exact:true}).first().click()
-  await tap('cloud-restore')
-  await Promise.all([page.waitForNavigation(),tap('cloud-load')])
+  await signIn()
+  await page.locator('#launch').waitFor({state:'hidden',timeout:85000})
   await page.locator('[data-do=settings]').waitFor()
-  assert.equal(await page.evaluate(()=>localStorage['wildkin/2/active']),profile)
-  assert.equal(await page.evaluate(()=>JSON.parse(localStorage['wildkin/2/'+localStorage['wildkin/2/active']]).party.length),1)
+  assert.equal((await save()).party.length,1)
+  assert.equal((await save()).character.name,'Lyra')
   assert.deepEqual(errors,[])
-  console.log('Login, separate guest slot, save, join, wave, leave, logout and restore passed')
+  console.log('Second device restored current campaign automatically')
 }catch(e){
   console.log((await page.locator('body').innerText()).slice(-400))
   throw e
-}finally{await room.leave();goOffline(db);await deleteApp(app);await browser.close()}
+}finally{await room.leave();goOffline(db);await deleteApp(app);await deleteApp(legacy);await browser.close()}
 process.exit(0)

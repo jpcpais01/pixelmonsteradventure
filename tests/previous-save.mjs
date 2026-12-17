@@ -14,10 +14,10 @@ export function previousState(url){
   ]}]}
 }
 
-export async function assertFreshStart(page){
+export async function assertFreshStart(page,profile=saveKey){
   const {old,mix,save}=await page.evaluate(key=>({
     old:localStorage['wildkin/1'],mix:localStorage['wildkin/audio'],save:JSON.parse(localStorage[key])
-  }),saveKey)
+  }),profile)
   assert.equal(old,previous)
   assert.equal(mix,audio)
   assert.equal(save.slowBattle,true)

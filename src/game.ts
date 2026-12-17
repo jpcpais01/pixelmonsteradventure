@@ -5,7 +5,7 @@ import {loadAuras,auraStats,rarityOf,type AuraState} from './auras'
 import {stable,legacyMounts,mountStats,type Mount} from './mounts'
 import {ashPacks,ashLoot} from './volcanic'
 import {starGate,storefronts} from './town'
-import {saveKey,previousPreferences,currentProfile,slotKey} from './save'
+import {saveKey,previousPreferences,slotKey} from './save'
 import {earnPatrol,capacity,loadAdventure,keepers,ringCenter,rideXP,type Adventure} from './adventure'
 import {planTrial,resolveTrial,type Trial,type TrialKind} from './trials'
 import {isNight,restDuration,timeLabel} from './clock'
@@ -60,8 +60,8 @@ type Save={
 export type Effect={kind:string,caster?:Point,victim?:Fighter,scale?:number,targetScale?:number,source:Point,target:Point,age:number,life:number,id:number,label?:string,special?:boolean,move?:0|1|2}
 export {saveKey}
 export class Game{
-  readonly profile=currentProfile()
-  readonly localKey=slotKey(this.profile)
+  readonly profile:string
+  readonly localKey:string
   visitors=new Map<number,Visitor>()
   waveUntil=0
   onSave=(_state:string)=>{}
@@ -106,9 +106,11 @@ export class Game{
   private runSpeed=0
   captureLog:string[]=[]
   recruit?:number
-  constructor(){
+  constructor(session?:{profile:string,state:string}){
+    this.profile=session?.profile??''
+    this.localKey=slotKey(this.profile)
     try{
-      const data=JSON.parse(localStorage.getItem(this.localKey)||'null')
+      const data=JSON.parse((session?session.state:localStorage.getItem(this.localKey))||'null')
       if(data?.party?.length||data?.created){
         this.save={...this.save,...data,ambience:data.ambience??data.sfx??true,
           survey:Number.isInteger(data.survey)?data.survey&((1<<circles.length)-1):0,
@@ -128,7 +130,9 @@ export class Game{
           m.hp=Math.ceil(stats(m).hp*ratio)
         }
       }else if(!data)Object.assign(this.save,previousPreferences())
-    }catch{}
+    }catch{
+      if(session?.state)throw Error('invalid')
+    }
     this.save.talents=loadTalents(this.save.character.job,this.level,this.save.talents)
     if(this.save.petId!==-1&&!this.save.pets.includes(this.save.petId))this.save.petId=0
     for(const m of this.party)if(rarityOf(m.id)<3||![1,2].includes(m.skin??0))delete m.skin
