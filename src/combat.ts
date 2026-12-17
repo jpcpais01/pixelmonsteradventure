@@ -290,13 +290,13 @@ export type Special=typeof specialAttacks[number]
 export const xpNeeded = (m: Mon) => 80 + 10 * m.level
 
 /** Percentages are in points (e.g. critical = 10 means 10%). */
-export function stats(m: Mon): Stats {
+export function stats(m: Mon, legacy=false): Stats {
   const b = species[m.id].base
   const n = m.level - 1
   const form = evolved(m) ? 1 : 0
   const path = pathOf(m)
   return {
-    hp: Math.round(b.hp * (1 + n * .12 + form * .18 + (path ? .18 : 0))),
+    hp: Math.round((legacy?1:2.2) * b.hp * (1 + n * .12 + form * .18 + (path ? .18 : 0))),
     attack: Math.round(b.attack * (1 + n * .135 + form * .2) * (m.crowned?1.05:1) * (path==='Sun'?1.08:1)),
     speed: b.speed + Math.min(n, 20) + form * 6 + (path?4:0),
     critical: b.critical + Math.min(Math.floor(n / 2), 10) + form * 2 + (path==='Sun'?4:0),
@@ -336,7 +336,7 @@ export function awardXP(m: Mon, amount: number) {
 
 type Point = { x: number; y: number }
 export type Spawn = Point & {
-  mon: Mon, boss?:string
+  mon: Mon, boss?:string, celestial?:{vitality:number,power:number}
   // Identity and pose of a creature already walking in the field.
   field?: Point & {angle:number,moving:boolean}
   idleTime?:number
@@ -497,12 +497,10 @@ export class Battle {
   private elapsed = 0
   private priority?: Fighter
   private keeper?: KeeperBonuses
-  linkTarget?: Fighter
 
-  prepareKeeper(b: KeeperBonuses, target: Fighter, link:boolean){
+  prepareKeeper(b: KeeperBonuses, target: Fighter){
     this.keeper=b
     this.focus(target)
-    if(link)this.linkTarget=target
     target.markTime=b.openingMark
     for(const ally of this.units){
       if(ally.side)continue
@@ -537,9 +535,17 @@ export class Battle {
     })
     this.units = [...allies.map(spawn(0)), ...enemies.map(spawn(1))]
     for(const u of this.units)if(u.side&&u.boss){
-      u.maxHP=u.attributes.hp=u.mon.hp=Math.round(u.maxHP*(u.boss==='Vesper'?2.8:2.25))
-      u.attributes.attack*=1.22
+      u.maxHP=u.attributes.hp=u.mon.hp=Math.round(u.maxHP*(u.celestial?.vitality??(u.boss==='Vesper'?2.8:2.25)))
+      u.attributes.attack*=u.celestial?.power??1.22
       u.attributes.speed*=1.12
+    }
+    // Keep an outnumbered pack on the field long enough to use abilities.
+    // Celestial guardians already have their own party-size curve.
+    const extra=Math.max(0,allies.length-enemies.length)
+    if(extra)for(const u of this.units)if(u.side&&u.field){
+      const ratio=u.mon.hp/u.maxHP
+      u.maxHP=u.attributes.hp=Math.round(u.maxHP*(1+extra*.27))
+      u.mon.hp=Math.round(u.maxHP*ratio)
     }
     this.fighters = this.units
     const xs = this.units.map(u => u.x)
@@ -561,7 +567,7 @@ export class Battle {
   }
 
   private resolve() {
-    // Includes external removals such as a successful capture.
+    // Includes external removals from the field.
     if (!this.units.some(u => !u.side && u.mon.hp > 0)) this.result = 'lose'
     else if (!this.units.some(u => u.side && u.mon.hp > 0)) this.result = 'win'
   }
@@ -606,7 +612,7 @@ export class Battle {
   }
 
   // The pet has already completed its windup and projectile flight. Reuse
-  // normal hit, guard, capture floor and knockout handling on contact.
+  // normal hit, guard, knockout handling on contact.
   petStrike(target:Fighter,factor:number){
     if(this.result||!Number.isFinite(factor)||factor<=0)return 0
     const source=this.units.find(u=>!u.side&&u.mon.hp)
@@ -660,7 +666,7 @@ export class Battle {
   }
 
   private restore(source: Unit, target: Unit, hp: number, move: MoveIndex = 0) {
-    const amount = Math.min(target.attributes.hp - target.mon.hp, Math.round(hp*(target.side?1:this.keeper?.healing??1)))
+    const amount = Math.min(target.attributes.hp - target.mon.hp, Math.round(hp*(target.side?1:this.keeper?.healing??1)*Math.max(0,1-Math.max(0,this.elapsed-24)/18)))
     if (target.mon.hp <= 0 || amount <= 0) return
     target.mon.hp += amount
     this.emit({ kind: 'heal', source, target, amount, duration: .45, critical: false, move, special: move !== 0 })
@@ -935,7 +941,7 @@ export class Battle {
     // If separated by impassable terrain, lob an indirect attack. Never
     // teleport through an obstacle, or leave a fight stuck in a dead end.
     u.blocked = ready ? u.blocked + STEP : 0
-    if (direct || u.blocked > 3) {
+    if (direct || u.blocked > (this.elapsed>20?1.5:3)) {
       this.attack(u, foe, direct ? u.plan : 0, direct, speed, boosted)
     }
     let vx = 0, vy = 0
@@ -1328,9 +1334,10 @@ export class Battle {
       }
     }
     const defense=target.attributes.defense*(1-(passives?.pierce??0))
-    const reduced = raw * exposed * protection * multiplier * 100 / (100 + defense)
-    // The party holds back its finishing blow on the one designated recruit.
-    const limit=target.mon.hp-(target===this.linkTarget?1:0)
+    // Escalate only prolonged fights to break healer and guard stalemates.
+    const pressure=1+Math.max(0,this.elapsed-28)*.075
+    const reduced = pressure * raw * exposed * protection * multiplier * 100 / (100 + defense)
+    const limit=target.mon.hp
     if(limit<=0)return 0
     const amount = Math.min(limit, Math.max(1, Math.round(reduced)))
     target.mon.hp -= amount
@@ -1352,7 +1359,7 @@ export class Battle {
       if(!bolt&&passives.drain)this.restore(source,source,amount*passives.drain,move)
     }
     // A boss answers the first heavy burst with a short ward and gets
-    // one more opportunity to use its signature techniques before a Link.
+    // one more opportunity to use its signature techniques before defeat.
     if(target.boss&&!target.secondWind&&target.mon.hp&&health(target)<=.6){
       target.secondWind=true
       target.guardTime=Math.max(target.guardTime,2.4)

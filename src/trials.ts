@@ -1,8 +1,27 @@
 import {capacity,dailyBoss,bossNames,keepers,arenaLevel,ringCenter,eventScore,settle} from './adventure'
 import {awardGear,marketDay} from './gear'
 import {makeMon,stats,nameOf,species,type Mon,type Spawn,type Fighter} from './combat'
+import {starGate} from './town'
 import type {Game} from './game'
 
+// The first three guardians can be challenged with just the starter.
+// A guardian has a regional floor. Its level only follows part of the
+// party's excess training, so an extra level or teammate always helps.
+const floors=[1,2,2,1,4,1,8,9,10,5,6,9,10,11,12,10,13,13,6,7,8,9]
+// Area attacks, life drain and repeat guards already scale with the
+// size of the opposing team. Single-target moves need more pressure.
+const intensity=[1.29,1,1.32,1.72,1,1.63,1.36,1.29,1,1,1.34,1.32,.97,1.2,1.06,1.14,1.39,1,1.46,1,1.38,1.19]
+export function guardian(id:number,level:number,n:number){
+  const floor=floors[id]
+  const size=floor<=1?1:floor<=4?2:floor<=9?3:4
+  const rank=Math.max(floor,Math.floor(floor+.66*(level-floor)))
+  const force=size+Math.max(0,n-size)*.66
+  const base=species[id].base
+  const vitality=(1.74+1.39*(force-1))*110/base.hp
+  const power=intensity[id]*(1.14+.59*(force-1))*16/base.attack
+  return {floor,size,rank,vitality,power}
+}
+export const atGate=(g:Game)=>Math.hypot(g.hero.x-starGate.x,g.hero.y-starGate.y)<49
 export type TrialKind='arena'|'event'|'bond'|'duel'
 export type Trial={
   kind:TrialKind,id:number,day:number,home:{x:number,y:number,angle:number},
@@ -31,9 +50,11 @@ export function planTrial(g:Game,kind:TrialKind,id=0):Trial|undefined{
       break
     }
     case 'bond':
-      if(!species[id]||!(a.seen&1<<id)||party.some(m=>m.id===id))return
-      ids=[id,...team.slice(2).map((_,i)=>(id+2+i*3)%species.length)]
-      enemyLevel+=1
+      if(g.pane!=='starGate'||!atGate(g)||!Number.isInteger(id)||!species[id]||
+        !(a.seen&1<<id)||party.some(m=>m.id===id))return
+      ids=[id]
+      boss='Astral '+species[id].name
+      enemyLevel=guardian(id,level,n).rank
       break
     case 'event':
       if(g.level<arenaLevel||day<a.day)return
@@ -47,7 +68,8 @@ export function planTrial(g:Game,kind:TrialKind,id=0):Trial|undefined{
   })
   // Sparring uses fresh copies. Healing and defeat cannot change field HP.
   const allies=team.map((p,i)=>({...position(i,n,-1),mon:{...party[p],hp:stats(party[p]).hp}}))
-  const foes=ids.map((s,i)=>({...position(i,ids.length,1),mon:makeMon(s,enemyLevel),boss:i?undefined:boss}))
+  const foes:Spawn[]=ids.map((s,i)=>({...position(i,ids.length,1),mon:makeMon(s,enemyLevel),boss:i?undefined:boss}))
+  if(kind==='bond')foes[0].celestial=guardian(id,level,n)
   const {x,y,angle}=g.hero
   return {kind,id,day,team,allies,foes,home:{x,y,angle}}
 }
@@ -77,25 +99,27 @@ export function resolveTrial(g:Game,t:Trial,win:boolean,fighters:Fighter[]){
         notes.push('Briarhorn unlocked · Ground mount')
       }
       const m=g.party.find(m=>m.id===id)
-      if(!m)recruit({...makeMon(id,4),crowned:true})
+      if(!m)notes.push(a.seen&1<<id?'Recruit '+species[id].name+' at the Star Gate.':'Find '+species[id].name+' in the wild to unlock its Star Gate trial.')
       else if(!m.crowned){m.crowned=true;notes.push(nameOf(m)+' earned the event crown!')}
     }
   }else if(win){
     if(kind==='duel'){
       const k=keepers[id]
       a.clears|=1<<id
-      coins=k.coins;xp=coins+60;keeperXP=coins
+      coins=k.coins;xp=Math.round(coins*.5)+25;keeperXP=Math.round(coins*.45)
       notes.push(k.title+' complete · '+awardGear(s.gear,s.character.job,k.slot,k.tier),'Visit '+k.name+' for daily patrols')
     }else if(kind==='bond'){
-      recruit(makeMon(id,Math.max(1,t.foes[0].mon.level-1)))
-      xp=75;keeperXP=50
+      // Every bond starts at the original form. Fusion cannot manufacture
+      // XP by repeatedly winning a free guardian challenge.
+      recruit(makeMon(id))
+      notes.push('Lv. 1 · Waiting in reserve')
     }else{
       const n=t.team.length
       a.arenaWins++;a.sigils++
-      coins=10*n;xp=50*n+Math.min(300,5*t.foes[0].mon.level);keeperXP=75
+      coins=10*n;xp=18*n+Math.min(120,2*t.foes[0].mon.level);keeperXP=30
       notes.push('Arena win '+a.arenaWins+' · +1 sigil')
     }
   }
-  if(!win)notes.push('Your companions left the ring unharmed.')
+  if(!win)notes.push(kind==='bond'?'Train your team and retry the Star Gate for free.':'Your companions left the ring unharmed.')
   return {coins,xp,keeperXP,notes}
 }

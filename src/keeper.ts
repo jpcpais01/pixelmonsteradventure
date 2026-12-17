@@ -4,17 +4,23 @@ import {clear} from './navigation'
 import {dist,type Point,type World} from './world'
 import type {Body} from './motion'
 
-export const moves=['heal','buff','bolt','link'] as const
+export const moves=['heal','buff','bolt'] as const
 export type Spell=typeof moves[number]
 export const spellInfo={
-  heal:{name:'Mend',description:'Restore 35% team HP',cooldown:12,windup:.4,recovery:.42},
+  heal:{name:'Mend',description:'Restore up to 35% team HP',cooldown:12,windup:.4,recovery:.42},
   buff:{name:'Rally',description:'Boost power and speed',cooldown:15,windup:.38,recovery:.44},
   bolt:{name:'Bolt',description:'Strike a vulnerable foe',cooldown:7,windup:.31,recovery:.34},
-  link:{name:'Link',description:'Catch the targeted foe',cooldown:3,windup:.36,recovery:.48},
 }
 export const slots=3
 export function loadSpells(value:unknown):Spell[]{
-  if(!Array.isArray(value))return ['heal','bolt','link']
+  if(!Array.isArray(value))return [...moves]
+  // Preserve the equipped spells and replace a retired Link slot.
+  if(value.includes('link')){
+    const next=moves.filter(key=>value.includes(key))
+    const missing=moves.find(key=>!next.includes(key))
+    if(missing)next.push(missing)
+    return next
+  }
   return moves.filter(key=>value.includes(key)).slice(0,slots)
 }
 type Cast={spell:Spell,target:Fighter,age:number,released:boolean}
@@ -30,15 +36,14 @@ function face(body:Body,angle:number,dt:number){
  * creatures, keeping a clear view of their projected formation. */
 export class Keeper {
   cast?:Cast
-  cooldown={heal:0,buff:0,bolt:0,link:0}
+  cooldown={heal:0,buff:0,bolt:0}
   private destination?:Point
   private nextPlan=0
   private vx:number
   private vy:number
   private delay=.62
   private elapsed=0
-  private linked=false
-  constructor(readonly spells:readonly Spell[],readonly preferred:Fighter,approach?:Body,speed=0){
+  constructor(readonly spells:readonly Spell[],readonly preferred:Fighter,approach?:Body,speed=0,private boundary?:(x:number,y:number)=>boolean){
     this.vx=approach?cos(approach.angle)*speed:0
     this.vy=approach?sin(approach.angle)*speed:0
   }
@@ -63,7 +68,7 @@ export class Keeper {
     let best=score(h)+19,goal:Point|undefined
     const consider=(p:Point,bias=0)=>{
       const value=score(p)+bias
-      if(value>best&&world.walkable(p.x,p.y)&&clear(world,h,p)){
+      if(value>best&&(!this.boundary||this.boundary(p.x,p.y))&&world.walkable(p.x,p.y)&&clear(world,h,p)){
         best=value;goal=p
       }
     }
@@ -88,16 +93,13 @@ export class Keeper {
     const allies=units.filter(a=>!a.side),foes=units.filter(a=>a.side)
     if(!allies.length||!foes.length)return
     const weakest=allies.reduce((a,b)=>hp(a)<hp(b)?a:b)
-    const link=ready('link')&&!this.linked&&this.preferred.mon.hp>0
-    if(link&&hp(this.preferred)<=.3)return ['link',this.preferred]
     if(ready('heal')&&(hp(weakest)<.61||allies.filter(a=>hp(a)<.77).length>=2))
       return ['heal',weakest]
     if(ready('buff')&&!fight.buffTime&&foes.some(f=>hp(f)>.34))
       return ['buff',allies.reduce((a,b)=>stats(a.mon).attack>stats(b.mon).attack?a:b)]
     if(ready('bolt')){
       const score=(f:Fighter)=>1-hp(f)+(f.markTime?.42:0)-(f.guardTime?.45:0)+(f===this.preferred?.19:0)
-      const candidates=foes.filter(f=>!link||f!==this.preferred||hp(f)>.48)
-      if(candidates.length)return ['bolt',candidates.reduce((a,b)=>score(a)>score(b)?a:b)]
+      return ['bolt',foes.reduce((a,b)=>score(a)>score(b)?a:b)]
     }
   }
 
@@ -112,8 +114,7 @@ export class Keeper {
       if(!units.length)return
       if(this.nextPlan<=0)this.position(h,units,world)
       const goal=this.destination
-      const urgent=fight.linkTarget&&hp(fight.linkTarget)<=.3
-      if(urgent||this.delay<=0&&(!goal||this.elapsed>1.16)){
+      if(this.delay<=0&&(!goal||this.elapsed>1.16)){
         const decision=this.decide(fight,units)
         if(decision){
           const [spell,target]=decision
@@ -132,7 +133,7 @@ export class Keeper {
         this.vy+=(sin(angle)*rate-this.vy)*ease
         const x=h.x+this.vx*dt,y=h.y+this.vy*dt
         const step=Math.hypot(x-h.x,y-h.y)
-        if(step>dt*3&&world.walkable(x,y)){
+        if(step>dt*3&&(!this.boundary||this.boundary(x,y))&&world.walkable(x,y)){
           face(h,atan2(this.vy,this.vx),dt)
           h.x=x;h.y=y;h.distance+=step;h.moving=true
           return
@@ -152,11 +153,9 @@ export class Keeper {
       face(h,toward(h,target),dt)
       if(cast.age>=info.windup){
         cast.released=true
-        // A heal during the wind-up can take a creature out of Link range.
-        if(!fight.result&&target.mon.hp&&(spell!=='link'||hp(target)<=.3)){
+        if(!fight.result&&target.mon.hp){
           release(spell,target)
           this.cooldown[spell]=fight.spellCooldown(spell,info.cooldown)
-          if(spell==='link')this.linked=true
         }
       }
     }

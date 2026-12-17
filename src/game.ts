@@ -2,7 +2,7 @@ import {pets,updatePet} from './pets'
 import {loadAuras,auraStats,rarityOf,type AuraState} from './auras'
 import {stable,legacyMounts,mountStats,type Mount} from './mounts'
 import {ashPacks,ashLoot} from './volcanic'
-import {storefronts} from './town'
+import {starGate,storefronts} from './town'
 import {saveKey,previousPreferences} from './save'
 import {earnPatrol,capacity,loadAdventure,keepers,ringCenter,rideXP,type Adventure} from './adventure'
 import {planTrial,resolveTrial,type Trial,type TrialKind} from './trials'
@@ -51,7 +51,7 @@ const habitats=[
 ]
 export type Wild=Roamer&{mon:Mon,group:number,away:number}
 type Save={
-  adventure:Adventure,
+  vitality:number,adventure:Adventure,
   survey:number,lights:number,created:boolean,character:Character,xp:number,talents:number[],gear:Gear,quests:QuestState,spells:Spell[],
   xpBank:number,auras:AuraState,stable:number[],pets:number[],petId:number,
   slowBattle?:boolean,mountId?:number,support:number[],party:Mon[],pos:Point,coins:number,potions:number,wins:number,music:boolean,ambience:boolean,sfx:boolean,time:number,close:boolean,low:boolean,loot:number[],defeated:number[]}
@@ -66,7 +66,7 @@ export class Game{
   pet={...this.hero}
   trial?:Trial
   save:Save={
-    adventure:loadAdventure(),
+    vitality:2,adventure:loadAdventure(),
     survey:0,lights:0,created:false,character:defaultCharacter(),xp:0,talents:[],gear:newGear(),quests:newQuests(),spells:loadSpells(null),
     xpBank:0,auras:loadAuras(),stable:[],pets:[0],petId:0,
     support:[],party:[],pos:{x:0,y:0},coins:60,potions:3,wins:0,music:true,ambience:true,sfx:true,time:0,close:false,low:false,loot:[],defeated:[]}
@@ -114,6 +114,10 @@ export class Game{
           support:Array.isArray(data.support)?data.support:[],
           xp:Number.isSafeInteger(data.xp)&&data.xp>=0?data.xp:(data.wins??0)*100,spells:loadSpells(data.spells),
           gear:loadGear(data.gear),quests:loadQuests(data.quests)}
+        if(!data.vitality)for(const m of this.party){
+          const ratio=Math.min(1,m.hp/stats(m,true).hp)
+          m.hp=Math.ceil(stats(m).hp*ratio)
+        }
       }else if(!data)Object.assign(this.save,previousPreferences())
     }catch{}
     this.save.talents=loadTalents(this.save.character.job,this.level,this.save.talents)
@@ -490,7 +494,7 @@ export class Game{
     this.team=team
     this.observing=undefined
     this.battleStart=this.time
-    this.captureLog=[];this.recruit=undefined
+    this.captureLog=[];this.recruit=undefined;this.retryId=-1
 
     const allies:Spawn[]=[]
     const heading=Math.atan2(wild.y-this.hero.y,wild.x-this.hero.x)
@@ -542,8 +546,15 @@ export class Game{
         foes.push({...pos,mon:makeMon((wild.mon.id+i*3)%species.length,Math.max(1,base.mon.level-1))})
       }
     }
-    for(const f of foes)this.save.adventure.seen|=1<<f.mon.id
+    for(const f of this.group)this.save.adventure.seen|=1<<f.mon.id
     this.beginFight(allies,foes,this.group.indexOf(wild))
+  }
+  retryId=-1
+  guardianId=-1
+  visitGate(id=-1){
+    if(this.starter||this.fight||this.flight)return
+    this.guardianId=id
+    this.travel(starGate,starGate.name)
   }
   startTrial(kind:TrialKind,id=0){
     const t=planTrial(this,kind,id)
@@ -552,7 +563,7 @@ export class Game{
     this.trial=t
     this.team=t.team;this.group=[]
     this.battleStart=this.time;this.observing=undefined
-    this.captureLog=[];this.recruit=undefined
+    this.captureLog=[];this.recruit=undefined;this.retryId=-1
     this.effects=[];this.stop();this.pane=''
     Object.assign(this.hero,{x:ringCenter.x-125,y:ringCenter.y,angle:0})
     this.beginFight(t.allies,t.foes,0)
@@ -567,11 +578,11 @@ export class Game{
     this.fight=new Battle(allies,foes,open,e=>this.combatFX(e),size>3?1.08:size===3?.94:.85)
     const target=this.fight.fighters.find(f=>f.mon===foes[index].mon)!
     this.target=target
-    const spells=this.save.spells.filter(spell=>!this.trial||spell!=='link')
-    this.keeper=new Keeper(spells,target,this.hero,this.runSpeed)
+    const spells=this.save.spells
+    this.keeper=new Keeper(spells,target,this.hero,this.runSpeed,this.trial?open:undefined)
     this.clearRoute()
     const bonus=bonuses(this.save.character.job,this.save.xp,gearPower(this.save.gear),this.save.talents,this.keeperStats())
-    this.fight.prepareKeeper(bonus,target,spells.includes('link'))
+    this.fight.prepareKeeper(bonus,target)
     this.sound.battle(true);this.sound.play('call',target.mon.id,0,.16)
     // The keeper and field actors carry on moving. Keep the first strike
     // clear of the descent, preserving the interval between each fighter.
@@ -585,21 +596,7 @@ export class Game{
   }
   private release=(spell:Spell,target:Fighter)=>{
     if(!this.fight)return
-    if(spell==='link'){
-      const m=target.mon
-      this.sound.play('link')
-      this.fx('summon',target,target,.7,m.id)
-      this.fx('link',target,this.hero,.55,m.id)
-      if(this.party.some(a=>a.id===m.id)){
-        this.save.coins+=25
-        this.captureLog.push(nameOf(m)+' · +25 coins for a repeat link')
-      }else{
-        this.recruit=this.party.length
-        this.party.push({...m,baseLevel:m.level,hp:stats(m).hp})
-        this.captureLog.push(nameOf(m)+' recruited')
-      }
-      m.hp=0;this.notify(this.captureLog.at(-1)!);this.sound.play('capture',0,0,.29)
-    }else if(this.fight.cast(spell,target)){
+    if(this.fight.cast(spell,target)){
       this.sound.play(spell)
       if(spell!=='bolt')for(const ally of this.fight.fighters){
         if(!ally.side&&ally.mon.hp)this.fx(spell+'Arc',this.hero,ally,.35,ally.mon.id)
@@ -607,10 +604,11 @@ export class Game{
     }
   }
   fx(kind:string,source:Point,target:Point,life:number,id:number,label?:string,special=false,move:0|1|2=0,victim?:Fighter){
-    this.effects.push({kind,caster:source,victim,source:{x:source.x,y:source.y},target:kind==="signature"||kind==="attack"||kind==="bolt"||kind==="link"||kind.endsWith("Arc")?target:{x:target.x,y:target.y},age:0,life,id,label,special,move})
+    this.effects.push({kind,caster:source,victim,source:{x:source.x,y:source.y},target:kind==="signature"||kind==="attack"||kind==="bolt"||kind.endsWith("Arc")?target:{x:target.x,y:target.y},age:0,life,id,label,special,move})
   }
   combatFX(e:CombatEvent){
     const {kind,source,target,amount,critical,duration,special}=e
+    if(kind==='ko'&&target.celestial)return
     const pan=(a:Point)=>((a.x-this.hero.x)*cs-(a.y-this.hero.y)*sn)/185
     if(kind==='dodge')this.sound.play('dodge',0,pan(target))
     if(kind==='attack'||kind==='bolt'){
@@ -633,7 +631,7 @@ export class Game{
     const {coins,keeperXP,xp,notes}=resolveTrial(this,t,win,this.fight!.fighters)
     this.save.coins+=coins
     if(win){
-      this.growFarm()
+      if(t.kind!=='bond')this.growFarm()
       const level=this.grantXP(keeperXP)
       if(level)notes.push(level)
       for(const i of t.team){
@@ -642,6 +640,7 @@ export class Game{
         if(m.level>old)notes.push(nameOf(m)+' reached Lv. '+m.level)
       }
     }
+    if(!win&&t.kind==='bond')this.retryId=t.id
     this.battleRewards={fighterXP:xp,keeperXP,coins}
     this.result=notes.join('\n')
     this.sound.battle(false);this.sound.play(win?'win':'lose')
@@ -655,7 +654,10 @@ export class Game{
     if(!this.fight)return
     if(this.fight.result&&outcome==='flee')return
     this.endIn=0
-    if(this.trial)return this.finishTrial(this.trial,outcome==='win')
+    if(this.trial){
+      if(this.trial.kind==='bond'&&outcome==='win'&&this.fight.result!=='win')return
+      return this.finishTrial(this.trial,outcome==='win')
+    }
     const foes=this.fight.fighters.filter(f=>f.side)
     const leader=this.fight.fighters.find(f=>f.mon===this.party[0]&&f.mon.hp>0)
     this.keeper=undefined;this.fight=null;this.grace=this.time+3
@@ -668,12 +670,12 @@ export class Game{
       this.growFarm()
       const quest=this.save.quests,wasReady=ready(quest)
       const advanced=onVictory(quest,this.group[0].group,this.group.length)
-      const keeperXP=100,coins=10*foes.length
+      const keeperXP=24+5*Math.min(4,foes.length-1),coins=10*foes.length
       const level=this.grantXP(keeperXP)
       // Share reinforcement XP across the larger lineup. Reward stronger
       // foes without making level scaling compound with pack size.
       const total=foes.reduce((sum,f)=>sum+42+4*(f.mon.level+Math.min(3,f.mon.level)),0)
-      const xp=Math.round(total*Math.min(1,3.4/foes.length))
+      const xp=Math.round(total*.42*Math.min(1,3.4/foes.length))
       let gained=0
       const rewards:string[]=[]
       const patrol=earnPatrol(this.save.adventure,this.group[0].group,marketDay())
@@ -797,7 +799,9 @@ export class Game{
       if(this.fight.result){
         // Finish playing the resolving spell before opening the rewards.
         this.endIn+=dt
-        if(this.endIn>=.7)this.finish(this.fight.result)
+        const returning=this.trial?.kind==='bond'&&this.fight.result==='win'
+        if(returning&&this.endIn>=1.14&&this.endIn-dt<1.14)this.sound.play('evolve')
+        if(this.endIn>=(returning?3.2:.7))this.finish(this.fight.result)
       }
       return
     }
@@ -867,7 +871,7 @@ export class Game{
       if(d>620*620)continue
       if(d<155*155&&!(this.save.adventure.seen&1<<w.mon.id)){
         this.save.adventure.seen|=1<<w.mon.id
-        if(!this.tracking)this.notify(nameOf(w.mon)+' discovered · Creature album (J)')
+        if(!this.tracking)this.notify(nameOf(w.mon)+' discovered · Challenge at the Star Gate')
       }
       if(w===this.pending){w.moving=false;w.speed=0;continue}
       wander(w,hero,w.mon.id,this.world,dt,this.time)

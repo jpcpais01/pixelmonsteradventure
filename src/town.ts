@@ -2,10 +2,11 @@ import {townGate} from './adventure'
 import {canvas,line,oval,random,rect,round,type Ctx} from './pixels'
 
 // Each door has its own approach point on the south side of the counter.
+export const starGate={x:100,y:-77,panel:'starGate',name:'Star Gate',icon:'celestial',color:'#b8d5ff'}
 export const storefronts=[
   {x:11,y:-125,panel:'shop',name:'Willow Market',icon:'market',color:'#94d9ff'},
   {x:-80,y:-86,panel:'magic',name:'Magic Market',icon:'bolt',color:'#ddb1ff'},
-  {x:100,y:-77,panel:'pets',name:'Creature Market',icon:'paw',color:'#86efc2'},
+  starGate,
   {x:-198,y:-124,panel:'inn',name:'Willow Inn',icon:'moon',color:'#ffcb7a'},
   townGate,
   {x:-354,y:-130,panel:'guild',name:'Guild Farm',icon:'leaf',color:'#9aec89'},

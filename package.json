@@ -1,6 +1,6 @@
 {
   "name": "wildlands",
-  "version": "0.12.1",
+  "version": "0.13.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -14,6 +14,8 @@
     "test:town": "node tests/town.mjs",
     "test:volcanic": "node tests/volcanic.mjs",
     "test:causeways": "node tests/causeways.mjs",
+    "test:star-gate": "node tests/star-gate.mjs",
+    "test:guardian-balance": "node tests/guardian-balance.mjs",
     "test:rift": "node tests/rift.mjs",
     "test:guardians": "node tests/guardians.mjs",
     "test:collection": "node tests/collection.mjs",

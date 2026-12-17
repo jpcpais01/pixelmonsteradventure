@@ -11,7 +11,7 @@ test('all five regions of the journey use distinct encounters within each quest'
   }
   assert.equal(quests.reduce((n,q)=>n+q.target,0),59)
   assert.equal(quests.filter(q=>q.boss).length,5)
-  assert.equal(quests.reduce((n,q)=>n+q.xp,0),quests.length*200)
+  assert.equal(quests.reduce((n,q)=>n+q.xp,0),quests.length*110)
 })
 
 test('each boss requires all its scouts and can be claimed only once',()=>{

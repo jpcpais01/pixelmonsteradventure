@@ -1,7 +1,7 @@
 import {ashProps,paintSouth,heat,southernWater} from './volcanic'
 import {volcanoStamp} from './volcanoArt'
 import {hallStamp} from './civic'
-import {plaza,townSquare,flowerBox,storefronts,fountain} from './town'
+import {plaza,townSquare,flowerBox,storefronts,fountain,starGate} from './town'
 import {market} from './market'
 import {cover,variation,species,flora,blendRamp,coastal,coastEnd} from './biome'
 import {ruinFooting,pillar,paving,thickets,lightMap} from './landscape'
@@ -207,10 +207,10 @@ export class World{
       add(building(id),x,y,id===1?116:168,79,'house')
     }
     house(0,-198,-136);house(1,11,-142);house(2,-662,-48)
-    for(const shop of storefronts.slice(1,3)){
-      add(market(shop.panel),shop.x,shop.y-13,52,26,'stall')
-      this.props[this.props.length-1].shop=shop.panel
-    }
+    const shop=storefronts[1]
+    add(market(shop.panel),shop.x,shop.y-13,52,26,'stall')
+    this.props[this.props.length-1].shop=shop.panel
+    solid(starGate.x-26,starGate.y-34,52,22)
     for(const door of storefronts.slice(4)){
       add(hallStamp(door.panel),door.x,door.y-19,door.panel==='arena'?130:106,60,'house')
       this.props[this.props.length-1].shop=door.panel

@@ -55,7 +55,7 @@ try{
  await page.locator('.result').waitFor({timeout:65000})
  console.log('Completed encounter:',await page.locator('.result').innerText())
  const after=await save()
- assert.equal(after.party.length,2)
+ assert.equal(after.party.length,1)
  assert.equal(after.wins,1)
  await click('quests')
  await click('claimQuest')
@@ -96,7 +96,17 @@ try{
  await page.locator('[data-gear=preview]').click()
  assert.match(await page.locator('.g-preview').innerText(),/unavailable for purchase/)
  await page.locator('.g-close').click()
- await click('party')
+ await click('journal')
+ await click('detail3')
+ await click('adv:gate:3')
+ for(let attempt=0;attempt<4;attempt++){
+   await click('adv:bond:3')
+   await page.locator('.result').waitFor({timeout:180000})
+   if((await save()).party.length===2)break
+   await click('adv:gate:3')
+ }
+ assert.equal((await save()).party.length,2)
+ await page.locator('.outcome [data-do=recruit]').click()
  await click('detail1')
  await click('lead')
  await ctx.setOffline(true)

@@ -1,4 +1,4 @@
-import {patrolGroup,arenaLevel,keepers,guilds,guildRank,crops,tend,magicOffers,buyMagic,petCost,buyPet,
+import {patrolGroup,arenaLevel,keepers,guilds,guildRank,crops,tend,magicOffers,buyMagic,
   dailyBoss,bossNames,prizeFor,rivals,rankFor} from './adventure'
 import {marketDay,itemName,maxRank,owned} from './gear'
 import {species,evolved,type Mon} from './combat'
@@ -8,7 +8,7 @@ import './adventure.css'
 
 const tabs=[
   ['arena','Arena','sword'],['event','Daily boss','moon'],['errands','Side quests','scroll'],
-  ['guild','Guild farm','leaf'],['magic','Magic Market','bolt'],['pets','Creature Market','paw']
+  ['guild','Guild farm','leaf'],['magic','Magic Market','bolt'],['starGate','Star Gate','celestial']
 ]
 const pic=(name:string)=>`<i data-pic="${name}"></i>`
 const button=(action:string,label:string,disabled=false,style='')=>
@@ -21,7 +21,7 @@ const line=(art:string,title:string,info:string,action='')=>`<div class="journey
 const two=(a:string,b:string)=>`<div class="journeySplit"><div>${a}</div><div>${b}</div></div>`
 const gold=(action:string,label:string,disabled=false)=>button(action,label,disabled,'primary')
 const team=button('party','Battle team')
-const challenge='Full HP · Link disabled'
+const challenge='Full HP · Practice team'
 
 function arena(g:Game){
   const n=g.lineup.filter(i=>g.party[i].hp).length
@@ -41,7 +41,7 @@ function event(g:Game,day:number){
   if(score)board.splice(rank-1,0,{name:'You',score})
   const art=`<canvas width="240" height="168" data-actor="${id}" data-evo></canvas>`
   return two(hero([9,4,2,0,11,7,16][id],'Daily boss · 00:00 UTC',bossNames[id],art)+
-    `<p>Win a crowned ${species[id].name} or crown yours for +5% attack.</p>`+
+    `<p>Win to crown your recruited ${species[id].name} for +5% attack.</p>`+
     (locked?button('party','Opens at keeper Lv. '+arenaLevel,true):gold('adv:event:'+day,'Challenge boss')),
     `<h3>${score?'Best · #'+rank+' · '+score+' pts':'No score yet'}</h3>
     <p>Score for damage, speed and survivors. Improve your rank to earn the difference.</p>
@@ -76,26 +76,20 @@ function farm(g:Game){
 }
 function shop(g:Game,day:number){
   const a=g.save.adventure,w=g.save
-  if(g.pane==='magic')return two(hero(11,'Refreshes at 00:00 UTC','Magic Market')+
+  return two(hero(11,'Refreshes at 00:00 UTC','Magic Market')+
     `<p>${a.sigils} sigils · Earn sigils in the arena and daily boss event. Buying an owned item increases its rank.</p>${button('arena','Arena')}`,
     magicOffers(day).map(({tier,slot,cost},i)=>{
       const item=w.gear.items[owned(w.gear,slot,tier)],full=item?.rank===maxRank
       return line(pic('magic'+slot+'-'+tier),itemName(w.character.job,slot,tier),(tier===3?'Epic':'Rare')+(item?' · Rank '+item.rank:''),
         button('adv:gear:'+day+':'+i,full?'Max':(item?'Rank up ':'Buy ')+cost+'✦',full||a.sigils<cost))
     }).join(''))
-  return two(hero(2,w.coins+' coins','Creature Market')+
-    `<p>Adopt discovered creatures at Lv. 1, or win a free bond trial in the album.</p>${button('journal','Creature album')}${button('retinue','Pets & mounts')}`,
-    '<div class="petOffers">'+species.map((m,i)=>{
-      const have=w.party.some(q=>q.id===i),seen=!!(a.seen&1<<i)
-      return line(pic('face'+i),m.name,m.type,button('adv:adopt:'+i,have?'Owned':!seen?'Unseen':pic('coin')+petCost(i),have||!seen||w.coins<petCost(i)))
-    }).join('')+'</div>')
 }
 export function journeyPanel(g:Game){
   const pane=g.pane,day=marketDay(),a=g.save.adventure
   const npc=keepers.findIndex(k=>k.panel===pane)
   const current=npc>=0?'errands':pane==='ladder'?'event':pane
   if(!tabs.some(t=>t[0]===current))return
-  const nav=tabs.map(([key,title,icon])=>button(key,pic(icon)+title,false,current===key?'chosen':'')).join('')
+  const nav=tabs.map(([key,title,icon])=>button(key==='starGate'?'adv:gate':key,pic(icon)+title,false,current===key?'chosen':'')).join('')
   let content=''
   if(npc>=0){
     const k=keepers[npc],done=!!(a.clears&1<<npc)
@@ -143,6 +137,10 @@ export function journeyAction(g:Game,action:string){
     case 'fight':return g.startTrial('arena')
     case 'duel':return g.startTrial('duel',i)
     case 'event':if(i===marketDay())return g.startTrial('event');break
+    case 'gate':return g.visitGate(x===undefined?-1:i)
+    case 'select':
+      if(g.pane==='starGate'){g.guardianId=i;g.render()}
+      return
     case 'bond':return g.startTrial('bond',i)
     case 'join':if(a.guild===-1&&guilds[i])a.guild=i;break
     case 'leave':if(a.plots.every(p=>p.crop<0))a.guild=-1;break
@@ -150,9 +148,6 @@ export function journeyAction(g:Game,action:string){
       message=tend(a,i,verb==='sow'?j:-1,w,g.lineup.map(index=>g.party[index]))
       break
     case 'gear':if(i===marketDay())message=buyMagic(a,w,w.character.job,i,j);break
-    case 'adopt':
-      if(buyPet(a,w,g.party,i))message=species[i].name+' joined your reserve'
-      break
   }
   g.sound.play(message?'xp':'tap')
   g.persist();g.render()

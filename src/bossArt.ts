@@ -130,6 +130,7 @@ function mote(p:Ctx,id:number,x:number,y:number,t:number){
 /** Draw at the same projected feet and scale as the creature. The seal
  * sits on the floor, particles spiral both behind and in front of the body. */
 export function bossAura(p:Ctx,x:number,y:number,scale:number,id:number,t:number,front:boolean,name?:string){
+  if(name?.startsWith('Astral '))id=[0,1,2,3,4,5,6,3,4,1,2,0,6,4,2,0,0,5,1,3,4,2][id]
   if(name==='Redwing'&&id===3)id=6
   if(!(scale>0)||!colors[id])return
   const c=colors[id],alpha=p.globalAlpha,r=radius[id]

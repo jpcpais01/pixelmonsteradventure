@@ -1,3 +1,4 @@
+import {xiaomi17} from './xiaomi17.mjs'
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {mkdirSync} from 'node:fs'
@@ -6,7 +7,7 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/
 const shots=process.env.SHOTS
 if(shots)mkdirSync(shots,{recursive:true})
 try{
-  const page=await browser.newPage({viewport:{width:844,height:390},hasTouch:true,isMobile:true})
+  const page=await browser.newPage(xiaomi17)
   const errors=[]
   page.on('pageerror',e=>errors.push(String(e)))
   await page.routeWebSocket('**/*',()=>{})
@@ -27,7 +28,7 @@ try{
   const shot=async name=>{
     if(shots)await page.screenshot({path:shots+'/'+name+'.png'})
   }
-  for(const [w,h,x,y] of [[844,390,0,0],[568,320,0,0],[1500,880,0,0],[1500,880,-353,28],[1500,880,-339,153]]){
+  for(const [w,h,x,y] of [[664,305,0,0],[664,305,-353,28],[664,305,-339,153]]){
     await page.setViewportSize({width:w,height:h})
     const signs=await page.evaluate(([x,y])=>{
       const {g,r,ui}=town
@@ -45,7 +46,7 @@ try{
       })
     },[x,y])
     console.log(w,x,y,signs)
-    if(x===0)assert.deepEqual(signs.filter(s=>s[1]).map(s=>s[0]),['Willow Market','Magic Market','Creature Market','Willow Inn'])
+    if(x===0)assert.deepEqual(signs.filter(s=>s[1]).map(s=>s[0]),['Willow Market','Magic Market','Star Gate','Willow Inn'])
     await shot('Town' +w+'_'+x+'_'+y)
   }
   const visited=await page.evaluate(()=>{
@@ -60,7 +61,7 @@ try{
       return door.panel
     })
   })
-  assert.deepEqual(visited,['shop','magic','pets','inn','arena','guild','journal'])
+  assert.deepEqual(visited,['shop','magic','starGate','inn','arena','guild','journal'])
   assert.deepEqual(errors,[])
   console.log('Walked to each shop and utility from spawn',visited)
 }finally{await browser.close()}

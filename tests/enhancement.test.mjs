@@ -170,7 +170,7 @@ test('multiple hits in one technique can trigger each ascension passive only onc
   assert.equal(moon.events.filter(e=>e.kind==='heal'&&e.source===moon.actor).length,1)
 })
 
-test('pet strikes respect active combatants, guard, capture floor and knockout events',()=>{
+test('pet strikes respect active combatants, guard and knockout events',()=>{
   const {sim,actor,foes,events}=encounter('Moon')
   const [a,b]=foes
   assert.equal(sim.petStrike(actor,1),0)
@@ -180,13 +180,12 @@ test('pet strikes respect active combatants, guard, capture floor and knockout e
   assert.ok(initial>0)
   a.guardTime=1
   assert.ok(sim.petStrike(a,1)<initial)
-  sim.linkTarget=a
   sim.petStrike(a,1000)
-  assert.equal(a.mon.hp,1)
+  assert.equal(a.mon.hp,0)
   sim.petStrike(b,1000)
   assert.equal(b.mon.hp,0)
   assert.equal(sim.petStrike(b,1),0)
-  assert.equal(events.filter(e=>e.kind==='ko').length,1)
+  assert.equal(events.filter(e=>e.kind==='ko').length,2)
 })
 
 test('Sun reapplies its fresh mark after Glasscoil consumes the old mark',()=>{

@@ -1,3 +1,4 @@
+import {gatePanel} from './gatePanel'
 import {CollectionMenu,mountPreview} from './collection'
 import {petIcon} from './pets'
 import './collection.css'
@@ -59,7 +60,7 @@ const fieldNotes=[
   ['scroll','Story quests',4,'Tap the quest tracker to travel to your next objective. Open the quest log with Q to read past chapters and claim rewards.'],
   ['paw','Travel mounts',16,'Skycrest unlocks at keeper Lv. 2 and Briarhorn at Lv. 10 or after a daily boss win. Riding trains your mount. Choose one on the map, or open Pets & mounts in the backpack.'],
   ['sword','Battle team',7,'Open Battle team with C to choose your companions. They fight automatically. Tap a portrait during combat to follow its target, or tap 1× to slow down.'],
-  ['link','Recruitment',2,'Equip Link before a battle. Tap a creature to target it or approach the closest one. Link catches it at 30% HP. A repeat catch earns 25 coins.'],
+  ['celestial','Recruitment',2,'Find a wild creature to record it in your album. Win XP and coins in the wild. Travel to the Star Gate in Willowbrook and defeat its Astral form to recruit it. You can retry for free.'],
   ['leaf','Adventures',11,'Open Adventures with G to find side quests, guilds and markets. The arena and daily boss unlock at keeper level 5.'],
   ['market','Willow Market',0,'Travel to town from your backpack with B. Visit Willow Market for new gear and potions. Stock changes daily. Open Equipment with I to compare and wear your finds.']
 ] as const
@@ -81,13 +82,17 @@ function outcomePanel(g:Game){
     <span>${pic('paw')}+${fighterXP} XP each</span><span>${face()}+${keeperXP} Keeper XP</span><span aria-label="+${coins} coins">${pic('coin')}+${coins}</span>
   </div>`:''
   const captures=g.captureLog.map(line=>g.recruit===undefined?`<p>${line}</p>`:
-    btn('recruit',face(g.party[g.recruit])+line+'<b aria-hidden="true">›</b>','newFriend')).join('')
+    `<div class="newBond">${face(g.party[g.recruit])}${line}</div>`).join('')
   const notes=g.result?g.result.split('\n').map(line=>'<p>'+line+'</p>').join(''):''
-  const quest=win&&g.questReady?btn('quests','Quest rewards','primary'):''
+  const wild=g.group.find(w=>!g.party.some(m=>m.id===w.mon.id))
+  const extra=g.retryId>=0?btn('adv:gate:'+g.retryId,'Star Gate','primary'):
+    g.recruit!==undefined?btn('recruit','Battle team','primary'):
+    win&&wild?btn('adv:gate:'+wild.mon.id,'Star Gate'):''
+  const quest=win&&g.recruit===undefined&&g.questReady?btn('quests','Quest rewards','primary'):''
   return `<section class="panel frame outcome" role="dialog" aria-modal="true" aria-label="${heading}">
     <h2>${heading}</h2>${gains}
     <div class="result">${captures}${notes}</div>
-    ${actions(btn('close','Continue '+key('E'),quest?'':'primary')+quest)}
+    ${actions(btn('close','Continue '+key('E'),quest||extra?'':'primary')+extra+quest)}
   </section>`
 }
 function mountPicker(g:Game){
@@ -127,7 +132,7 @@ function teamPanel(g:Game,scene:number,swap:boolean){
     <div class="teamPicker">
       ${rowTitle('Companions',lineup.length+' / '+g.teamSize+' active')}
       <div class="teamChoices">${choices}</div>
-      ${party.length>g.teamSize?'':`<p>${party.length===1?'Use Link to recruit your first support.':'Your team joins battles automatically.'}</p>`}
+      ${party.length>g.teamSize?'':`<p>${party.length===1?'Visit the Star Gate to recruit your first support.':'Your team joins battles automatically.'}</p>`}
     </div>
     </div><div class="teamControls">
       <div class="teamSelection" aria-live="polite">${pic('type'+m.id)}<div>
@@ -152,7 +157,7 @@ function creaturePanel(g:Game,page:number){
   const rank=rarityOf(m.id)
   const portrait=scenic(scene,actor(m)+`<div class="name">${nameOf(m)} ${type(m)}</div>`)
   const collection=journal?`<div class="albumCount">${list.filter(q=>seen(q.id)).length} / ${list.length} seen</div>`:''
-  const controls=journal?(have(m.id)?btn('enhance','Enhance','primary',!!g.fight):seen(m.id)?btn('adv:bond:'+m.id,'Win to recruit','primary'):''):
+  const controls=journal?(have(m.id)?btn('enhance','Enhance','primary',!!g.fight):seen(m.id)?btn('adv:gate:'+m.id,'Travel to Star Gate','primary',!!g.fight):''):
     btn('potion',pic('potion')+'Potion × '+s.potions,'',!s.potions||m.hp===vals.hp||!!g.fight)+btn('enhance','Enhance','primary',!!g.fight)+btn('backTeam','Team')
   const note=have(m.id)?`Lv. ${m.level} · ${m.xp} / ${xpNeeded(m)} XP`:habitat||'Find in the wild'
   const detail=page===0?`<p>${a.description}</p>
@@ -393,6 +398,9 @@ export class UI{
       if(previous!==g.pane)root.classList.add('arrive')
       paintMenu(root,g)
       drawIcons(this.modal,g)
+      const guardians=this.modal.querySelector<HTMLElement>('.gateList')
+      const choice=guardians?.querySelector<HTMLElement>('[aria-pressed=true]')
+      if(guardians&&choice)guardians.scrollTop=Math.max(0,choice.offsetTop-guardians.offsetTop-choice.offsetHeight-8)
       const strip=this.modal.querySelector<HTMLElement>('.albumStrip')
       if(strip){
         const selected=strip.querySelector<HTMLElement>('[aria-pressed=true]')
@@ -519,6 +527,7 @@ export class UI{
     }
     if(this.showing!==g.fight)return this.draw()
     if(g.fight){
+      this.hud.classList.toggle('bonding',g.trial?.kind==='bond'&&g.fight.result==='win')
       for(const update of this.updates)update(g)
       return
     }
@@ -542,6 +551,7 @@ export class UI{
   }
   panel(){
     const g=this.g,s=g.save
+    if(g.pane==='starGate')return gatePanel(g)
     const journey=journeyPanel(g)
     if(journey)return journey
     let heading='',body=''
@@ -556,7 +566,7 @@ export class UI{
         body=guide(this.note)
         break
       case 'spells':heading='Keeper spells';body=`${loadout(g)}
-        <p>Tap a spell to equip or remove it. Your keeper casts automatically. Link catches your target at 30% HP.</p>
+        <p>Tap a spell to equip or remove it. Healing fades after 24 seconds of battle. Attacks grow stronger after 28 seconds.</p>
         ${actions(btn('guide','Field notes')+btn('close','Done','primary'))}`;break
       case 'inn':
         heading='Rest by the fire'
@@ -645,7 +655,7 @@ export class UI{
       g.watch(Number(action.slice(5)))
       this.update();g.sound.play('tap');return
     }
-    if(/^equip[0-3]$/.test(action))return g.equipSpell(moves[i])
+    if(/^equip[0-2]$/.test(action))return g.equipSpell(moves[i])
     if(/^note[0-7]$/.test(action)){this.note=i;return this.draw()}
     if(action.startsWith('chapter')){
       this.chapter=Number(action.slice(7))
@@ -685,7 +695,7 @@ export class UI{
       this.swapping=false
       if(action.startsWith('fill')){
         const reserve=g.party.findIndex((m,index)=>m.hp>0&&!g.lineup.includes(index))
-        if(reserve<0)return g.notify(g.party.length===g.lineup.length?'Recruit a companion with Link first':'Restore a companion with a potion first')
+        if(reserve<0)return g.notify(g.party.length===g.lineup.length?'Recruit a companion at the Star Gate first':'Restore a companion with a potion first')
         if(!g.lineup.includes(g.detail))return g.setSupport(g.detail)
         g.detail=reserve
         return this.draw()

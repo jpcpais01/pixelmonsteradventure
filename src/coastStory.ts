@@ -14,4 +14,4 @@ export const coastPacks=[
 export const coastLoot=[[1044,233],[950,-340],[1145,-447],[1274,-80],[1370,155],[1335,460],[1550,-310],[1520,288],[1030,503],[1700,-161],[1100,-90],[1454,-551]]
 export const nextSignal=(lit:number)=>signals.findIndex((_,i)=>!(lit&(1<<i)))
 export const signalCount=(lit:number)=>signals.filter((_,i)=>lit&(1<<i)).length
-export const prize={xp:500,coins:360,slot:6,tier:3}
+export const prize={xp:275,coins:360,slot:6,tier:3}

@@ -1,3 +1,4 @@
+import {starGate} from './town'
 import {keepers,townGate} from './adventure'
 import {cover,blendRamp,coastal,coastEnd} from './biome'
 import {circles} from './outlands'
@@ -269,6 +270,11 @@ export class Minimap{
       }
     })
     if(!g.starter&&!g.fight){
+      const gx=mx(starGate.x)-left,gy=my(starGate.y)-top
+      oval(p,'#1c2041',gx,gy,7,7)
+      oval(p,'#b4e7ff',gx,gy,6,6)
+      oval(p,'#48368b',gx,gy,5,5)
+      rect(p,'#fffada',gx-3,gy,7,1);rect(p,'#fffada',gx,gy-3,1,7)
       for(const [i,obj] of [...keepers,townGate].entries()){
         if(g.save.adventure.clears&1<<i)continue
         const x=mx(obj.x)-left,y=my(obj.y)-top

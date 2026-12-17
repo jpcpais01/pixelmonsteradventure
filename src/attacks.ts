@@ -120,46 +120,19 @@ function crystal(p:Ctx,x:number,y:number,h:number,lean:number,pal:string[]){
   }
 }
 
-// Bolt is released from the keeper's raised hand. Link travels the opposite
-// way, winding the creature's light back into the device.
+// Bolt is released from the keeper's raised hand.
 function spell(p:Ctx,e:Effect){
-  const link=e.kind==='link',t=clip(e.age/e.life)
-  const c=e.caster??e.source
-  const x0=link?e.source.x:c.x,y0=link?e.source.y:c.y
+  const t=clip(e.age/e.life)
+  const {x:x0,y:y0}=e.caster??e.source
   const x1=e.target.x,y1=e.target.y
   const a=atan2(y1-y0,x1-x0)
-  const x=x0+(link?0:cos(a)*17),y=y0-(link?18:27)*(e.scale??1)+(link?0:sin(a)*8)
-  const u=x1-(link?cos(a)*17:0),v=y1-(link?27:17)*(e.targetScale??1)
+  const x=x0+cos(a)*17,y=y0-27*(e.scale??1)+sin(a)*8
+  const u=x1,v=y1-17*(e.targetScale??1)
   const span=hypot(u-x,v-y)
   const nx=-sin(a),ny=cos(a)
   const alpha=p.globalAlpha
   p.save()
-  if(link){
-    const k=t*t*(3-2*t)
-    const X=(s:number)=>blend(x,u,s)+nx*11*sin(PI*s)
-    const Y=(s:number)=>blend(y,v,s)-27*sin(PI*s)+ny*11*sin(PI*s)
-    light(p,X(k),blend(y0,y1,k),25,10,'#16dfff',.34)
-    for(let i=0;i<3;i++){
-      let bx=u,by=v
-      for(let j=1;j<=28;j++){
-        const f=j/28,s=1-f*(1-k)
-        const d=sin(PI*f)*(i===0?0:6*sin(s*12-t*11+i*PI))
-        const px=X(s)+nx*d,py=Y(s)+ny*d
-        p.globalAlpha=alpha*((i===0?.85:.55)*clip(t*12))
-        streak(p,i===0?'#64fdff':'#219acf',bx,by,px,py,i===0?2:1)
-        if((j+round(t*40)+i)%8===0)glint(p,px,py,1,'#a8feff')
-        bx=px;by=py
-      }
-    }
-    p.globalAlpha=alpha
-    for(let i=0;i<15;i++){
-      const s=clip(k-(i%6)*.024)
-      const r=(1-t)*13*sin(i*31.7),d=i*2.39+t*10
-      rect(p,i%2?'#11d7fb':'#bafff9',X(s)+r*cos(d),Y(s)+r*sin(d),2,2)
-    }
-    light(p,X(k),Y(k),24,24,'#1dbff6',.72)
-    glint(p,X(k),Y(k),4,'#cafffc')
-  }else{
+  {
     // A leader channel branches out first, then a short white return stroke.
     const head=clip(t*1.14),n=max(8,round(span/9)),phase=Math.floor(e.age*23)
     for(let layer=0;layer<3;layer++){
@@ -197,7 +170,7 @@ const release=[15,15,16,21,21,2,15,13,9,26,27,25,24,24,24,15,0,19,12,16,24,14,14
 /** Projected feet, not the sprite center, define the path on the terrain.
  * A separate height function drives the airborne material above its shadow. */
 export function projectile(p:Ctx,e:Effect){
-  if(e.kind==='bolt'||e.kind==='link')return spell(p,e)
+  if(e.kind==='bolt')return spell(p,e)
   const id=e.id,pal=inks[id],move=e.move??(e.special?1:0)
   const key=id*3+move,t=clip(e.age/e.life)
   const hop=(key===7||key===20||key===49||key===58)&&e.life<.35

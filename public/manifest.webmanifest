@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Wildlands",
   "short_name": "Wildlands",
-  "description": "Explore Willow Vale, link with wild creatures and fight as a team.",
+  "description": "Discover wild creatures in Willow Vale and recruit them by defeating their Astral guardians at the Star Gate.",
   "start_url": "/",
   "scope": "/",
   "display": "fullscreen",

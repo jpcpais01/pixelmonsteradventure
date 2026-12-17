@@ -1,7 +1,7 @@
 import test from 'node:test'
 import {stable,ridingXP,ridingRank} from '../src/mounts.ts'
 import assert from 'node:assert/strict'
-import {capacity,loadAdventure,tend,rideXP,buyMagic,buyPet,magicOffers,rankFor,prizeFor,rivals,settle,eventScore} from '../src/adventure.ts'
+import {capacity,loadAdventure,tend,rideXP,buyMagic,magicOffers,rankFor,prizeFor,rivals,settle,eventScore} from '../src/adventure.ts'
 import {Battle,makeMon,stats} from '../src/combat.ts'
 import {newGear,owned} from '../src/gear.ts'
 
@@ -42,14 +42,8 @@ test('planting spends coins once, requires victories and grants each harvest onc
   assert.equal(a.harvests,1)
 })
 
-test('buy only seen, unowned companions and cap gear at rank 3',()=>{
-  const a=loadAdventure(),party=[],w={potions:0,coins:500,gear:newGear()}
-  assert.equal(buyPet(a,w,party,9),false)
-  a.seen=1<<9
-  assert.ok(buyPet(a,w,party,9))
-  w.coins=500
-  assert.equal(buyPet(a,w,party,9),false)
-  assert.equal(w.coins,500)
+test('magic purchases are limited to gear and capped at rank 3',()=>{
+  const a=loadAdventure(),w={potions:0,coins:500,gear:newGear()}
   const {slot,tier}=magicOffers(14)[0]
   assert.equal(buyMagic(a,w,1,14,0),undefined)
   a.sigils=15

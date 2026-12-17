@@ -1,4 +1,4 @@
-import {awardXP,makeMon,species,type Mon} from './combat.ts'
+import {awardXP,species,type Mon} from './combat.ts'
 import {awardGear,maxRank,owned,type Wallet} from './gear.ts'
 
 export const arenaLevel=5
@@ -87,14 +87,6 @@ export function buyMagic(a:Adventure,w:Wallet,job:number,day:number,i:number){
   a.sigils-=offer.cost
   return awardGear(w.gear,job,slot,tier)
 }
-export const petCost=(id:number)=>[260,260,260,360,360,360,520,520,520,420,520,650,750,710,680,600,860,810,470,510,590,640][id]
-export function buyPet(a:Adventure,w:Wallet,party:Mon[],id:number){
-  if(!petCost(id)||!(a.seen&1<<id)||w.coins<petCost(id)||party.some(m=>m.id===id))return false
-  w.coins-=petCost(id)
-  party.push(makeMon(id))
-  return true
-}
-
 export const dailyBoss=(day:number)=>[0,4,5,3,1,2,6][day%7]
 export const bossNames=['Ashfall','Rosebriar','Maelstrom','Cloudbreak','Nightbell','Obsidian','Voltspire']
 // A fixed field of local rivals makes scores comparable across retries and

@@ -69,7 +69,7 @@ test('team heal skips KO allies, buff lasts six seconds, bolt hits selected enem
   assert.equal(sim.buffTime, 0)
 })
 
-test('capturing even the final foe cancels pending impacts and ends the encounter', () => {
+test('a knockout of the final foe cancels pending impacts and ends the encounter', () => {
   const events = []
   const sim = new Battle([spawn(2, -30)], [spawn(3, 30)], open, e => events.push(e), 1, steady)
   sim.update(.42)
@@ -115,17 +115,17 @@ test('mixed teams converge on vulnerable targets, share healing and deal splash 
   assert.ok([3,5].some(id => from('damage', id).length > from('attack', id).length))
 })
 
-test('each starter can win a first solo encounter with a capture window', () => {
+test('each starter can win a first solo encounter through a complete knockout', () => {
   for (const starter of [0, 1, 2]) {
     const sim = new Battle([spawn(starter, -54)], [spawn(3, 54)], open, undefined, .6, steady)
-    let weakened = 0
-    for (let i = 0; i < 15 * 60 && !sim.result; i++) {
+    let ticks = 0
+    for (let i = 0; i < 40 * 60 && !sim.result; i++) {
       sim.update(1 / 60)
-      const hp = sim.fighters[1].mon.hp
-      if (hp > 0 && hp <= 40) weakened++
+      ticks++
     }
     assert.equal(sim.result, 'win')
-    assert.ok(weakened >= 1.5 * 60)
+    assert.ok(ticks>=10*60)
+    assert.equal(sim.fighters[1].mon.hp,0)
   }
 })
 
@@ -151,6 +151,11 @@ test('all 66 techniques are used, telegraphed on time, and respect their indepen
       const id = e.source.mon.id
       const kit = movesFor(id)
       assert.equal(e.special, !!e.move)
+      if(e.kind==='heal'&&id===19&&e.move===2){
+        for(const move of movesFor(e.target.mon.id).slice(1)){
+          if(previous.has(move.name))previous.set(move.name,previous.get(move.name)-120)
+        }
+      }
       if (e.kind === 'attack') {
         if (!e.origin) {
           const key = kit[e.move].name
@@ -159,7 +164,7 @@ test('all 66 techniques are used, telegraphed on time, and respect their indepen
           assert.equal(e.source.move, e.move)
           assert.equal(e.source.time, 0)
           if (e.move && previous.has(key)) {
-            assert.ok(tick - previous.get(key) >= kit[e.move].cooldown * 60 - 1e-8)
+            assert.ok(tick - previous.get(key) >= kit[e.move].cooldown * 60 - 1e-8, key+' '+(tick-previous.get(key)))
           }
           previous.set(key, tick)
           used.add(key)
@@ -358,7 +363,7 @@ test('Comet Veil clears allied debuffs without cleansing the other side', () => 
   assert.ok(foe.markTime > 2)
 })
 
-test('Celestial Choir keeps its remaining stars in flight after a Link', () => {
+test('Celestial Choir keeps its remaining stars in flight after a knockout', () => {
   const events = []
   const sim = new Battle([spawn(8,-60)], [-36,0,36].map(y => spawn(5,60,y)), open, e => {
     if (!e.source.side) events.push(e)
@@ -373,7 +378,7 @@ test('Celestial Choir keeps its remaining stars in flight after a Link', () => {
   sim.update(.67)
   const damage = events.filter(e => e.kind === 'damage')
   assert.deepEqual(damage.map(e => e.target), attacks.slice(1).map(e => e.target))
-  assert.deepEqual(events.filter(e => e.kind === 'heal').map(e => e.amount), [4,4])
+  assert.deepEqual(events.filter(e => e.kind === 'heal').map(e => e.amount), [9,9])
 })
 
 test('Crown Rush closes the distance and pins the target', () => {

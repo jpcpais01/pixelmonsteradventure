@@ -1,9 +1,10 @@
+import {xiaomi17} from './xiaomi17.mjs'
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium'})
 try{
-  const page=await browser.newPage({viewport:{width:844,height:390},hasTouch:true,isMobile:true})
+  const page=await browser.newPage(xiaomi17)
   const errors=[]
   page.on('pageerror',e=>errors.push(String(e)))
   await page.routeWebSocket('**/*',()=>{})
@@ -75,6 +76,7 @@ try{
     g.paneTo('rival0');g.startTrial('duel',0);check(!g.fight,'repeat duel')
     g.startTrial('bond',9);check(!g.fight,'bond before sighting')
     a.seen|=1<<9
+    g.visitGate(9);step()
     g.startTrial('bond',9)
     results.push(finish())
     g.startTrial('event')
@@ -95,16 +97,19 @@ try{
   console.log(report)
   await tap('adv:reap:0')
   assert.ok(await page.evaluate(()=>gameTest.g.save.potions>=6))
-  await tap('pets')
-  await page.evaluate(()=>{gameTest.g.save.adventure.seen|=1<<10;gameTest.ui.draw()})
-  await tap('adv:adopt:10')
-  assert.ok(await page.evaluate(()=>gameTest.g.party.some(m=>m.id===10)))
-  for(const [width,height] of [[568,320],[844,390],[1280,720]]){
-    await page.setViewportSize({width,height})
+  await tap('adv:gate')
+  await page.evaluate(()=>{
+    const {g,ui}=gameTest
+    for(let i=0;i<60*90&&!g.pane;i++)g.update(1/60)
+    if(g.pane!=='starGate')throw Error('Gate travel')
+    g.save.adventure.seen|=1<<10;ui.action('adv:adopt:10')
+  })
+  assert.ok(!await page.evaluate(()=>gameTest.g.party.some(m=>m.id===10)))
+  {
     const overflow=await page.evaluate(()=>{
       const {g,r,ui}=gameTest
       r.resize()
-      return ['arena','event','ladder','errands','rival1','guild','magic','pets','journal','party'].filter(pane=>{
+      return ['arena','event','ladder','errands','rival1','guild','magic','starGate','journal','party'].filter(pane=>{
         g.paneTo(pane)
         const panel=ui.modal.firstElementChild
         return panel.scrollWidth>panel.clientWidth+1

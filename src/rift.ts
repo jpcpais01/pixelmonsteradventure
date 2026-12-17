@@ -86,8 +86,8 @@ export class Rift{
   private bank:number
   private turn:number
   constructor(private site:Point,readonly t:number,private id:number,private color:string,
-    private low:boolean,private lens:Lens|undefined,private ox:number,private oy:number){
-    this.z=floor(site.x,site.y)
+    private low:boolean,private lens:Lens|undefined,private ox:number,private oy:number,arena=false){
+    this.z=arena?0:floor(site.x,site.y)
     this.open=ease(t/.18)*(1-ease((t-.47)/.21))
     this.width=32*this.open
     this.depth=21*ease((t-.045)/.17)*(1-ease((t-.45)/.18))

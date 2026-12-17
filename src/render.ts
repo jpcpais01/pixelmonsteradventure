@@ -1,9 +1,11 @@
+import {starGate} from './town'
+import {firmament,gatePitch,smooth,portal,rebirth} from './celestial'
 import {drawPet} from './pets'
 import {ridingRank} from './mounts'
 import {drawAura} from './auras'
 import {volcanicAir} from './southernFX'
 import {fountainWater} from './fountain'
-import {keepers,townGate} from './adventure'
+import {keepers,townGate,ringCenter} from './adventure'
 import {arenaGate,questMark,paintRing} from './ringArt'
 import {Rift,dropTime,falling,overture} from './rift'
 import {BattleView} from './battleView'
@@ -175,6 +177,17 @@ export class Renderer{
       this.battleAnchor={x:g.hero.x,y:g.hero.y}
     }
     this.viewBattle=g.fight
+    if(g.trial?.kind==='bond'){
+      // Anchor the entire celestial deck in view. Tight tracking on the
+      // last survivor would leave the guardian's transformation offscreen.
+      this.lens.pitch(gatePitch)
+      this.w=this.battleWidth;this.h=this.battleHeight
+      this.scale=screenBox.width/this.w
+      this.x=ringCenter.x-this.w/2;this.y=ringCenter.y-this.h/2-17
+      this.lens.focus(ringCenter.x,ringCenter.y,this.w,this.h+34)
+      this.lens.cz=0
+      return
+    }
     this.lens.pitch(45+mix*this.opening)
     const town=Math.max(0,Math.min(1,(254-Math.max(g.hero.y,-g.hero.y-45,g.hero.x,-g.hero.x-383))/98))
     if(!g.fight)this.townZoom=town
@@ -286,7 +299,7 @@ export class Renderer{
   at(point:Point){
     if(this.game.fight&&'side' in point)point=this.game.fight.position(point as Fighter)
     if(!this.scene)return {x:point.x,y:point.y,scale:1}
-    const q=this.lens.project(point.x,point.y)
+    const q=this.lens.project(point.x,point.y,this.game.trial?.kind==='bond'?0:undefined)
     return {x:q.x+this.x,y:q.y+this.y,scale:q.scale}
   }
   startAt(i:number){
@@ -307,11 +320,12 @@ export class Renderer{
     const g=this.game,p=this.p,t=g.time
     if(this.close!==this.closeView)this.resize()
     this.camera(g.pane==='lose'?1:dt)
-    const {night:dark,amber}=daylight(g.save.time)
+    const sky=g.trial?.kind==='bond',change=sky&&g.fight?.result==='win'?g.endIn:0
+    const {night:dark,amber}=sky?{night:.16,amber:0}:daylight(g.save.time)
     const low=g.save.low||this.reduced.matches
     const ride=g.flight?.sample()
     const shake=low?0:g.shake*(g.fight?3:10)
-    if(this.scene&&dt>0&&shake){
+    if(this.scene&&!sky&&dt>0&&shake){
       // Move the entire view together, including the terrain and shadows.
       this.lens.cx+=shake*sin(t*70)
       this.lens.cy+=shake*cos(t*90)
@@ -323,7 +337,7 @@ export class Renderer{
     const px=this.view.width/this.w,py=this.view.height/this.h
     p.setTransform(this.view.width/this.w,0,0,this.view.height/this.h,0,0);p.clearRect(0,0,this.w,this.h)
     this.blockers.length=0
-    if(this.scene){
+    if(this.scene&&!sky){
       const fade=new Set<Prop>()
       const visibleWild=g.starter||!fieldAlpha?[]:g.wild.filter(w=>!w.away&&(!g.fight||!g.group.includes(w))&&dist(w,g.hero)<685)
       const nearbyWild=visibleWild.filter(w=>dist(w,g.hero)<128)
@@ -386,9 +400,21 @@ export class Renderer{
     }
     if(this.scene)p.translate(-x,-y)
     else p.translate(-x+shake*sin(t*70),-y+shake*cos(t*90))
-    if(!this.scene)p.drawImage(g.world.p.canvas,-W,-H)
+    const spirit=change?g.fight!.fighters.find(f=>f.celestial):undefined
+    const focus=spirit?this.at(spirit):undefined
+    if(focus&&!low){
+      // Push in around the victor's new companion, keeping the edges
+      // covered even when the fight ended against the rim.
+      const k=smooth(change/1.35),zoom=1+k*.72
+      const axis=(d:number,span:number)=>Math.sign(d)*Math.min(Math.abs(d)*zoom*k,(zoom-1)*span*.5)
+      const u=x+this.w/2,v=y+this.h/2
+      p.translate(u+axis(u-focus.x,this.w),v+axis(v-focus.y+24,this.h))
+      p.scale(zoom,zoom);p.translate(-u,-v)
+    }
+    if(sky)firmament(p,x,y,this.w,this.h,low?0:t,!this.scene)
+    else if(!this.scene)p.drawImage(g.world.p.canvas,-W,-H)
     if(x+this.w>830)coastalAir(p,g,this.scene?this.lens:undefined,x,y,t,dark,low)
-    if(this.battleMix&&this.scene){
+    if(this.battleMix&&this.scene&&!sky){
       // A restrained falloff behind the cast keeps the forest visible.
       const r=this.w*.57
       const shade=p.createRadialGradient(x+this.w*.5,y+this.h*.5,r*.22,x+this.w*.5,y+this.h*.5,r)
@@ -396,7 +422,7 @@ export class Renderer{
       p.globalAlpha=this.battleMix*(1-dark*.43)
       p.fillStyle=shade;p.fillRect(x,y,this.w,this.h);p.globalAlpha=1
     }
-    if(g.trial)paintRing(p,a=>this.at(a),low?0:t)
+    if(g.trial&&!sky)paintRing(p,a=>this.at(a),low?0:t)
     const visibility=(obj:Point,hidden:boolean)=>{
       const target=hidden?0:1,alpha=this.occlusion.get(obj)??target
       const next=alpha+Math.sign(target-alpha)*Math.min(Math.abs(target-alpha),dt*6)
@@ -487,7 +513,7 @@ export class Renderer{
     if(g.fight)for(const e of g.effects){
       if(e.kind==='summon'&&e.victim?.landAt){
         const age=e.age-e.victim.landAt+dropTime
-        if(age>0)rifts.set(e.victim,new Rift(e.target,age,e.id,colors[e.id],low,this.scene?this.lens:undefined,x,y))
+        if(age>0)rifts.set(e.victim,new Rift(e.target,age,e.id,colors[e.id],low,this.scene?this.lens:undefined,x,y,sky))
       }
     }
     const entity=(a:Point,id:number,angle:number,state:'idle'|'walk'|'attack'|'hit',time:number,evo=false,scale=1,starter=false,move:0|1|2|3=0,alpha=1,boss?:string,descent?:ReturnType<typeof falling>)=>{
@@ -551,7 +577,7 @@ export class Renderer{
       const groundX=round((a.x+side*sin(angle)-this.x)*px)/px+this.x
       const foot=round((a.y-side*cos(angle)*.454-this.y)*py)/py+this.y
       const grounded=descent?.contact??1
-      const footZ=floor(origin.x,origin.y)
+      const footZ=sky?0:floor(origin.x,origin.y)
       const rift=descent?rifts.get(origin as Fighter):undefined
       const groundScale=scale
       let x=groundX,y=foot
@@ -563,7 +589,7 @@ export class Renderer{
           scale*=q.scale/projectionScale
         }else y-=descent.lift*.72
       }
-      const occlusion=this.scene?.lighting.shade(origin.x,origin.y,footZ+16)??0
+      const occlusion=sky?0:this.scene?.lighting.shade(origin.x,origin.y,footZ+16)??0
       const shade=occlusion+((this.shade.get(actor)??occlusion)-occlusion)*Math.exp(-dt*13)
       this.shade.set(actor,shade)
       const airborne=(id===2&&!!actors)||hovering(id)
@@ -586,7 +612,7 @@ export class Renderer{
       // Height in the painted silhouette is measured along the screen axis.
       const rise=40
       const endX=origin.x+sun.x*rise,endY=origin.y+sun.y*rise
-      const slope=Math.max(-.3,Math.min(.3,(floor(endX,endY)-footZ)/rise))
+      const slope=sky?0:Math.max(-.3,Math.min(.3,(floor(endX,endY)-footZ)/rise))
       const dx=this.scene?cs*sun.x-sn*sun.y:sun.x
       const dy=this.scene?this.lens.pitchSin*(sn*sun.x+cs*sun.y)-this.lens.pitchCos*slope:sun.y
       const length=1.13/(1+slope)
@@ -613,7 +639,14 @@ export class Renderer{
         p.fillStyle=contact;p.fillRect(-1.4,-1.4,2.8,2.8)
         p.restore()
       })
-      cast.push({y:a.y,draw:()=>{
+      cast.push({y:spirit&&origin===spirit?Infinity:a.y,draw:()=>{
+        if(focus&&origin===spirit){
+          const dim=smooth(change/.54)
+          const light=p.createRadialGradient(focus.x,focus.y-22,5,focus.x,focus.y-22,124)
+          light.addColorStop(0,'#4261a222');light.addColorStop(1,'#070d2fbf')
+          p.globalAlpha=dim;p.fillStyle=light;p.fillRect(this.x,this.y,this.w,this.h)
+          p.globalAlpha=1
+        }
         const reveal=rift?.active
         if(reveal){
           rift.behind(p)
@@ -643,7 +676,7 @@ export class Renderer{
           p.restore()
           rift.front(p)
         }
-        if(!starter&&!reveal)this.scene?.grass.foreground(p,origin,x,y)
+        if(!sky&&!starter&&!reveal)this.scene?.grass.foreground(p,origin,x,y)
         p.globalAlpha=1
       }})
     }
@@ -674,6 +707,10 @@ export class Renderer{
       const pet=g.pet
       const appear=ride?Math.max(0,1-ride.spread*2):1
       if(appear)entity(pet,g.party[0].id,pet.angle,pet.moving?'walk':'idle',t,evolved(g.party[0]),1.12*appear,false,0,appear)
+    }
+    if(!sky&&inView(starGate,110)){
+      const q=this.at({x:starGate.x,y:starGate.y-17})
+      cast.push({y:q.y,draw:()=>portal(p,q.x,q.y,q.scale,low?0:t)})
     }
     if(!g.starter&&!g.fight&&!ride){
       if(inView(townGate)){
@@ -723,10 +760,16 @@ export class Renderer{
     const arrival=Math.min(1,Math.max(0,elapsed-land*.81)/.34)
     const summon=arrival*arrival*(3-2*arrival)
     if(g.fight)for(let f of g.fight.fighters){
+      if(change&&f.celestial){
+        const small=change>=1.14,k=smooth((change-.22)/.92)
+        const pulse=small?.2*sin(Math.min(1,(change-1.14)*2.5)*Math.PI):0
+        entity(f,f.mon.id,small?Math.PI*.49:f.angle,'idle',t,!small,1.58-.58*k+pulse,false,0,1,small?undefined:f.boss)
+        continue
+      }
       if(!f.mon.hp)continue
       const descent=f.landAt&&elapsed<f.landAt+.17?falling(elapsed-f.landAt+dropTime,low):undefined
       const appear=descent?.alpha??(f.side&&!f.field?Math.min(1,elapsed/.34):1)
-      const size=f.boss?1.28:f.mon===g.party[0]?1.12:1
+      const size=f.celestial?1.58:f.boss?1.28:f.mon===g.party[0]?1.12:1
       entity(f,f.mon.id,f.angle,f.state,f.time,!!f.boss||evolved(f.mon),size,false,f.move,appear,f.boss,descent)
     }
     for(const e of g.effects)if(e.kind==='ko'&&e.victim&&e.age<.32){
@@ -752,7 +795,7 @@ export class Renderer{
       return {target,important}
     }
     for(const e of g.effects)if(behind(e))drawEffect(e)
-    if(g.fight)this.battleView.ground(p,summon)
+    if(g.fight&&!change)this.battleView.ground(p,summon)
     // Cut the front rail out of the actor layer, exposing the actual
     // textured geometry beneath. Keep nearby shadows off the post caps.
     if(this.scene)for(const span of spans){
@@ -774,7 +817,7 @@ export class Renderer{
     }
     cast.sort((a,b)=>a.y-b.y)
     let k=0
-    if(!this.scene)for(const a of g.world.props){
+    if(!this.scene&&!sky)for(const a of g.world.props){
       if(a.x+a.w/2<x||a.x-a.w/2>x+this.w||a.y<y||a.y-a.h>y+this.h)continue
       while(k<cast.length&&cast[k].y<a.y)cast[k++].draw()
       const faded=(a.kind==='tree'||a.kind==='cherry'||a.kind==='house'||a.kind==='volcano'||a.kind==='stall'||a.kind==='signal'||a.kind==='lighthouse'||a.kind==='windmill')&&
@@ -791,7 +834,7 @@ export class Renderer{
       p.globalAlpha=1
       if(a.kind==='lamp')glow(a.x+6,a.y-43,21,p,'#ffb736',.34+.055*sin(t*7))
     }
-    if(this.scene)for(const b of this.lights){
+    if(this.scene&&!sky)for(const b of this.lights){
       const q=this.lens.project(b.x,b.y,b.z)
       if(q.x< -48||q.y< -48||q.x>this.w+48||q.y>this.h+48)continue
       const u=x+q.x,v=y+q.y
@@ -801,7 +844,7 @@ export class Renderer{
       glow(u,v,10*q.scale,p,'#ffe490',light*.8)
     }
     while(k<cast.length)cast[k++].draw()
-    drawPet(g,p,a=>this.at(a),dark)
+    if(!change)drawPet(g,p,a=>this.at(a),dark)
     if(ride&&!ride.land&&g.flight)paintFlight(p,g,g.flight,ride,this.scene?this.lens:undefined,x,y,dark,amber,low)
     const labels:{x:number,y:number,half:number,e:Effect}[]=[]
     for(const e of g.effects){
@@ -830,13 +873,19 @@ export class Renderer{
       }
       labels.push({x:target.x+shift.x,y:Math.max(y+18,base+shift.y-lift),half,e})
     }
-    if(g.fight)this.battleView.bars(p,summon,g.fight.buffTime>0)
+    if(g.fight&&!change)this.battleView.bars(p,summon,g.fight.buffTime>0)
     for(const l of labels)if(!crowded||!this.battleView.labelCost(l.x,l.y,l.half))combatText(p,l.e,l.x,l.y,low)
     if(g.starter){
       const a=this.startAt(g.selected)
       pointer(p,a.x,a.y-(starters[g.selected].mon.id===1?74:61)+sin(t*4)*2)
     }
 
+    if(sky){
+      if(focus)rebirth(p,focus.x,focus.y,change,low)
+      const fade=Math.max(1-smooth(elapsed/.55),smooth((change-2.85)/.35))
+      if(fade){p.fillStyle='rgba(195,237,255,'+fade+')';p.fillRect(x,y,this.w,this.h)}
+      return
+    }
     if(!this.scene){
       p.save()
       p.globalAlpha=.19*amber
@@ -901,6 +950,7 @@ function conjure(p:Ctx,x:number,y:number,scale:number,angle:number,time:number,m
 
 function actorScale(a?:Point){
   if(!a)return 1
+  if('celestial' in a&&a.celestial)return 1.58
   if('boss' in a&&a.boss)return 1.28
   if('mon' in a)return evolved((a as Fighter).mon)?1.1:1
   return 'moving' in a?1.15:1
@@ -912,7 +962,7 @@ function textRise(e:Effect){
 
 function effect(p:Ctx,e:Effect,low:boolean,strength:number){
   let a=e.age/e.life,x=e.target.x,y=e.target.y-15
-  const charge=e.kind==='link'||e.kind==='summon',c=charge?'#6dfaff':e.kind==='heal'?'#72ff90':e.kind==='buff'?'#ffbe3e':e.kind==='dodge'?'#cffaff':e.kind==='bolt'?'#af84ff':colors[e.id]
+  const charge=e.kind==='summon',c=charge?'#6dfaff':e.kind==='heal'?'#72ff90':e.kind==='buff'?'#ffbe3e':e.kind==='dodge'?'#cffaff':e.kind==='bolt'?'#af84ff':colors[e.id]
   if(e.kind==='signature'){
     // A converging sight, twin crescents or a falling star at each actual
     // target. Leave the species-specific projectile visible underneath.
@@ -952,7 +1002,7 @@ function effect(p:Ctx,e:Effect,low:boolean,strength:number){
       if(!i)glow(u,v,12,p,color,.65)
     }
     p.globalAlpha=1
-  }else if(['attack','bolt','link'].includes(e.kind)){
+  }else if(['attack','bolt'].includes(e.kind)){
     p.globalAlpha=strength;projectile(p,e);p.globalAlpha=1
   }else{
     const alpha=Math.min(1,(1-a)*4,e.kind==='summon'?a*6:1)

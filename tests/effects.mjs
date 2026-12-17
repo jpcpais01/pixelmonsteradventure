@@ -41,11 +41,11 @@ try{
         frames++
       }
     }
-    for(let i=0;i<16;i++)for(let k=0;k<techniques+2;k++){
+    for(let i=0;i<16;i++)for(let k=0;k<techniques+1;k++){
       const a=i*Math.PI/8
       const e={source:{x:160,y:170},caster:{x:162,y:170},
         target:{x:160+78*Math.cos(a),y:170+78*Math.sin(a)},scale:1.15,targetScale:1.28,
-        id:k<techniques?Math.floor(k/3):k-techniques+n,move:k<techniques?k%3:0,special:k<techniques&&k%3>0,kind:k===techniques+1?'link':k===techniques?'bolt':'attack',life:.45}
+        id:k<techniques?Math.floor(k/3):k-techniques+n,move:k<techniques?k%3:0,special:k<techniques&&k%3>0,kind:k===techniques?'bolt':'attack',life:.45}
       for(const t of [.18,.55,.91]){
         e.age=e.life*t
         check(e,'flight',()=>projectile(p,e))
@@ -54,7 +54,6 @@ try{
         const branch={...e,life:k===20?.18:.25,age:.08}
         check(branch,'fork',()=>projectile(p,branch))
       }
-      if(e.kind==='link')continue
       e.age=.105
       for(const ground of [true,false])for(const low of [true,false])
         check(e,ground?'ground':'debris',()=>impact(p,e,ground,low))

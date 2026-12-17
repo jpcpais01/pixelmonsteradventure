@@ -22,7 +22,7 @@ try{
       const [first,ally,foe]=fight.fighters
       ally.mon.hp-=40
       ally.cooldowns=[1,4,0]
-      if(mode==='link'){fight.linkTarget=foe;foe.mon.hp=2}
+      if(mode==='finisher')foe.mon.hp=2
       const g={fight,time:0,battleStart:0,hero:{x:0,y:0,angle:1,distance:0},
         save:{pets:mode==='unowned'?[]:[petId],petId},world:{walkable:()=>true},fx(){}}
       const hp=ally.mon.hp,enemy=foe.mon.hp
@@ -46,15 +46,15 @@ try{
         appearances.add(frame.image.toDataURL())
       }
       if(appearances.size!==16)throw Error('Missing direction')
-      return [trial(id,30),trial(id,144),trial(id,60,'link'),trial(id,60,'unowned'),trial(id,60,'unequip')]
+      return [trial(id,30),trial(id,144),trial(id,60,'finisher'),trial(id,60,'unowned'),trial(id,60,'unequip')]
     })
     return checks
   })
   assert.equal(result.length,3)
-  for(const [a,b,link,unowned,unequip] of result){
+  for(const [a,b,finisher,unowned,unequip] of result){
     assert.ok(a.damage>0)
     assert.deepEqual(a,b)
-    assert.equal(link.damage,1)
+    assert.equal(finisher.damage,2)
     assert.deepEqual(unowned,{damage:0,cooldown:4,guard:0,heal:0})
     assert.deepEqual(unequip,unowned)
   }

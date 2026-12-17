@@ -39,7 +39,7 @@ export class BattleView{
       if(!f.mon.hp)continue
       const {x,y,scale}=project(f)
       const health=f.mon.hp/f.maxHP
-      const height=f.boss?83:(evolved(f.mon)?58:51)+(f.mon.id===9?7:0)
+      const height=f.celestial?122:f.boss?83:(evolved(f.mon)?58:51)+(f.mon.id===9?7:0)
       const b=this.history.get(f)??{f,trail:health,lane:0,offsetX:0,offsetY:0,x,y,bar:0,barX:0,top:0,scale}
       b.trail=Math.max(health,b.trail-dt*.68)
       b.x=round(x);b.y=round(y);b.scale=scale

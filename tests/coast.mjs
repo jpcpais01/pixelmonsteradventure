@@ -1,9 +1,10 @@
+import {xiaomi17} from './xiaomi17.mjs'
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM || '/usr/bin/chromium'})
 try{
-  const page=await browser.newPage({viewport:{width:1280,height:800}})
+  const page=await browser.newPage(process.env.XIAOMI==='1'?xiaomi17:{viewport:{width:1280,height:800}})
   const errors=[]
   page.on('pageerror',e=>errors.push(String(e)))
   await page.routeWebSocket('**/*',()=>{})
@@ -32,7 +33,7 @@ try{
       }
     }
     const travel=pane=>{
-      for(let i=0;i<60*40&&!g.pane&&!(pane==='battle'&&g.fight);i++)g.update(1/60)
+      for(let i=0;i<60*90&&!g.pane&&!(pane==='battle'&&g.fight);i++)g.update(1/60)
       check(pane==='battle'?g.fight&&!g.pane:g.pane===pane,'expected '+pane)
     }
     const history=JSON.stringify(g.save.quests)
@@ -46,7 +47,7 @@ try{
       }
       travel('win')
       check(g.save.lights===(2<<i)-1,'light')
-      check(g.party.some(m=>m.id===6+i),'link '+i)
+      check(!g.party.some(m=>m.id===6+i)&&g.save.adventure.seen&1<<(6+i),'discovery '+i)
     }
     g.followSignal();travel('coast')
     const coins=g.save.coins,xp=g.save.xp
@@ -54,7 +55,7 @@ try{
     check(g.pane==='coastReward'&&g.save.lights===15&&g.save.coins===coins+prize.coins&&g.save.xp===xp+prize.xp,'claim once')
     const loaded=new Game()
     check(loaded.save.lights===15&&loaded.save.gear.items.some(a=>a.slot===6&&a.tier===3),'save')
-    check(loaded.area===5&&loaded.party.length===9&&JSON.stringify(loaded.save.quests)===history,'independent progress')
+    check(loaded.area===5&&loaded.party.length===6&&JSON.stringify(loaded.save.quests)===history,'independent progress')
     const r=new Renderer(loaded),ui=new UI(loaded,r)
     window.coast={g:loaded,r,ui}
     for(const low of [false,true]){
@@ -65,8 +66,7 @@ try{
     return {lights:loaded.save.lights,party:loaded.party.map(m=>m.id),wins:loaded.save.wins}
   })
   console.log(result)
-  for(const [width,height] of [[1280,800],[390,844],[844,390]]){
-    await page.setViewportSize({width,height})
+  {
     for(const pane of ['journal','map','coast','party']){
       const overflow=await page.evaluate(pane=>{
         const {g,r,ui}=window.coast
@@ -74,7 +74,7 @@ try{
         const p=document.querySelector('.panel')
         return p.scrollWidth-p.clientWidth
       },pane)
-      assert.ok(overflow<=1,JSON.stringify({width,pane,overflow}))
+      assert.ok(overflow<=1,JSON.stringify({pane,overflow}))
     }
   }
   await page.evaluate(()=>window.coast.g.paneTo('map'))

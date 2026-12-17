@@ -54,7 +54,7 @@ export function questPanel(g:Game,archive=false,reading?:number):string{
   const q=quests[i],epilogue=!history&&!current
   const {slot,tier}=q,reward=itemName(g.save.character.job,slot,tier)
   const label=history?'Completed chapter':epilogue?'Epilogue':done?'Quest complete':q.boss?'Boss quest':'Story quest'
-  const objective=bossReady(state)?'Defeat '+q.boss:!i?'Defeat or link with Gale':q.objective
+  const objective=bossReady(state)?'Defeat '+q.boss:!i?'Defeat Gale':q.objective
   const destination=done?zones[q.region]:g.questPlace
   const detail=done||!i||bossReady(state)?destination:destination+' · '+(q.boss?'Patrols before '+q.boss:'Win at each marked site')
   return `<section class="panel frame questLog" role="dialog" aria-modal="true" aria-label="${q.title}">${close}
@@ -88,7 +88,7 @@ export function coastPanel(g:Game){
   const node=signals[nextSignal(lit)],light=!node&&here
   const reward=itemName(g.save.character.job,prize.slot,prize.tier)
   const story=done?'Each night the lighthouse sweeps the strait. The fishing boats have begun sailing home again.':
-    node?'A storm scattered the lighthouse fire into three beacons. Defeat or link with the creatures guarding each flame to rekindle it.':
+    node?'A storm scattered the lighthouse fire into three beacons. Defeat the creatures guarding each flame to rekindle it.':
     'Three flames burn along the coast. Carry their light to the lantern room before the fleet sails home.'
   return `<section class="panel frame questLog" role="dialog" aria-modal="true" aria-label="The Last Light">${close}
     <div class="qBanner">

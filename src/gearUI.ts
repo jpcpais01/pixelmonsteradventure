@@ -293,7 +293,7 @@ export function mountGear(modal:HTMLElement,g:Game,mode:'equipment'|'shop'){
   }
   root.innerHTML=`<div class="g-edges" aria-hidden="true">${filigree.repeat(4)}</div><header>${image('market')}<h2 id="gear-title">Willow Market</h2>${money(s.coins)}
     <button class="g-close" aria-label="Close" data-gear="close">×</button></header>
-    <nav>${action('stock','Daily',preview?'':'on')}${g.starter?'':action('magic','Magic')+action('pets','Creatures')}${action('preview','Preview',preview?'on':'')}</nav>
+    <nav>${action('stock','Daily',preview?'':'on')}${g.starter?'':action('magic','Magic')}${action('preview','Preview',preview?'on':'')}</nav>
     ${preview?showcase():`<div class="g-body">${selection()}${detail()}</div>`}`
   paintGear(root,job)
   root.onkeydown=null
@@ -304,7 +304,7 @@ export function mountGear(modal:HTMLElement,g:Game,mode:'equipment'|'shop'){
     const target=(e.target as HTMLElement).closest<HTMLButtonElement>('[data-gear]')
     if(!target||target.disabled)return
     const key=target.dataset.gear!
-    if(key==='magic'||key==='pets')return g.paneTo(key)
+    if(key==='magic')return g.paneTo(key)
     if(key==='close'){g.sound.play('tap');g.paneTo();return}
     let changed=false,notice=''
     if(key==='tryOn'){

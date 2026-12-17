@@ -113,9 +113,10 @@ try{
     assert.ok(box.width<=360&&box.height<=(outcome==='win'?220:132),JSON.stringify(box))
     if(dir)await snap(outcome)
     if(outcome==='win'){
-      assert.match(await panel.innerText(),/50 XP each/)
-      await panel.locator('[data-do=recruit]').tap()
-      assert.equal(await page.evaluate(()=>encounter.g.party[encounter.g.detail].id),3)
+      assert.match(await panel.innerText(),/21 XP each/)
+      assert.equal(await panel.locator('[data-do=recruit]').count(),0)
+      assert.equal(await panel.locator('[data-do="adv:gate:3"]').count(),1)
+      assert.equal(await page.evaluate(()=>encounter.g.party.length),3)
     }else{
       assert.equal(await panel.locator('button').count(),1)
       await panel.locator('[data-do=close]').tap()

@@ -1,3 +1,4 @@
+import {paintVault} from './celestial'
 import {coastPanorama} from './coastPanorama'
 import type {Game} from './game'
 import {sprite} from './sprites'
@@ -61,6 +62,8 @@ function illustration(index:number,story:boolean){
 }
 
 export function paintMenu(root:HTMLElement,g:Game){
+  const vault=root.querySelector<HTMLCanvasElement>('[data-vault]')
+  if(vault)paintVault(vault)
   const chapter=root.querySelector<HTMLElement>('[data-chapter]')
   if(chapter)chapter.append(illustration(Number(chapter.dataset.chapter),true))
   const scene=root.querySelector<HTMLElement>('[data-land]')

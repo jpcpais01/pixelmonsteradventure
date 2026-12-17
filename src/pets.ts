@@ -46,12 +46,11 @@ function active(g:Game){
   return s
 }
 
-// Prioritize unguarded foes. When a Link is underway the entire team
-// stops short of a finishing hit, including an already airborne quill.
+// Prioritize marked and unguarded foes.
 function opponent(g:Game,fight:Battle){
   let target:Fighter|undefined,best=-Infinity
   for(const f of fight.fighters){
-    if(!f.side||!f.mon.hp||f===fight.linkTarget&&f.mon.hp<=1)continue
+    if(!f.side||!f.mon.hp)continue
     const score=(f===g.target?1:0)+(f.markTime?.5:0)-(f.guardTime?1:0)-f.mon.hp/f.maxHP
     if(score>best){best=score;target=f}
   }

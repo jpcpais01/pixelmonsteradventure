@@ -19,7 +19,7 @@ try{
     const {UI}=await import('/src/ui.ts')
     const {Renderer}=await import('/src/render.ts')
     const {makeMon,species,movesFor}=await import('/src/combat.ts')
-    const {buyPet,petCost}=await import('/src/adventure.ts')
+    const {starGate}=await import('/src/town.ts')
     const g=new Game(),r=new Renderer(g),ui=new UI(g,r)
     document.querySelector('#launch').remove()
     g.save.created=true;g.choose();g.save.wins=4;g.save.xp=5200
@@ -28,15 +28,24 @@ try{
     const homes=[]
     for(const w of packs){
       const id=w.mon.id
-      if(movesFor(id).length!==3||!petCost(id))throw Error('Missing data for '+id)
+      if(movesFor(id).length!==3)throw Error('Missing data for '+id)
       Object.assign(g.hero,w.home);g.grace=20
       g.update(1/60)
-      if(!buyPet(g.save.adventure,g.save,g.party,id))throw Error('Missing recruitment for '+id)
+      if(!(g.save.adventure.seen&1<<id))throw Error('Missing sighting for '+id)
       homes.push([id,species[id].name,g.areaName,Math.round(w.x),Math.round(w.y)])
     }
+    Object.assign(g.hero,{x:starGate.x,y:starGate.y})
+    Object.assign(g.save,{party:[0,1,2,3,5].map(i=>makeMon(i,26)),support:[1,2,3,5]})
+    for(const [id] of homes){
+      g.paneTo('starGate');g.startTrial('bond',id)
+      if(!g.fight?.fighters.at(-1)?.celestial)throw Error('Missing guardian')
+      for(let j=0;j<90*60&&g.fight;j++)g.update(1/60)
+      if(!g.party.some(m=>m.id===id))throw Error('Missing recruitment for '+id)
+    }
+    g.paneTo()
     g.persist()
     const saved=JSON.parse(localStorage[saveKey])
-    if(saved.party.length!==7)throw Error('Party not saved')
+    if(saved.party.length!==11)throw Error('Party not saved')
     g.save.party=species.map((_,i)=>makeMon(i,3))
     g.save.support=[16,17,18,19]
     Object.assign(g.hero,{x:0,y:0})
