@@ -5,7 +5,7 @@ import {volcanicAir} from './southernFX'
 import {fountainWater} from './fountain'
 import {keepers,townGate} from './adventure'
 import {arenaGate,questMark,paintRing} from './ringArt'
-import {breach,dropTime,falling,overture,skyRift} from './rift'
+import {Rift,dropTime,falling,overture} from './rift'
 import {BattleView} from './battleView'
 import {keeperScale,keeperCycle} from './runner'
 import {circles} from './outlands'
@@ -93,6 +93,7 @@ export class Renderer{
   private occlusion=new WeakMap<Point,number>()
   rail:Parameters<Quad>[1][]=[]
   private lights:ReturnType<typeof beacons>
+  private rifts=new Map<Fighter,Rift>()
   private shade=new WeakMap<Point,number>()
   constructor(public game:Game){
     this.lights=beacons(game.world)
@@ -481,12 +482,20 @@ export class Renderer{
     if(actors)actors.batch.length=0
     const watched=g.watched,opponent=watched&&g.fight?.opponentOf(watched)
     const shadows:(()=>void)[]=[]
+    const rifts=this.rifts
+    rifts.clear()
+    if(g.fight)for(const e of g.effects){
+      if(e.kind==='summon'&&e.victim?.landAt){
+        const age=e.age-e.victim.landAt+dropTime
+        if(age>0)rifts.set(e.victim,new Rift(e.target,age,e.id,colors[e.id],low,this.scene?this.lens:undefined,x,y))
+      }
+    }
     const entity=(a:Point,id:number,angle:number,state:'idle'|'walk'|'attack'|'hit',time:number,evo=false,scale=1,starter=false,move:0|1|2|3=0,alpha=1,boss?:string,descent?:ReturnType<typeof falling>)=>{
       // Preserve the field rig's pose blending, foot phase and orientation.
       const origin=starter?g.hero:a
       const stag=ride?.land&&id===9&&a===g.hero?ride:undefined
       const actor=stag?g.flight!.start:('side' in a?(a as Fighter).field:undefined)??a
-      let bank=0
+      let bank=0,projectionScale=1
       if(!starter){
         const distance='distance' in actor?Number(actor.distance):0
         let run=this.gait.get(actor)
@@ -506,6 +515,7 @@ export class Renderer{
         else if(state==='idle'&&flight)time=run.cycles*16/flight
         else if(state==='attack'&&id>=0&&move!==3)time=time*.40/moveTimings[move].duration
         const q=this.at(a)
+        projectionScale=q.scale
         scale*=q.scale
         if(this.scene){
           const dx=cos(angle),dy=sin(angle)
@@ -538,11 +548,21 @@ export class Renderer{
       // the moving camera. Keep the low-resolution sample grid model-local.
       if(actors)scale=round(scale*px*64)/(px*64)
       const side=stag?stag.offset*scale*stag.spread:0
-      const x=round((a.x+side*sin(angle)-this.x)*px)/px+this.x
+      const groundX=round((a.x+side*sin(angle)-this.x)*px)/px+this.x
       const foot=round((a.y-side*cos(angle)*.454-this.y)*py)/py+this.y
-      const y=foot-round((descent?.lift??0)*scale*py)/py
       const grounded=descent?.contact??1
       const footZ=floor(origin.x,origin.y)
+      const rift=descent?rifts.get(origin as Fighter):undefined
+      const groundScale=scale
+      let x=groundX,y=foot
+      if(descent?.lift){
+        if(this.scene){
+          const q=this.lens.project(origin.x,origin.y,footZ+descent.lift)
+          x=round(q.x*px)/px+this.x
+          y=round(q.y*py)/py+this.y
+          scale*=q.scale/projectionScale
+        }else y-=descent.lift*.72
+      }
       const occlusion=this.scene?.lighting.shade(origin.x,origin.y,footZ+16)??0
       const shade=occlusion+((this.shade.get(actor)??occlusion)-occlusion)*Math.exp(-dt*13)
       this.shade.set(actor,shade)
@@ -573,17 +593,17 @@ export class Renderer{
       const slot=actors?.add({id,ascension,skin,angle,time,state:stag?'wings':state,travel:stag,evo,skill:move,tint,bank,pitch:this.scene?(id===-1?this.lens.pitchSin:.4539905+.10*this.battleMix):undefined,site:alpha>.98&&grounded===1?{x,y,scale}:undefined},actor,dt,character,gear)??0
       shadows.push(()=>{
         p.save()
-        p.translate(x,foot)
+        p.translate(groundX,foot)
         p.globalAlpha=alpha*grounded*(airborne?.24:.42)*(1-.68*shade)*(1-.31*dark)
         p.save()
         if(actors){
           // The light map already projects the pose onto level ground.
           // Only shear the receiver to follow the local terrain gradient.
           p.transform(1,0,-dx*slope,(1-slope)*this.lens.pitchSin*Math.SQRT2,0,0)
-          actors.studio.draw(p,slot,0,0,scale,true)
+          actors.studio.draw(p,slot,0,0,groundScale,true)
         }else{
           p.transform(.92,0,-dx*length,-dy*length,0,0)
-          flatSprite(p,id,0,0,scale,angle,time,state,evo,true,move,character,gear,undefined,ascension,skin,!!stag)
+          flatSprite(p,id,0,0,groundScale,angle,time,state,evo,true,move,character,gear,undefined,ascension,skin,!!stag)
         }
         p.restore()
         p.scale(radius,radius*(airborne?.43:.37))
@@ -594,12 +614,13 @@ export class Renderer{
         p.restore()
       })
       cast.push({y:a.y,draw:()=>{
-        p.globalAlpha=alpha*(mute&&!actors?.82:1)
-        const reveal=descent&&descent.lift>7
+        const reveal=rift?.active
         if(reveal){
+          rift.behind(p)
           p.save()
-          breach(p,id,x,foot,scale,descent.lift,false)
+          rift.clip(p)
         }
+        p.globalAlpha=alpha*(mute&&!actors?.82:1)
         if(id===0){
           const flame=actors?.light(slot)
           const side=cos(angle),back=sin(angle)<0
@@ -619,8 +640,8 @@ export class Renderer{
         if(id===-1&&state==='attack')conjure(p,x,y,scale,angle,time,move,true)
         if(boss||crown)bossAura(p,x,y,scale,id,t,true,boss)
         if(reveal){
-          breach(p,id,x,foot,scale,descent.lift,true)
           p.restore()
+          rift.front(p)
         }
         if(!starter&&!reveal)this.scene?.grass.foreground(p,origin,x,y)
         p.globalAlpha=1
@@ -716,8 +737,7 @@ export class Renderer{
     for(const draw of shadows)draw()
     if(g.fight)for(const e of g.effects){
       if(e.kind==='overture')overture(p,this.at(e.target),e.age,low)
-      if(e.kind==='summon'&&e.victim?.landAt)
-        skyRift(p,this.at(e.target),e.age-e.victim.landAt+dropTime,e.id,colors[e.id],low)
+      if(e.kind==='summon'&&e.victim)rifts.get(e.victim)?.ground(p)
     }
     // Put broad spell wakes behind the bodies in group fights. Impact
     // sparks still land in front, so the recipient stays identifiable.

@@ -156,6 +156,8 @@ Run `npm run audio:plan` to see which files are present and what remains. The br
 | `npm run test:backpack` | Development | Check equipment filters, upgrades, removal, swaps and previews. |
 | `npm run test:guardians` | Development | Check all six new creatures, recruitment, team, album, talent tree and atlas using the Xiaomi 17 landscape profile (2656 × 1220). |
 | `npm run test:volcanic` | Development | Verify southern encounters, collectibles, navigation and terrain rendering. |
+| `npm run test:causeways` | Development | Check the full walking lane across all volcanic bridges and their landings. Set `SHOTS` for screenshots. |
+| `npm run test:rift` | Development | Check staggered summons, cleanup and reduced effects. Set `SHOTS` for screenshots, `CLIP=1` for every frame of the five-creature arrival and `XIAOMI=1` for Xiaomi 17 landscape. |
 | `npm run test:talent-ui` | Development | Check all three classes, talent prerequisites, point spending and refunds. |
 | `npm run test:atlas` | Development | Check touch zoom, map navigation and shop selection. |
 | `npm run test:travel` | Development | Check mount selection, small screens, save compatibility, ground travel and automatic quest encounters. |
