@@ -80,7 +80,6 @@ export class Renderer{
   p=this.view.getContext('2d')!
   x=0;y=0;w=0;h=0;scale=2
   width=0;height=0
-  private townZoom=0
   private groundWidth=0
   private groundHeight=0
   coin=icon('coin');potion=icon('potion')
@@ -192,15 +191,17 @@ export class Renderer{
       return
     }
     this.lens.pitch(fieldPitch+mix*this.opening)
-    const town=Math.max(0,Math.min(1,(254-Math.max(g.hero.y,-g.hero.y-45,g.hero.x,-g.hero.x-383))/98))
-    if(!g.fight)this.townZoom=town
-    const pullback=!g.starter&&!this.close?this.townZoom*(1-mix)*(1-(flight?.height??0)):0
+    // Keep the plaza's wide view across the whole map. Only battle and
+    // flight ease out of the exploration framing.
+    const pullback=!g.starter&&!this.close?(1-mix)*(1-(flight?.height??0)):0
     const zoom=(1+mix*this.spread)*(this.scene?1:1+(flight?.height??0)*(this.reduced.matches?.13:.24))
     this.w=(this.groundWidth*(1+.2*pullback)+(this.battleWidth-this.groundWidth)*mix)*zoom
     this.h=(this.groundHeight*(1+.2*pullback)+(this.battleHeight-this.groundHeight)*mix)*zoom
     this.scale=screenBox.width/this.w
-    let x=g.hero.x,y=g.hero.y+(g.starter?(screenBox.height<680?18:4):-7)-pullback*33
+    let x=g.hero.x,y=g.hero.y+(g.starter?(screenBox.height<680?18:4):-7)
     const fieldX=x,fieldY=y
+    const headroom=33*pullback
+    y-=headroom
     if(g.fight){
       // Frame the action in camera axes. Compensate for slopes and allow
       // the keeper to step out to a flank without dragging the entire shot.
@@ -250,8 +251,10 @@ export class Renderer{
       }
       const lift=(g.fight?1-mix:1)*(1-(flight?.height??0))*(Math.min(195,this.h*.418)*rise(1540,-52,315)+Math.min(96,this.h*.19)*rise(1190,294,214))
       const peak=fieldY<1200?0:Math.min(this.h*.205,92)*Math.max(rise(-1160,1635,346),rise(534,1873,346),rise(1420,1911,346))*(1-mix)*(1-(flight?.height??0))
-      y-=lift+peak
-      if(this.scene)x-=(lift+peak)*sn
+      // Landmark framing already includes the space above the keeper.
+      const extra=Math.max(0,lift+peak-headroom)
+      y-=extra
+      if(this.scene)x-=extra*sn
     }
     if(dt===0)return
     if(flight){

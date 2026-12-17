@@ -70,11 +70,15 @@ try{
         maxSpeed=Math.max(speed,maxSpeed)
         if(!i&&!running)check(speed<40,'Keeper launched from rest')
         if(!i&&running)check(speed>45,'Keeper lost momentum')
-        check(r.w>=lastWidth,'Zoom reversed')
-        maxZoom=Math.max(maxZoom,(r.w/lastWidth-1)*hz)
+        // The battle framing is between normal and close view. Allow
+        // subpixel adjustments as the fighters spread during the transition.
+        const reversal=close?lastWidth-r.w:r.w-lastWidth
+        check(reversal*r.scale<.5,'Zoom reversed')
+        maxZoom=Math.max(maxZoom,Math.abs(r.w/lastWidth-1)*hz)
         lastWidth=r.w
       }
-      check(maxZoom<1.6&&r.w>width,'Zoom rate '+maxZoom)
+      check(close?r.w>width:r.w<width,'Wrong battle zoom direction')
+      check(maxZoom<1.6,'Zoom rate '+maxZoom)
       check(maxSpeed<=120&&dist(g.hero,from)>18,'Flank movement '+maxSpeed)
       return {close,running,hz,start,maxSpeed,maxZoom,travel:dist(g.hero,from)}
     }

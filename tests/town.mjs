@@ -53,6 +53,23 @@ try{
     if(x===0)assert.deepEqual(signs.filter(s=>s[1]).map(s=>s[0]),['Willow Market','Magic Market','Star Gate','Willow Inn'])
     await shot('Town' +w+'_'+x+'_'+y)
   }
+  // The town boundary must never change exploration magnification.
+  const view=await page.evaluate(()=>{
+    const {g,r}=town
+    const sample=(x,y)=>{
+      Object.assign(g.hero,{x,y})
+      r.camera(1)
+      return [r.w,r.h,r.scale,r.lens.pitchSin]
+    }
+    const plaza=sample(0,0)
+    if(Math.abs(r.w/r.groundWidth-1.2)>1e-6)throw Error('Lost wide plaza framing')
+    for(const [x,y] of [[190,0],[254,0],[570,0],[-840,0],[0,-640],[0,560],[1540,-52],[534,1873],[0,0]]){
+      const outside=sample(x,y)
+      if(outside.some((v,i)=>v!==plaza[i]))throw Error('Exploration zoom changed at '+[x,y]+': '+outside+' vs '+plaza)
+    }
+    return plaza
+  })
+  console.log('Consistent plaza and wilderness camera',view)
   const visited=await page.evaluate(()=>{
     const {g,ui,storefronts}=town
     return storefronts.map((door,i)=>{

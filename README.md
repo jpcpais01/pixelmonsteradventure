@@ -159,7 +159,7 @@ The keeper's running cycle in `src/runner.ts` drives both the articulated rig an
 
 The renderer batches visible poses into a nearest-filtered atlas with a fixed 256 × 256 cell per actor. At two samples per world unit, the model keeps the same pixel grid through camera movement and zoom. A height map aligned to the sun supplies moving ground shadows and self-shadowing. The ink pass uses normals, depth samples, neighbouring actors and six-tone material ramps to draw contact shading, metal highlights and coloured contours. Buildings and foliage use the existing world depth and fade rules. If WebGL 2 is unavailable or its context is lost, the original 16-direction sprites take over.
 
-The battle camera rises from 45° to 53–56° and follows the living fighters. Terrain, water, shadows and grass share the lens projection. Foreground canopies fade across the action and keep their outer branches. In group fights, ordinary damage shows as lost health on each bar. Watching a creature brings back numbers for its exchanges.
+Exploration keeps the same wide 50° view in Willowbrook and the surrounding regions. The field battle camera rises to 60–64° and follows the living fighters. Terrain, water, shadows and grass share the lens projection. Foreground canopies fade across the action and keep their outer branches. In group fights, ordinary damage shows as lost health on each bar. Watching a creature brings back numbers for its exchanges.
 
 Combat uses a fixed 60 Hz simulation, interpolated positions, and 16-direction art for all 66 techniques. Portraits use their own artwork. Fonts are bundled locally through Fontsource.
 
