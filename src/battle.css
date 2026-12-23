@@ -21,3 +21,8 @@
 .castingBar .pace:after{content:'';position:absolute;inset:-8px -6px -8px 0}
 .castingBar .pace[aria-pressed=true]{color:var(--gold)}
 .mobile .castingBar .pace{font-size:12px;padding-left:4px;min-width:41px}
+
+#hud .fighter.critical .meter{box-shadow:0 0 0 1px #ff9469,0 0 6px #fa512c7a}
+#hud .fighter.critical .action:not(.casting){color:#ffb598}
+#hud .fighter .meter span{transition:width .14s linear}
+@media(prefers-reduced-motion:reduce){#hud .fighter .meter span{transition:none}}

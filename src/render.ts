@@ -91,6 +91,10 @@ export class Renderer{
   private aim={x:0,y:0,z:0}
   private reduced=matchMedia('(prefers-reduced-motion: reduce)')
   private battleView=new BattleView()
+  // World props are static. Sample their terrain heights once and retain
+  // north-to-south order for early rejection during camera movement.
+  private scenery:{prop:Prop,z:number}[]=[]
+  private terrainHeight=new WeakMap<Point,number>()
   private labelOffsets=new WeakMap<Effect,Point>()
   private occlusion=new WeakMap<Point,number>()
   rail:Parameters<Quad>[1][]=[]
@@ -99,6 +103,11 @@ export class Renderer{
   private shade=new WeakMap<Point,number>()
   constructor(public game:Game){
     this.lights=beacons(game.world)
+    this.scenery=game.world.blockers.map(prop=>{
+      const z=floor(prop.x,prop.y)
+      this.terrainHeight.set(prop,z)
+      return {prop,z}
+    })
     try{
       this.scene=new Scene(game.world)
       bridgeFront((_,points)=>this.rail.push(points))
@@ -319,6 +328,10 @@ export class Renderer{
     const i=starters.indexOf(at as typeof starters[number])
     at=i>=0?this.startAt(i):this.at(at)
     return {x:(at.x-this.x)*this.scale,y:(at.y-this.y)*screenBox.height/this.h}}
+  fighterAt(x:number,y:number){
+    const fighter=this.battleView.pick(this.x+x/this.scale,this.y+y*this.h/screenBox.height)
+    return fighter?this.game.fight?.fighters.indexOf(fighter)??-1:-1
+  }
   world(x:number,y:number){
     if(this.scene)return this.lens.unproject(x/this.scale,y*this.h/screenBox.height)
     return {x:this.x+x/this.scale,y:this.y+y*this.h/screenBox.height}}
@@ -360,9 +373,13 @@ export class Renderer{
           members.push({x:(a.x+b.x)*.5,y:(a.y+b.y)*.5,scale:(a.scale+b.scale)*.5})
         }
       }
-      for(const a of g.world.blockers){
-        if(Math.abs(a.x-g.hero.x)>800||Math.abs(a.y-g.hero.y)>820)continue
-        const base=this.at(a)
+      for(const {prop:a,z} of this.scenery){
+        if(a.y>g.hero.y+820)break
+        if(a.y<g.hero.y-820||Math.abs(a.x-g.hero.x)>800)continue
+        const base=this.lens.project(a.x,a.y,z)
+        if(base.scale<=0||base.x< -a.w*base.scale-96||base.x>this.w+a.w*base.scale+96||
+          base.y< -100||base.y>this.h+a.h*base.scale+100)continue
+        base.x+=this.x;base.y+=this.y
         const pad=this.battleMix*base.scale
         // Compare projected body bounds, including the companion's head.
         // Look a stride ahead so crossing a branch does not hide a runner.
@@ -375,6 +392,11 @@ export class Renderer{
         else this.blockers.push({x:base.x,y:base.y,w:a.w*.46*base.scale,h:a.h*base.scale})
       }
       const actors:(Point & {shock?:number})[]=[g.hero]
+      if(!ride&&!g.fight&&!g.starter)for(const v of g.visitors.values()){
+        if(v.status===2||Math.abs(v.x-g.hero.x)>750||Math.abs(v.y-g.hero.y)>750)continue
+        actors.push(v)
+        if(!v.status)actors.push(v.pet)
+      }
       if(ride){
         const shock=ride.time<ride.remaining?ride.time+.06:.12-ride.remaining
         if(ride.height>.15)actors.length=0
@@ -474,22 +496,30 @@ export class Renderer{
         const d=this.at(g.path.at(-1)!)
         const age=t-(g.destination?.since??0)
         const pulse=low?0:Math.max(0,1-age*3)
-        p.save();p.translate(d.x,d.y);p.scale(d.scale,d.scale)
-        glow(0,0,15,p,'#ffe45f',.38)
-        ring(p,0,1,11,'#492935');ring(p,0,0,11,'#fffedf');ring(p,0,0,7,'#ffd44a')
-        if(pulse){
-          p.globalAlpha=pulse
-          ring(p,0,0,12+(1-pulse)*16,'#fffeda')
+        if(inView(g.path.at(-1)!,44,d)){
+          p.save();p.translate(d.x,d.y);p.scale(d.scale,d.scale)
+          glow(0,0,15,p,'#ffe45f',.38)
+          ring(p,0,1,11,'#492935');ring(p,0,0,11,'#fffedf');ring(p,0,0,7,'#ffd44a')
+          if(pulse){
+            p.globalAlpha=pulse
+            ring(p,0,0,12+(1-pulse)*16,'#fffeda')
+          }
+          p.restore()
         }
-        p.restore()
         let prev:Point=g.hero
         for(const a of g.path){
           const count=dist(a,prev)/15
           for(let j=1;j<count;j++){
             // Anchor trail lights to the destination so they stay planted.
             const q=this.at({x:a.x+(prev.x-a.x)*j/count,y:a.y+(prev.y-a.y)*j/count})
-            p.globalAlpha=.72*Math.min(1,count-j)
-            p.fillStyle='#fffbdd';p.fillRect(q.x-1,q.y-1,2,2)
+            if(q.scale<=0||q.x<x-5||q.y<y-5||q.x>x+this.w+5||q.y>y+this.h+5)continue
+            const light=low?0:Math.max(0,Math.cos(j*.85+t*5))**4
+            const u=round(q.x),v=round(q.y)
+            p.globalAlpha=(.74+light*.26)*Math.min(1,count-j)
+            rect(p,'#402735bb',u-2,v-1,5,3)
+            rect(p,'#ffce67',u-1,v-1,3,2)
+            rect(p,'#fffada',u,v-1,1,1)
+            if(light>.5){rect(p,'#ffef9c',u,v-3,1,6);rect(p,'#fffbe6',u-2,v-1,5,1)}
           }
           p.globalAlpha=1
           prev=a
@@ -770,7 +800,7 @@ export class Renderer{
       const boss=g.boss(a)
       if(!ride&&!boss&&needed(g.save.quests,a.group)&&g.wild.find(w=>w.group===a.group)===a){
         const q=this.at(a),u=round(q.x),v=round(q.y-60*q.scale+sin(3*t)*2)
-        p.globalAlpha=fieldAlpha
+        p.globalAlpha=alpha
         glow(u,v,13,p,'#ffd56d',.5)
         for(let j=-7;j<=7;j++){
           const w=round((7-Math.abs(j))*.76)
@@ -822,7 +852,7 @@ export class Renderer{
       return {target,important}
     }
     for(const e of g.effects)if(behind(e))drawEffect(e)
-    if(g.fight&&!change)this.battleView.ground(p,summon)
+    if(g.fight&&!change)this.battleView.ground(p,summon,low?0:t)
     // Cut the front rail out of the actor layer, exposing the actual
     // textured geometry beneath. Keep nearby shadows off the post caps.
     if(this.scene)for(const span of spans){
@@ -952,7 +982,16 @@ export class Renderer{
       }
       if(this.scene&&g.hero.y>975)volcanicAir(p,t,dark,project,g.hero,!!g.fight)
       if(this.scene&&inView({x:-129,y:-4},90))fountainWater(p,t,dark,project)
-      ambience(p,t,dark,inView,project,obscured,g.world.props,!!g.fight)
+      // Blades and petals move, their source trees and flower patches do not.
+      // Keep height sampling out of the per-frame visibility test.
+      const nearby=(a:Point,margin=40)=>{
+        if(!this.scene||!('kind' in a||'region' in a))return inView(a,margin)
+        let z=this.terrainHeight.get(a)
+        if(z===undefined){z=floor(a.x,a.y);this.terrainHeight.set(a,z)}
+        const q=this.lens.project(a.x,a.y,z)
+        return q.scale>0&&q.x> -margin&&q.x<this.w+margin&&q.y> -margin&&q.y<this.h+margin
+      }
+      ambience(p,t,dark,nearby,project,obscured,g.world.props,!!g.fight)
       // Feathered sun through the upper canopy
       if(dark<.6){
         // Narrow shafts through gaps in the canopy travel with the world.

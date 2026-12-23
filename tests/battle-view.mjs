@@ -108,6 +108,12 @@ try{
     const regular=await measure(0)
     assert.equal(regular.units,n*2)
     assert.equal(regular.rate,1)
+    await page.evaluate(()=>{
+      const {g,r}=crowd
+      const {barX,bar,f}=r.battleView.badges[0]
+      const picked=r.fighterAt((barX-r.x)*r.scale,(bar-r.y)*innerHeight/r.h)
+      if(g.fight.fighters[picked]!==f||r.fighterAt(-100,-100)!==-1)throw Error('Incorrect field tap')
+    })
     await capture(id+'-group')
     await page.evaluate(()=>{crowd.target=crowd.g.target})
     await tap('watch1')

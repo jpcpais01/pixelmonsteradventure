@@ -299,6 +299,22 @@ export class Minimap{
       oval(p,'#042230',mx(v.tx)-left,my(v.ty)-top,6,6)
       oval(p,'#65ffe2',mx(v.tx)-left,my(v.ty)-top,4,4)
     }
+    const end=g.path.at(-1)
+    if(end){
+      // Pin long walks to the rim of the round compass, including near map edges.
+      const dx=mx(end.x)-left-size/2,dy=my(end.y)-top-size/2
+      const distance=Math.hypot(dx,dy),factor=min(1,70/max(1,distance))
+      p.save();p.translate(round(size/2+dx*factor),round(size/2+dy*factor))
+      if(distance>70){
+        p.rotate(Math.atan2(dy,dx))
+        p.beginPath();p.moveTo(9,0);p.lineTo(-7,-8);p.lineTo(-4,0);p.lineTo(-7,8);p.closePath()
+        p.strokeStyle='#321e26';p.lineWidth=5;p.stroke();p.fillStyle='#ffdc70';p.fill()
+      }else{
+        p.rotate(Math.PI/4)
+        rect(p,'#321e26',-8,-8,16,16);rect(p,'#ffdc70',-6,-6,12,12);rect(p,'#fffde1',-3,-3,6,6)
+      }
+      p.restore()
+    }
     hero(p,mx(h.x)-left,my(h.y)-top,h.angle,small)
   }
 }

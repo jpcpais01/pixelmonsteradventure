@@ -61,7 +61,7 @@ const fieldNotes=[
   ['celestial','Talents',11,'Tap your portrait to open the talent tree. A gold plus means you have points to spend. Follow a branch or mix paths. Reset your talents for free between battles.'],
   ['scroll','Story quests',4,'Tap the quest tracker to travel to your next objective. Open the quest log with Q to read past chapters and claim rewards.'],
   ['paw','Travel mounts',16,'Skycrest unlocks at keeper Lv. 2 and Briarhorn at Lv. 10 or after a daily boss win. Riding trains your mount. Choose one on the map, or open Pets & mounts in the backpack.'],
-  ['sword','Battle team',7,'Open Battle team with C to choose your companions. They fight automatically. Tap a portrait during combat to follow its target, or tap 1× to slow down.'],
+  ['sword','Battle team',7,'Open Battle team with C to choose your companions. They fight automatically. Tap a fighter or portrait to follow its target, or tap 1× to slow down.'],
   ['celestial','Recruitment',2,'Find a wild creature to record it in your album. Win XP and coins in the wild. Travel to the Star Gate in Willowbrook and defeat its Astral form to recruit it. You can retry for free.'],
   ['leaf','Adventures',11,'Open Adventures with G to find side quests, guilds and markets. The arena and daily boss unlock at keeper level 5.'],
   ['market','Willow Market',0,'Travel to town from your backpack with B. Visit Willow Market for new gear and potions. Stock changes daily. Open Equipment with I to compare and wear your finds.']
@@ -225,6 +225,11 @@ function drawIcons(el:HTMLElement,g:Game){
       a.getContext('2d')!.drawImage(art,0,0)
     }
     else if(name.startsWith('steed'))a=mountPreview(Number(name.slice(5)))
+    else if(name.startsWith('visitor')){
+      const other=g.visitors.get(+name.slice(7))
+      if(!other)continue
+      a=portrait(-1,false,other.character,other.gear)
+    }
     else if(name.startsWith('npc'))a=portrait(-1,false,keepers[+name.slice(3)].character)
     else if(name.startsWith('talent'))a=talentArt(+name.slice(6),g.save.character.job)
     else if(name.startsWith('magic')){
@@ -270,6 +275,7 @@ function trackFighter(f:Fighter,button:HTMLElement){
     if(hp!==m.hp){
       hp=m.hp
       button.classList.toggle('out',!hp)
+      button.classList.toggle('critical',hp>0&&hp/max<=.25)
       bar.style.width=100*hp/max+'%'
       button.title=(f.boss??nameOf(m))+' · '+hp+'/'+max+' HP · Tap to follow'
       button.toggleAttribute('disabled',!hp)
@@ -293,7 +299,8 @@ function trackFighter(f:Fighter,button:HTMLElement){
       until=g.time+.8
     }
     const casting=hp>0&&g.time<until
-    const text=!hp?'Out':casting?lastMove:hp+' / '+max+' HP'
+    const status=f.rootTime>0?'Rooted':f.guardTime>0?'Guarded':f.markTime>0?'Marked':''
+    const text=!hp?'Out':casting?lastMove:status?status+' · '+hp:hp+' / '+max+' HP'
     if(label.textContent!==text){
       label.textContent=text
       label.classList.toggle('casting',casting)
@@ -519,6 +526,9 @@ export class UI{
       }else{
         if(g.area===0)html=storefronts.map((shop,i)=>`<button class="shopSign" hidden data-do="visit${i}" style="--enamel:${shop.color}">${pic(shop.icon)}${shop.name}</button>`).join('')+html
         html+=tracker(g)
+        html+=`<button class="routeCue frame" data-do="cancelRoute" hidden aria-label="Stop walking" title="Stop walking (Esc)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#ffe5a0" d="M12 1 22 22 12 17 2 22z"/><path fill="#cd833d" d="M12 5 19 19 12 15z"/></svg>
+          <span></span><b aria-hidden="true">×</b><i></i></button>`
         html+=btn('party',status(g.party[0]),'companion unit frame')
         html+=`<div class="explore">${tool('arena','sword','Adventures & arena (G)')}${tool('party','paw','Battle team (C)')}${tool('spells','link','Auto spells')}</div>`
         if(g.contact)html+=btn('interact',key('E')+g.contact.name,'interact frame')
@@ -526,7 +536,7 @@ export class UI{
       }
     }
     this.hud.className=g.fight?'battle':g.starter?'opening':'roaming'
-    if(!g.starter&&!g.fight)html+=`<button class="worldBadge frame" data-do="account" ${this.account.online?'':'hidden'}>●  ${this.account.count} / 10</button>`
+    if(!g.starter&&!g.fight)html+=`<button class="worldBadge frame" data-do="account" title="Willow Vale · Account and online keepers" ${this.account.online?'':'hidden'}><svg aria-hidden="true" viewBox="0 0 16 14" fill="currentColor"><circle cx="6" cy="4" r="3"/><path d="M.6 13V11Q1 8 6 8t5.4 3v2zM10 2a2.5 2.5 0 1 1 0 4q2-2 0-4m1 6q5 0 5 4h-3q0-3-2-4"/></svg><span>${this.account.count} / 10</span></button>`
     this.hud.innerHTML=html;drawIcons(this.hud,g)
     this.signs=Array.from(this.hud.querySelectorAll<HTMLButtonElement>('.shopSign'))
     this.positionSigns()
@@ -553,7 +563,21 @@ export class UI{
       return
     }
     if(this.lastZone!==g.areaName)return this.draw()
-    if(!g.starter)this.mini.update()
+    if(!g.starter){
+      this.mini.update()
+      const cue=this.hud.querySelector<HTMLButtonElement>('.routeCue')!
+      const end=g.destination,next=g.path[0]
+      cue.hidden=!next||!end||end.length<135
+      if(!cue.hidden&&end){
+        const remaining=g.routeLength
+        const caption=(g.tracking?'Guided route':'Walking')+' · '+Math.ceil(remaining/10)+' m'
+        const text=cue.querySelector('span')!
+        if(text.textContent!==caption)text.textContent=caption
+        const a=this.r.screen(g.hero),b=this.r.screen(next)
+        cue.querySelector('svg')!.style.transform='rotate('+Math.atan2(b.x-a.x,a.y-b.y)+'rad)'
+        cue.querySelector('i')!.style.transform='scaleX('+Math.min(1,1-remaining/end.length)+')'
+      }
+    }
     const time=this.hud.querySelector('time')!
     const label=timeLabel(g.save.time)
     if(time.textContent!==label){
@@ -655,6 +679,7 @@ export class UI{
         if(action==='installUpdate')return void this.appUpdates.run('install',g)
       }
     }
+    if(action==='cancelRoute'&&!g.fight){g.stop();this.update();return}
     if(action==='account')return this.account.open()
     if(action.startsWith('cloud-')&&g.pane==='account')return void this.account.run(action.slice(6))
     if(action==='fullscreen'){

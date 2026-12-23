@@ -1,11 +1,12 @@
 import {chromium} from 'playwright'
+import {xiaomi17} from './xiaomi17.mjs'
 import assert from 'node:assert/strict'
 
 // Count submitted work instead of estimating hardware FPS on a software GPU.
 // This fixture also works against an older development server for comparisons.
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium'})
 try{
-  const page=await browser.newPage({viewport:{width:844,height:390},hasTouch:true,isMobile:true})
+  const page=await browser.newPage(xiaomi17)
   await page.routeWebSocket('**/*',()=>{})
   await page.route('**/src/main.ts*',r=>r.fulfill({contentType:'text/javascript',body:''}))
   if(process.env.SINGLE)await page.addInitScript(()=>{
@@ -13,7 +14,7 @@ try{
     WebGLRenderingContext.prototype.getExtension=function(k){return k==='WEBGL_multi_draw'?null:get.call(this,k)}
   })
   await page.goto(process.env.DEV_URL||'http://localhost:3000')
-  const rows=await page.evaluate(async single=>{
+  const rows=await page.evaluate(async ({single,frames})=>{
     await import('/src/styles.css')
     const {Game}=await import('/src/game.ts')
     const {Renderer}=await import('/src/render.ts')
@@ -42,7 +43,6 @@ try{
       Object.assign(g.hero,{x,y,moving:true})
       g.resetPet()
       r.resize()
-      const frames=24
       for(let i=-2;i<frames;i++){
         if(i===0)calls=bytes=0
         g.time+=1/60
@@ -54,8 +54,10 @@ try{
       rows.push({scene,calls:calls/frames,bytes:bytes/frames,gl:gl.getError(),width:gl.drawingBufferWidth,height:gl.drawingBufferHeight})
     }
     return rows
-  },!!process.env.SINGLE)
+  },{single:!!process.env.SINGLE,frames:Number(process.env.FRAMES||24)})
   console.table(rows)
   console.log('Mean draw calls and dynamic bytes per frame',...['calls','bytes'].map(k=>rows.reduce((n,r)=>n+r[k],0)/rows.length))
-  assert.ok(rows.every(r=>!r.gl&&r.calls>0&&r.bytes>0&&r.width===844&&r.height===390))
+  // Only grass streams dynamic buffers. The volcanic rock and lava use static meshes.
+  assert.ok(rows.find(r=>r.scene==='meadow').bytes>0)
+  assert.ok(rows.every(r=>!r.gl&&r.calls>0&&r.width===xiaomi17.screen.width*xiaomi17.deviceScaleFactor&&r.height===xiaomi17.screen.height*xiaomi17.deviceScaleFactor))
 }finally{await browser.close()}

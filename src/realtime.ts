@@ -80,9 +80,10 @@ export class WorldRoom {
         this.seat=seat;this.last=Date.now();this.previous=state
         this.roster=onValue(root,snap=>{
           if(this.seat!==seat)return
+          const previous=this.users
           this.users=snap.val()??{}
           if(this.users[i]?.sid!==this.sid)return this.fail('Your seat expired. Join again to reconnect.')
-          this.refresh()
+          this.refresh(previous)
         },()=>this.fail('World access denied. Check the Realtime Database rules.'))
         this.changed()
         return
@@ -91,25 +92,29 @@ export class WorldRoom {
     }catch{if(active())this.fail('Cannot join Willow Vale. Check the database URL, rules and connection.')}
     finally{this.claiming=false}
   }
-  private refresh(){
-    let count=0
+  private refresh(previous:typeof this.users){
+    let count=0,rosterChanged=false
     const now=this.now
     for(let i=0;i<capacity;i++){
       const data=this.users[i]
       if(data&&data.at>now-lease){
         count++
         if(data.sid!==this.sid){
-          const visitor=receive(this.g.visitors.get(i),data,now)
+          const old=this.g.visitors.get(i),last=previous[i]
+          if(old&&old.sid===data.sid&&last?.pose===data.pose&&old.avatar===data.avatar&&last.wave===data.wave)continue
+          const changed=!old||old.sid!==data.sid||old.avatar!==data.avatar,prior=old?.status
+          const visitor=receive(old,data,now)
           if(visitor){
+            if(changed||prior!==visitor.status)rosterChanged=true
             visitor.waveUntil-=this.offset
             this.g.visitors.set(i,visitor)
             continue
           }
         }
       }
-      this.g.visitors.delete(i)
+      if(this.g.visitors.delete(i))rosterChanged=true
     }
-    if(this.count!==count){this.count=count;this.changed()}
+    if(rosterChanged||this.count!==count){this.count=count;this.changed()}
   }
   private tick(){
     if(!this.seat){void this.claim();return}

@@ -36,7 +36,7 @@ page.on('pageerror',e=>{errors.push(e.message);console.log(String(e))})
 const legacy=initializeApp(app.options,'old')
 const legacyAuth=getAuth(legacy),store=getFirestore(legacy)
 connectAuthEmulator(legacyAuth,'http://127.0.0.1:9099',{disableWarnings:true})
-connectFirestoreEmulator(store,'127.0.0.1',8080)
+connectFirestoreEmulator(store,'127.0.0.1',8188)
 const email='willow'+Date.now()+'@example.com'
 const id=JSON.stringify({sub:email,email,email_verified:true})
 const old=await signInWithCredential(legacyAuth,GoogleAuthProvider.credential(id))
@@ -70,6 +70,16 @@ try{
   await tap('settings');await tap('account')
   await page.locator('[data-do=cloud-roster]').waitFor()
   assert.equal(await page.locator('[data-do=cloud-leave],[data-do=cloud-copy]').count(),0)
+  // Restore from the cloud if a checkpoint has damaged JSON.
+  await page.evaluate(async({state,profile})=>{
+    const {keeperState}=await import('/src/account.ts')
+    const key='wildkin/3/'+profile
+    localStorage[key]='{'
+    localStorage[key+'/revision']='2'
+    if(keeperState(profile,{revision:2,state}).state!==state)throw Error('Failed to recover cloud checkpoint')
+    localStorage.removeItem(key)
+    localStorage.removeItem(key+'/revision')
+  },{state:JSON.stringify(await save()),profile:'broken-local-copy'})
   await tap('cloud-save')
   await page.getByText(/saved to your Google account/i).waitFor()
   const state=(await getDoc(record)).data().state
@@ -78,6 +88,22 @@ try{
   room.wave()
   await tap('cloud-wave')
   await shot('Wave')
+  await page.locator('.worldBadge').tap()
+  await tap('cloud-roster')
+  await page.locator('.visitorList').getByText('Mina').waitFor()
+  await shot('Roster')
+  await tap('cloud-back')
+  await tap('close')
+  await tap('trackQuest')
+  await page.locator('.routeCue').waitFor()
+  // Tap immediately. A screenshot and a multi-frame stability wait on a
+  // software GPU can let this short quest reach combat before the tap.
+  const cue=await page.locator('.routeCue').boundingBox()
+  await page.touchscreen.tap(cue.x+cue.width-15,cue.y+cue.height/2)
+  await page.locator('.routeCue').waitFor({state:'hidden'})
+  await page.waitForTimeout(300)
+  assert.equal(await page.locator('#hud.roaming').count(),1)
+  console.log('Stopped guided movement on foot')
   await page.context().setOffline(true)
   await page.locator('#launch').waitFor()
   assert.equal(await page.locator('#hud').evaluate(el=>el.inert),true)

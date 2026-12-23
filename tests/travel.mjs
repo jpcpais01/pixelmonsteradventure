@@ -22,6 +22,25 @@ try{
     Object.assign(g.save,{created:true,xp:720,party:Array.from({length:11},(_,id)=>makeMon(id,3))})
     document.querySelector('#launch').remove()
     r.paint(.03)
+    ui.draw()
+    // A wide field tap stays on foot even when a mount is unlocked.
+    g.go({x:-620,y:7},false,false)
+    if(!g.path.length||g.flight)throw Error('World tap summoned a mount')
+    ui.update()
+    if(document.querySelector('.routeCue').hidden)throw Error('Missing route cue')
+    ui.action('cancelRoute')
+    if(g.path.length||g.destination||g.pending||g.tracking)throw Error('Route did not clear')
+    const pace=(force)=>{
+      Object.assign(g.hero,{x:0,y:0})
+      g.stop()
+      g.stick.x=force
+      for(let i=0;i<15;i++)g.update(1/60)
+      return Math.hypot(g.hero.x,g.hero.y)
+    }
+    const ratio=pace(.4)/pace(1)
+    if(Math.abs(ratio-.4)>.01)throw Error('Lost analog movement')
+    g.stop()
+    Object.assign(g.hero,{x:0,y:0});g.resetPet()
     window.travelTest={Game,g,r,ui}
     ui.action('map')
     await document.fonts.ready

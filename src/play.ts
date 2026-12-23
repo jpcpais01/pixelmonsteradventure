@@ -26,25 +26,38 @@ export async function play(api:Backend,cloud:Snapshot,step:(text:string,progress
     stick.style.display='none'
   }
   function point(x:number,y:number){
-    const pos=r.world(x,y)
+    if(g.fight){
+      // A battlefield tap follows a combatant without issuing orders.
+      const unit=r.fighterAt(x,y)
+      if(unit>=0)ui.action('watch'+unit)
+      else if(g.watched){g.watch(-1);ui.update()}
+      return
+    }
     const score=(a:{x:number,y:number})=>dist({x,y:y+18*r.scale},r.screen(a))/r.scale
     if(g.starter){
       const i=starters.findIndex(a=>score(a)<34)
       if(i!==-1)g.select(i)
       return
     }
-    if(g.fight)return
-    const obj=g.wild.find(w=>!w.away&&score(w)<28)??places.find(a=>{
+    const pos=r.world(x,y)
+    let nearest:typeof g.wild[number]|undefined,range=28
+    for(const w of g.wild){
+      if(w.away)continue
+      const d=score(w)
+      if(d<range){range=d;nearest=w}
+    }
+    const obj=nearest??places.find(a=>{
       if(score(a)<26)return true
       if(a.panel==='starGate')return Math.abs(pos.x-a.x)<55&&pos.y<a.y&&pos.y>a.y-122
       const stall=a.panel==='magic'
       if(!stall&&!['shop','inn','coast','guild','arena','journal'].includes(a.panel))return false
       return Math.abs(pos.x-a.x)<(stall?32:55)&&pos.y<a.y&&pos.y>a.y-(stall?84:132)
     })
-    g.go(obj??pos,!!obj)
+    g.go(obj??pos,!!obj,false)
+    ui.update()
   }
   r.view.onpointerdown=e=>{
-    if(!active||g.pane||touch||g.flight)return
+    if(!active||g.pane||touch||g.flight||e.button!==0||!e.isPrimary)return
     g.sound.unlock()
     r.view.setPointerCapture(e.pointerId)
     touch={id:e.pointerId,...localPoint(e),drag:false}
@@ -54,13 +67,18 @@ export async function play(api:Backend,cloud:Snapshot,step:(text:string,progress
     const pos=localPoint(e)
     const dx=pos.x-touch.x,dy=pos.y-touch.y,d=Math.hypot(dx,dy)
     if(d<9&&!touch.drag)return
-    touch.drag=true
-    stick.style.cssText='display:block;left:'+touch.x+'px;top:'+touch.y+'px'
+    if(!touch.drag){
+      touch.drag=true
+      g.stop()
+      stick.style.cssText='display:block;left:'+touch.x+'px;top:'+touch.y+'px'
+    }
     const f=Math.min(1,35/d)
     ;(stick.firstChild as HTMLElement).style.transform='translate('+dx*f+'px,'+dy*f+'px)'
-    g.stick=d<8?{x:0,y:0}:{x:dx/d,y:dy/d}
+    // A small thumb movement gives precise steps, full travel still runs.
+    const strength=d<8?0:Math.min(1,.24+(d-8)/31)/d
+    g.stick.x=dx*strength;g.stick.y=dy*strength
   }
-  r.view.onpointercancel=cancel
+  r.view.onlostpointercapture=r.view.onpointercancel=e=>{if(e.pointerId===touch?.id)cancel()}
   r.view.onpointerup=e=>{
     if(!touch||touch.id!==e.pointerId)return
     if(!touch.drag&&!g.pane){const {x,y}=localPoint(e);point(x,y)}
@@ -75,6 +93,7 @@ export async function play(api:Backend,cloud:Snapshot,step:(text:string,progress
     if(k.startsWith('arrow')||k===' ')e.preventDefault()
     if(e.repeat)return
     g.sound.unlock()
+    if(k==='escape'&&!g.pane&&g.path.length)return ui.action('cancelRoute')
     if(k==='escape')return g.pane?ui.close():g.paneTo('settings')
     if(['e','enter',' '].includes(k)){
       if(g.pane)return ui.close()

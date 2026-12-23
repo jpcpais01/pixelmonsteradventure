@@ -61,7 +61,7 @@ export class BattleView{
         for(let j=0;j<this.badges.length;j++){
           const a=this.badges[j]
           if(i===j)continue
-          if(j<i&&Math.abs(a.barX-x)<42&&Math.abs(a.bar-y)<11)cost+=180
+          if(j<i&&Math.abs(a.barX-x)<(b.f.boss||a.f.boss?49:42)&&Math.abs(a.bar-y)<(this.watched?17:12))cost+=180
           if(Math.abs(a.x-x)<39&&y>a.top+6&&y<a.y-7)cost+=70
         }
         if(cost<best){best=cost;slot=lane}
@@ -76,9 +76,21 @@ export class BattleView{
       b.barX=b.x+round(b.offsetX)
     }
   }
+  pick(x:number,y:number){
+    let best:Fighter|undefined,score=1
+    for(const b of this.badges){
+      if(!b.f.mon.hp)continue
+      const rx=Math.max(16,(b.f.boss?30:20)*b.scale)
+      const ry=Math.max(19,(b.y-b.top)*.52)
+      const d=((b.x-x)/rx)**2+((b.y-ry-y)/ry)**2
+      const bar=((b.barX-x)/(b.f.boss?24:20))**2+((b.bar-y)/7)**2
+      if(Math.min(d,bar)<score){score=Math.min(d,bar);best=b.f}
+    }
+    return best
+  }
   // Draw only one intent line, and only on request. The arrow remains
   // on the ground behind the sprites, underneath the actual attack.
-  ground(p:Ctx,alpha:number){
+  ground(p:Ctx,alpha:number,time:number){
     const a=this.watched&&this.history.get(this.watched)
     const b=this.other&&this.history.get(this.other)
     p.save()
@@ -88,7 +100,7 @@ export class BattleView{
         p.save();p.translate(a.x,a.y);p.rotate(Math.atan2(dy,dx))
         p.globalAlpha=alpha
         p.lineWidth=3;p.strokeStyle='#11152599';p.beginPath();p.moveTo(16,0);p.lineTo(d-18,0);p.stroke()
-        p.strokeStyle='#fff4c2';p.lineWidth=1.5;p.setLineDash([4,3]);p.stroke()
+        p.strokeStyle='#fff4c2';p.lineWidth=1.5;p.setLineDash([4,3]);p.lineDashOffset=-time*19;p.stroke()
         const tip=d-15
         p.fillStyle=gold;p.beginPath();p.moveTo(tip,0);p.lineTo(tip-7,4);p.lineTo(tip-7,-4);p.fill()
         p.restore()
@@ -98,6 +110,10 @@ export class BattleView{
       const chosen=q===a,lit=chosen||q===b
       const color=chosen?gold:q.f.side?coral:mint
       const r=(q.f.boss?23:18)*q.scale
+      if(lit){
+        p.globalAlpha=alpha*(.17+.035*Math.sin(time*5))
+        p.fillStyle=color;p.beginPath();p.ellipse(q.x,q.y,r+2,(r+2)*.53,0,0,Math.PI*2);p.fill()
+      }
       p.beginPath()
       p.ellipse(q.x,q.y,r,r*.53,0,lit?0:.15,lit?Math.PI*2:Math.PI-.15)
       p.globalAlpha=alpha*(lit?1:a?.23:.62)
@@ -136,6 +152,8 @@ export class BattleView{
           if(n>1)rect(p,coral,sign-n+2,bar+k,n*2-3)
         }
       }
+      // Repeated notches make health loss readable on short bars.
+      if(f.boss)for(let tick=1;tick<4;tick++)rect(p,'#1f162aa8',u+tick*w/4,bar-2,1,4)
       if(f.guardTime>0)rect(p,'#76edff',u,bar+4,w*Math.min(1,f.guardTime/2),2)
       if(f.markTime>0)rect(p,'#ffc1ff',u,bar-6,w*Math.min(1,f.markTime/3),2)
       if(buffed&&ally)rect(p,gold,u+w-4,bar+4,4,2)

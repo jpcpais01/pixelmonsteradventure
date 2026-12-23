@@ -15,7 +15,7 @@ async function client(i){
   apps.push(app)
   const auth=getAuth(app),store=getFirestore(app),db=getDatabase(app)
   connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true})
-  connectFirestoreEmulator(store,'127.0.0.1',8080)
+  connectFirestoreEmulator(store,'127.0.0.1',8188)
   connectDatabaseEmulator(db,'127.0.0.1',9000)
   if(i===0){
     await assert.rejects(getDoc(doc(store,'players','other')))

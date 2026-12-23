@@ -346,11 +346,11 @@ export class Game{
     this.recordLevels()
     this.save.pos={x:this.hero.x,y:this.hero.y}
     this.save.defeated=[...new Set(this.wild.filter(w=>w.away>0).map(w=>w.group))]
+    const data=JSON.stringify(this.save)
     try{
-      const data=JSON.stringify(this.save)
       localStorage.setItem(this.localKey,data)
-      this.onSave(data)
-    }catch{this.notify('Storage unavailable · progress is temporary')}
+    }catch{this.notify('Device storage unavailable · Check cloud saves')}
+    this.onSave(data)
   }
   paneTo(name=''){
     if(this.flight&&name)return
@@ -477,10 +477,15 @@ export class Game{
     const place=places.find(p=>p===target)
     if(place)this.paneTo(place.panel)
   }
-  destination?:Point & {since:number}
-  go(to:Point,action=false){
-    if(this.flight)return
-    if(!action&&!this.starter&&!this.fight&&dist(this.hero,to)>=mapFlightRange){
+  destination?:Point & {since:number,length:number}
+  get routeLength(){
+    let length=0,from:Point=this.hero
+    for(const to of this.path){length+=dist(from,to);from=to}
+    return length
+  }
+  go(to:Point,action=false,allowRide=true){
+    if(this.flight||this.fight||this.starter)return
+    if(allowRide&&!action&&dist(this.hero,to)>=mapFlightRange){
       const mount=this.mount
       // Snap water and scenery taps to land. Never use the spawn-point
       // fallback here, even if a tap lies beyond the eastern shoreline.
@@ -500,7 +505,7 @@ export class Game{
     const end=this.path.at(-1)
     if(end){
       this.runSpeed=speed
-      this.destination={x:end.x,y:end.y,since:this.time}
+      this.destination={x:end.x,y:end.y,since:this.time,length:this.routeLength}
     }
     if(action){this.pending=to;this.tracking=places.includes(to as typeof places[number])}
   }
@@ -532,7 +537,12 @@ export class Game{
   private startBattle(wild:Wild){
     if(wild.away||!this.wild.includes(wild))return
     const team=this.lineup.filter(i=>this.party[i].hp>0)
-    if(!team.length)return
+    if(!team.length){
+      this.stop()
+      this.grace=this.time+3
+      this.notify('Your team needs rest · Visit Willow Inn or use a potion')
+      return
+    }
     this.group=this.wild.filter(w=>w.group===wild.group&&!w.away)
     this.team=team
     this.observing=undefined
@@ -870,8 +880,11 @@ export class Game{
       if(Math.abs(dx)<1e-6)dx=0
       if(Math.abs(dy)<1e-6)dy=0
     }
+    const throttle=dx||dy?Math.min(1,Math.hypot(dx,dy)):1
     if(dx||dy){
-      this.path=[];this.pending=undefined;this.tracking=false
+      if(this.destination||this.pending||this.path.length){
+        this.path.length=0;this.pending=this.destination=undefined;this.tracking=false
+      }
       if(this.perspective){
         const u=dx,v=dy/tilt
         dx=u*cs+v*sn;dy=v*cs-u*sn
@@ -883,7 +896,7 @@ export class Game{
     if(dx||dy){
       const ox=hero.x,oy=hero.y,len=Math.hypot(dx,dy)
       // A quick push-off into a run, with no slide when input stops.
-      this.runSpeed+=(119-this.runSpeed)*(1-Math.exp(-dt*24))
+      this.runSpeed+=(119*throttle-this.runSpeed)*(1-Math.exp(-dt*24))
       const step=Math.min(this.path.length?len:10,dt*this.runSpeed)
       const x=hero.x+dx/len*step,y=hero.y+dy/len*step
       const can=this.world.walkable
@@ -912,6 +925,7 @@ export class Game{
       }
     }
     if(!hero.moving)this.runSpeed=0
+    if(!this.path.length)this.destination=undefined
     if(this.pending){
       if(dist(hero,this.pending)<('group' in this.pending?90:46))return this.interact(this.pending)
       if(!this.path.length){

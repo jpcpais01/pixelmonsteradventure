@@ -28,7 +28,7 @@ async function config():Promise<Config>{
     !/^[a-z0-9-]+$/.test(c.projectId)||c.authDomain!==c.projectId+'.firebaseapp.com'||
     !/^https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)?\.(?:firebaseio\.com|firebasedatabase\.app)\/?$/.test(c.databaseURL))
     throw Error('setup')
-  localStorage.setItem(key,JSON.stringify(c))
+  try{localStorage.setItem(key,JSON.stringify(c))}catch{/* The online config is already valid. */}
   return c
 }
 
@@ -38,7 +38,7 @@ export async function connect(){
   const auth=getAuth(app),store=getFirestore(app),db=getDatabase(app)
   if(emulate){
     connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true})
-    connectFirestoreEmulator(store,'127.0.0.1',8080)
+    connectFirestoreEmulator(store,'127.0.0.1',8188)
     connectDatabaseEmulator(db,'127.0.0.1',9000)
   }
   await auth.authStateReady()

@@ -12,16 +12,24 @@ export function keeperState(profile:string,cloud:Snapshot){
   // A local checkpoint is only valid for the authenticated UID and the
   // revision we just obtained from Firestore. A newer cloud save wins.
   const key=slotKey(profile)
-  const cached=localStorage.getItem(key)
-  const state=cached&&localStorage.getItem(key+'/revision')===String(cloud.revision)?cached:cloud.state
-  if(state){
+  function validate(state:string){
     const save=JSON.parse(state)
     if(!save.created||!Array.isArray(save.party)||save.party.length>species.length||
       !save.party.every((m:{id:number,level:number,hp:number})=>Number.isInteger(m.id)&&species[m.id]&&
         Number.isInteger(m.level)&&m.level>=1&&Number.isFinite(m.hp))||
       !Number.isFinite(save.pos?.x)||!Number.isFinite(save.pos?.y))throw Error('invalid')
   }
-  return {profile,state}
+  // A full storage quota or a damaged checkpoint must not lock a player
+  // out of a valid cloud save.
+  try{
+    const cached=localStorage.getItem(key)
+    if(cached&&localStorage.getItem(key+'/revision')===String(cloud.revision)){
+      validate(cached)
+      return {profile,state:cached}
+    }
+  }catch{/* fall through to the authenticated snapshot */}
+  if(cloud.state)validate(cloud.state)
+  return {profile,state:cloud.state}
 }
 
 export class Account {
@@ -54,12 +62,14 @@ export class Account {
     this.latest=state
     g.switchingProfile=true
     const room=this.room=api.room(g,this.connection)
-    let choosing=g.starter
+    let rosterSize=g.party.length,wins=g.save.wins,chapter=g.save.quests.index
     g.onSave=state=>{
       this.latest=state
-      if(choosing&&!g.starter){
-        choosing=false
-        if(this.online)void this.flush().then(()=>this.flush())
+      const important=rosterSize!==g.party.length||wins!==g.save.wins||chapter!==g.save.quests.index
+      rosterSize=g.party.length;wins=g.save.wins;chapter=g.save.quests.index
+      if(important&&this.online){
+        // Keep a first companion, victory or quest claim safe across device changes.
+        void this.saveLatest()
       }else if(this.online&&state!==this.baseline)this.queue()
     }
     api.watch(()=>{
@@ -74,12 +84,13 @@ export class Account {
     document.addEventListener('visibilitychange',()=>{
       if(document.hidden&&this.online){
         g.persist()
-        void this.flush()
+        void this.saveLatest()
       }else if(!document.hidden)this.connection()
     })
     window.addEventListener('pagehide',()=>{
       g.switchingProfile=true
       this.leaving=true
+      clearTimeout(this.pending)
       void room.leave()
     })
     window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
@@ -87,8 +98,20 @@ export class Account {
   }
   private block(reason:string){
     this.g.switchingProfile=this.leaving=true
+    clearTimeout(this.pending)
     this.report(false,reason)
     void this.room?.leave()
+  }
+  private checkpoint(){
+    const key=this.g.localKey
+    try{
+      // Commit the revision last. Never bless an older cached state after
+      // an interrupted write, storage quota error or cross-device conflict.
+      localStorage.removeItem(key+'/revision')
+      if(this.latest)localStorage.setItem(key,this.latest)
+      else localStorage.removeItem(key)
+      localStorage.setItem(key+'/revision',String(this.revision))
+    }catch{this.message='Device storage unavailable. Cloud saves are still active.'}
   }
   private connection=()=>{
     if(this.leaving)return
@@ -96,9 +119,7 @@ export class Account {
     const g=this.g
     if(online&&!this.admitted){
       this.admitted=true
-      if(this.latest)localStorage.setItem(g.localKey,this.latest)
-      else localStorage.removeItem(g.localKey)
-      localStorage.setItem(g.localKey+'/revision',String(this.revision))
+      this.checkpoint()
     }
     g.switchingProfile=!online
     this.report(online,this.room?.error??'')
@@ -112,6 +133,10 @@ export class Account {
       void this.flush()
     },Math.max(900,30000-(Date.now()-this.lastWrite)))
   }
+  private async saveLatest(){
+    if(this.writing)await this.writing
+    await this.flush()
+  }
   private async flush(){
     if(this.writing)return this.writing
     if(!this.online||!this.latest||this.latest===this.baseline)return
@@ -121,11 +146,11 @@ export class Account {
         const revision=await this.api!.write(state,this.revision)
         this.baseline=state
         this.revision=revision
-        localStorage.setItem(this.g.localKey+'/revision',String(revision))
         this.message='Progress saved to your Google account.'
+        if(!this.leaving)this.checkpoint()
       }catch(error){
         if((error as Error).message==='conflict'){
-          localStorage.setItem(this.g.localKey+'/previous',this.latest)
+          try{localStorage.setItem(this.g.localKey+'/previous',this.latest)}catch{/* cloud takes priority */}
           this.block('Your adventure changed on another device. Reconnect to load the latest save.')
           return
         }
@@ -145,7 +170,7 @@ export class Account {
     const badge=document.querySelector<HTMLElement>('.worldBadge')
     if(badge){
       badge.hidden=!this.online
-      badge.textContent=`●  ${this.count} / 10`
+      badge.querySelector('span')!.textContent=`${this.count} / 10`
     }
   }
   open(){
@@ -174,8 +199,7 @@ export class Account {
     if(action==='save'||action==='signout'){
       this.confirm='saving'
       this.redraw()
-      await this.flush()
-      if(this.online&&this.latest!==this.baseline)await this.flush()
+      await this.saveLatest()
       if(this.latest===this.baseline)this.message='Progress saved to your Google account.'
       this.confirm=''
       if(action==='signout'&&this.online&&this.latest===this.baseline){
@@ -193,13 +217,14 @@ export class Account {
       ${this.message?`<p role="status">${this.message}</p>`:''}</div>${actions?`<footer class="actions">${actions}</footer>`:''}`
     if(this.confirm==='saving')return wrap('Saving progress…','')
     if(this.confirm==='roster'){
-      const list=Array.from(g.visitors,([i,v])=>button('meet'+i,escapeText(v.character.name)+' · Lv. '+v.level+'  ›')).join('')
+      const list=Array.from(g.visitors,([i,v])=>button('meet'+i,
+        `<i data-pic="visitor${i}"></i><span><b>${escapeText(v.character.name)}</b><small>Lv. ${v.level} · ${v.status===2?'Traveling':v.status?'In battle':Math.round(Math.hypot(v.tx-g.hero.x,v.ty-g.hero.y)/10)+' m away'}</small></span><i data-pic="face${v.id+(v.evo?species.length:0)}"></i>›`)).join('')
       return wrap('Meet another keeper',`<p>Travel to their last known location.</p><div class="visitorList">${list||'No other keepers online.'}</div>`,button('back','Back'))
     }
     if(this.confirm==='logout')return wrap('Sign out?','<p>Save your progress and leave Willow Vale.</p>',
       button('back','Cancel')+button('signout','Sign out',true))
     return wrap(escapeText(this.api?.email??'Willow Vale'),`<div class="valeRoom"><strong>Willow Vale · ${this.count} / 10</strong>
-      <p>${g.starter?'Choose a companion to start exploring.':'Your name, appearance and location are visible to other keepers.'}</p>
+      <p>${g.starter?'Choose a companion to start exploring.':'Other keepers can see your name, appearance and location.'}</p>
       ${g.starter?'':(g.visitors.size?button('roster','Meet'):'')+button('wave','Wave',true)}</div>`,
       button('logout','Sign out')+(g.save.created?button('save','Save now'):''))
   }
